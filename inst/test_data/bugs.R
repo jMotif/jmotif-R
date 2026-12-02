@@ -11,7 +11,7 @@ library(jmotif)
 str_to_repair_grammar("dacb bbbd bbcb bdbb cbbc accb ccbc dbba cbbc bbdb bcbb dbbc bbcb adcc ccbc daba cbbc bbdb bcbb dbbc bbcb adcb bdac dcbb cbbd bbcb bdbb cbbc accb cdbb dbbb cbbd bccb bdab cbbc accb cdbb dbbb cbbd bbcb bdbb cbbc accc ccbb cbbd bbcb bdbb cbbc accb")
 
 
-data = fread("/Users/psenin/workspace/grammarviz2_src/data/mitdb__100_180.txt")
+data = fread("../grammarviz2_src/data/mitdb__100_180.txt")
 sax = sax_via_window(data$V1, 160, 4, 4, "exact", 0.001)
 str = paste(unlist(sax), collapse =" ")
 grammar = str_to_repair_grammar(str)

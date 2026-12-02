@@ -2,7 +2,7 @@ library(jmotif)
 
 cat("=== 1. Full testthat suite ===\n")
 library(testthat)
-test_dir("/Users/I0466996/git/jmotif-R/tests/testthat", reporter = "summary")
+test_dir("tests/testthat", reporter = "summary")
 cat("\n")
 
 cat("=== 2. HOT-SAX exact ecg0606 discords ===\n")
