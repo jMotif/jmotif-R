@@ -8,7 +8,6 @@
 ^AUDIT\.html
 ^.*\.Rproj$
 ^\.Rproj\.user$
-^\.travis\.yml$
 ^\.Rhistory$
 .Rprofile
 inst/site
