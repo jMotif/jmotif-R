@@ -31,3 +31,18 @@ test_that("RRA w150/p7/a4 does not emit a zero-gap top discord", {
   expect_true(discords[1, ]$length >= 7L)
   expect_true(discords[1, ]$nn_distance > 0)
 })
+
+test_that("RRA span-cache budget does not change the results", {
+  # off, a budget that fills mid-search, a small one, and no cap
+  ref <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 3, seed = 0L)
+  for (b in c(0, 0.05, 1, Inf)) {
+    got <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 3, seed = 0L,
+                             span_cache_mb = b)
+    expect_identical(got, ref)
+  }
+})
+
+test_that("RRA rejects a negative span-cache budget", {
+  expect_error(find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 1,
+                                 span_cache_mb = -1))
+})

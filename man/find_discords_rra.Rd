@@ -14,7 +14,8 @@ find_discords_rra(
   nr_strategy,
   n_threshold = 0.01,
   discords_num = 3L,
-  seed = -1L
+  seed = -1L,
+  span_cache_mb = 256
 )
 }
 \arguments{
@@ -38,6 +39,15 @@ deterministic but not caller-controllable; a non-negative value lets the
 caller choose the shuffle, so a different reproducible search trajectory (and
 distance-call count) can be obtained. The reported discords are identical
 either way -- only the search trajectory depends on it.}
+
+\item{span_cache_mb}{the memory budget, in MiB, for caching z-normalized
+grammar spans during the search (default 256). RRA compares the same spans
+many times; caching them makes the search 1.5--3.4x faster on the test series
+at a cost of memory (about 2 KiB per series point, e.g. 64 MiB at
+n = 35,040). The budget is a ceiling, not an allocation: the cache grows only
+to what the search needs. When it is full, stored spans are still reused and
+new ones are computed on every call. \code{0} disables the cache and
+\code{Inf} removes the cap. The results are identical for every setting.}
 }
 \description{
 Finds a discord with RRA (Rare Rule Anomaly) algorithm.

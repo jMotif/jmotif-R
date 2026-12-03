@@ -658,6 +658,18 @@ RRA also orders the outer loop differently: instead of ordering subsequences by 
 
 RRA compares **z-normalized** subsequences (it keys on shape, like HOT-SAX and the GrammarViz RRA), so on `ecg0606` it reports the same primary anomaly region (position 430) as HOT-SAX and the saxpy and Java implementations. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance. The value is also an approximation that depends on the search order: the rule-coverage-ordered search stops early once it finds a close enough neighbor, so the distance (not the discord position) can differ by a few percent between implementations whose visit orders differ.
 
+**Memory vs speed.** The search compares the same grammar spans many times, so it caches each z-normalized span for the whole search. `span_cache_mb` caps the cache (default 256 MiB). The cap is a ceiling, not an allocation: the cache grows only to what the search needs, about 2 KiB per series point. When the cap is reached, new spans are computed on every call. `0` disables the cache and `Inf` removes the cap. The results are identical for every setting; only time and memory change. On `dutch_power_demand` (n = 35,040):
+
+| `span_cache_mb` | search time |
+|---|---:|
+| 0 (off) | 4.6 s |
+| 16 | 4.5 s |
+| 32 | 3.8 s |
+| 64 | 2.1 s |
+| 256 (default) | 2.0 s |
+
+On very long series the cache gains less: on a 537k-point ECG an uncapped cache raised peak memory from 588 MiB to 1.9 GiB for a 3.5% speedup. The default cap keeps memory bounded there.
+
 ## Cross-implementation alignment
 
 The R/C++ code, [saxpy](https://github.com/seninp/saxpy), and the Java [SAX](https://github.com/jMotif/SAX) library share these conventions, so z-normalization, PAA, SAX, HOT-SAX, and brute-force discord search agree to floating-point precision:

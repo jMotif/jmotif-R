@@ -6,6 +6,7 @@
 #include <vector>
 #include <random>
 #include <algorithm> // std::stable_sort, std::max
+#include <unordered_map>
 
 
 class rule_interval {
@@ -142,12 +143,98 @@ double znormed_rms_dist_precomputed(
   return std::sqrt(res) / n;
 }
 
+// One span of the series compared at a given length: the span itself, or its
+// PAA reduction when the length is shorter, z-normalized (kept raw when its
+// standard deviation is below the threshold).
+struct span_key {
+  int start;
+  int end;
+  int len;
+  bool operator==(const span_key& o) const {
+    return start == o.start && end == o.end && len == o.len;
+  }
+};
+
+struct span_key_hash {
+  std::size_t operator()(const span_key& k) const {
+    std::size_t h = std::hash<int>()(k.start);
+    h = h * 1000003u ^ std::hash<int>()(k.end);
+    return h * 1000003u ^ std::hash<int>()(k.len);
+  }
+};
+
+// The same values znormed_rms_dist_* compute on the fly, in the same order.
+void span_values(const std::vector<double>& ts, int start, int end, int len,
+                 double n_threshold, std::vector<double>& out) {
+  out.resize(len);
+  if (len == end - start) {
+    double m = slice_mean(ts, start, end);
+    double sd = slice_stdev_pop(ts, start, end, m);
+    bool raw = sd < n_threshold;
+    for (int i = 0; i < len; i++) {
+      out[i] = raw ? ts[start + i] : (ts[start + i] - m) / sd;
+    }
+    return;
+  }
+  std::vector<double> paa;
+  _paa2_range(ts, start, end, len, paa);
+  double m = vec_mean(paa);
+  double sd = vec_stdev_pop(paa, m);
+  bool raw = sd < n_threshold;
+  for (int i = 0; i < len; i++) {
+    out[i] = raw ? paa[i] : (paa[i] - m) / sd;
+  }
+}
+
 } // namespace
+
+// The spans of one find_discords_rra call. RRA compares the same grammar
+// spans many times, and recomputing the PAA and z-normalization dominated the
+// cost of a distance; each (span, length) is now computed once. The arithmetic
+// is unchanged, so the distances are bit-identical.
+//
+// The cache is bounded by a memory budget: once the next span would exceed it,
+// stored spans are still reused and new ones are computed into the caller's
+// scratch buffer on every call, as without a cache.
+class rra_span_cache {
+public:
+  rra_span_cache(const std::vector<double>& ts, double n_threshold,
+                 double budget_bytes)
+      : ts_(ts), n_threshold_(n_threshold), budget_(budget_bytes), used_(0) {}
+
+  const std::vector<double>& get(int start, int end, int len,
+                                 std::vector<double>& scratch) {
+    span_key key{start, end, len};
+    auto it = spans_.find(key);
+    if (it != spans_.end()) {
+      return it->second;
+    }
+    double size = (double) len * sizeof(double) + ENTRY_OVERHEAD;
+    if (used_ + size > budget_) {
+      span_values(ts_, start, end, len, n_threshold_, scratch);
+      return scratch;
+    }
+    used_ += size;
+    std::vector<double>& out = spans_[key];
+    span_values(ts_, start, end, len, n_threshold_, out);
+    return out;
+  }
+
+private:
+  // bytes per entry beyond the values: hash node, key, vector header
+  static constexpr double ENTRY_OVERHEAD = 64.0;
+  const std::vector<double>& ts_;
+  double n_threshold_;
+  double budget_;
+  double used_;
+  std::unordered_map<span_key, std::vector<double>, span_key_hash> spans_;
+};
 
 double _normalized_distance(int start1, int end1, int start2, int end2,
                             const std::vector<double>& series, double n_threshold,
                             int w_size,
-                            const std::vector<std::vector<double>>* znorm_windows) {
+                            const std::vector<std::vector<double>>* znorm_windows,
+                            rra_span_cache* span_cache = nullptr) {
 
   int len1 = end1 - start1;
   int len2 = end2 - start2;
@@ -158,6 +245,13 @@ double _normalized_distance(int start1, int end1, int start2, int end2,
       start2 < (int)znorm_windows->size()) {
     return znormed_rms_dist_precomputed(
         znorm_windows->at(start1), znorm_windows->at(start2));
+  }
+
+  if (span_cache != nullptr) {
+    static thread_local std::vector<double> scratch1, scratch2;
+    int len = std::min(len1, len2);
+    return znormed_rms_dist_precomputed(span_cache->get(start1, end1, len, scratch1),
+                                        span_cache->get(start2, end2, len, scratch2));
   }
 
   static thread_local std::vector<double> paa_buf;
@@ -211,7 +305,7 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
       std::vector<rule_interval> *intervals,
       std::unordered_set<int> *global_visited_positions, double n_threshold,
       const std::vector<std::vector<double>>* znorm_windows,
-      int seed = -1){
+      int seed = -1, rra_span_cache* span_cache = nullptr){
 
   // *****
   // std::chrono::time_point<std::chrono::system_clock> tstart0, tstart, tend;
@@ -290,7 +384,7 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
         distance_calls_counter++;
         double dist = _normalized_distance(c_interval.start, c_interval.end,
                                           start, end, *ts, n_threshold,
-                                          w_size, znorm_windows);
+                                          w_size, znorm_windows, span_cache);
         // keep track of best so far distance
         if (dist < nn_distance) {
           // Rcout << "    better nn distance found " << dist << std::endl;
@@ -372,7 +466,7 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
         double dist = _normalized_distance(
           c_interval.start, c_interval.end,
           randomInterval.start, randomInterval.end, *ts, n_threshold,
-          w_size, znorm_windows
+          w_size, znorm_windows, span_cache
         );
 
         if (dist < bestSoFarDistance) {
@@ -458,6 +552,14 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 //' caller choose the shuffle, so a different reproducible search trajectory (and
 //' distance-call count) can be obtained. The reported discords are identical
 //' either way -- only the search trajectory depends on it.
+//' @param span_cache_mb the memory budget, in MiB, for caching z-normalized
+//' grammar spans during the search (default 256). RRA compares the same spans
+//' many times; caching them makes the search 1.5--3.4x faster on the test series
+//' at a cost of memory (about 2 KiB per series point, e.g. 64 MiB at
+//' n = 35,040). The budget is a ceiling, not an allocation: the cache grows only
+//' to what the search needs. When it is full, stored spans are still reused and
+//' new ones are computed on every call. \code{0} disables the cache and
+//' \code{Inf} removes the cap. The results are identical for every setting.
 //' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
@@ -471,7 +573,11 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 // [[Rcpp::export]]
 Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size,
   int a_size, CharacterVector nr_strategy, double n_threshold = 0.01,
-  int discords_num = 3, int seed = -1){
+  int discords_num = 3, int seed = -1, double span_cache_mb = 256){
+
+  if (!(span_cache_mb >= 0)) {
+    stop("'span_cache_mb' must be >= 0 (use Inf for no cap)");
+  }
 
   // *****
   // std::chrono::time_point<std::chrono::system_clock> tstart0, tstart, tend;
@@ -731,6 +837,10 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
     _znorm_slice(ts, wi, wi + w_size, n_threshold, znorm_windows[wi]);
   }
 
+  // z-normalized spans, shared by every discord of this search
+  rra_span_cache span_cache(ts, n_threshold, span_cache_mb * 1024.0 * 1024.0);
+  rra_span_cache* span_cache_ptr = span_cache_mb > 0 ? &span_cache : nullptr;
+
   std::vector<rra_discord_record> discords;
 
   while((int) discords.size() < discords_num){
@@ -739,7 +849,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
 
     rra_discord_record d = find_best_rra_discord(&ts, w_size, &grammar,
                               &indexes, &intervals, &global_visited_positions, n_threshold,
-                              &znorm_windows, seed);
+                              &znorm_windows, seed, span_cache_ptr);
     // Rcout << d.nn_distance;
 
     if(d.nn_distance<0){
