@@ -3,6 +3,7 @@
 ### Test environments
 * local: Ubuntu 24.04, R 4.6.1, `R CMD check --as-cran` (TinyTeX, HTML Tidy)
 * GitHub Actions: ubuntu / windows / macos, R release
+* local: macOS 27.2 on Apple M5 Max (arm64), Homebrew R 4.6.2, Apple clang 21: tests pass
 
 ### R CMD check results
 0 errors | 0 warnings | 1 note
