@@ -24,13 +24,14 @@ released under GPL-2 and implements:
 
 ## Install
 
-From CRAN:
+From CRAN, which serves version 1.3.2:
 
 ```r
 install.packages("jmotif")
 ```
 
-The development version from GitHub, which may hold changes not yet on CRAN (see [NEWS.md](NEWS.md)):
+Version 1.3.3 has been submitted to CRAN. Until CRAN accepts it, install it from GitHub; the
+`master` branch holds 1.3.3 and any later changes (see [NEWS.md](NEWS.md)):
 
 ```r
 install.packages("remotes")
@@ -685,7 +686,7 @@ Release 1.3.0 introduced these conventions and changed several outputs relative 
 
 ## What's new
 
-**1.3.3** (latest release):
+**1.3.3** (submitted to CRAN on 2026-12-03; until CRAN accepts it, [install it from GitHub](#install)):
 
 * HOT-SAX and brute-force discord search consider the last window (start `n - w`), which was skipped both as a candidate and as a nearest neighbor. Results match saxpy's exact brute force on 300 random-walk cases. The `ecg0606` discords in [7.0](#70-hot-sax-algorithm-for-time-series-discord-discovery) are unchanged.
 * `find_discords_rra()` caches z-normalized grammar spans for the whole search: 1.5–3.4× faster, with identical results. The new `span_cache_mb` argument caps the cache's memory (see [9.0](#90-rare-rule-anomaly-algorithm)).
