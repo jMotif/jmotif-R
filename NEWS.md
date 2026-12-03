@@ -4,6 +4,13 @@
   the last window (start `n - w`), which was skipped both as a candidate and as a
   nearest neighbour. Results now match saxpy's exact brute force on 300 random-walk
   cases (was 13 mismatches for each).
+* **Faster:** `find_discords_rra()` z-normalizes each grammar span once per
+  compared length for the whole search, instead of on every distance call; spans
+  of window length already used precomputed windows. The arithmetic is unchanged,
+  so discords, NN distances and distance-call counts are bit-identical; the search
+  is 1.5--3.0× faster on the README test series (2.3× on dutch_power, 4.6 s →
+  2.0 s). Peak memory rises with the number of distinct spans (about 90 MiB more on
+  dutch_power).
 
 # jmotif 1.3.2
 
