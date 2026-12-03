@@ -1,4 +1,4 @@
-# jmotif (development version)
+# jmotif 1.3.3
 
 * **Fixed:** `find_discords_hotsax()` and `find_discords_brute_force()` now consider
   the last window (start `n - w`), which was skipped both as a candidate and as a
@@ -17,6 +17,9 @@
   every setting. Search time on dutch_power: 4.6 s off, 4.5 s at 16 MiB, 3.8 s at
   32 MiB, 2.1 s at 64 MiB, 2.0 s at 256 MiB. On a 537k-point ECG the uncapped cache
   raised peak memory from 588 MiB to 1.9 GiB for a 3.5% speedup.
+* **Docs:** README consistency pass (current API in every example, real outputs,
+  RePair spelling, links); `R/RcppExports.R` regenerated, so its roxygen blocks
+  carry the `@examples` the `.Rd` files already had.
 
 # jmotif 1.3.2
 
