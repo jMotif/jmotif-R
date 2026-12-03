@@ -6,8 +6,11 @@
 // search trajectory and its distance-call count -- reproducible. A negative
 // seed (the default) keeps the historical std::random_device behavior (a fresh,
 // nondeterministic order each run); seed >= 0 seeds the std::mt19937 engine so
-// repeated runs are byte-identical. The discord *result* is order-independent
-// either way.
+// repeated runs on one platform are byte-identical. mt19937's output is fixed by
+// the standard, but std::shuffle's algorithm is not: libstdc++ (Linux) and
+// libc++ (macOS) shuffle the same draws into different orders, so the
+// trajectory and call count differ across platforms. The discord *result* is
+// order-independent either way.
 //
 VisitRegistry::VisitRegistry( int capacity, int seed ) {
 
