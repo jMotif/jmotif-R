@@ -129,8 +129,10 @@ discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size, dou
 //' @param discords_num the number of discords to report.
 //' @param seed the random seed for the random-search visit order; a negative
 //' value (the default) leaves it non-reproducible, a non-negative value makes
-//' the search trajectory (and its distance-call count) reproducible. The
-//' reported discords are identical either way.
+//' the search trajectory (and its distance-call count) reproducible on one platform. The order comes from the C++ standard library's
+//' \code{std::shuffle}, whose algorithm differs between libraries, so the
+//' trajectory and call count differ between, e.g., Linux and macOS.
+//' The reported discords are identical either way.
 //' @useDynLib jmotif
 //' @export
 //' @references Keogh, E., Lin, J., Fu, A.,

@@ -9,8 +9,10 @@
 #' @param n_threshold the z-normalization threshold.
 #' @param seed the random seed for the candidate visit order; a negative value
 #' (the default) leaves it non-reproducible, a non-negative value makes the
-#' search trajectory (and its distance-call count) reproducible. The reported
-#' discords are identical either way.
+#' search trajectory (and its distance-call count) reproducible on one platform. The order comes from the C++ standard library's
+#' \code{std::shuffle}, whose algorithm differs between libraries, so the
+#' trajectory and call count differ between, e.g., Linux and macOS.
+#' The reported discords are identical either way.
 #' @useDynLib jmotif
 #' @export
 #' @references Keogh, E., Lin, J., Fu, A.,
@@ -60,8 +62,10 @@ early_abandoned_dist <- function(seq1, seq2, upper_limit) {
 #' @param discords_num the number of discords to report.
 #' @param seed the random seed for the random-search visit order; a negative
 #' value (the default) leaves it non-reproducible, a non-negative value makes
-#' the search trajectory (and its distance-call count) reproducible. The
-#' reported discords are identical either way.
+#' the search trajectory (and its distance-call count) reproducible on one platform. The order comes from the C++ standard library's
+#' \code{std::shuffle}, whose algorithm differs between libraries, so the
+#' trajectory and call count differ between, e.g., Linux and macOS.
+#' The reported discords are identical either way.
 #' @useDynLib jmotif
 #' @export
 #' @references Keogh, E., Lin, J., Fu, A.,
@@ -129,8 +133,11 @@ str_to_repair_grammar <- function(str) {
 #' (a negative value) keeps the historical fixed-default engine, which is itself
 #' deterministic but not caller-controllable; a non-negative value lets the
 #' caller choose the shuffle, so a different reproducible search trajectory (and
-#' distance-call count) can be obtained. The reported discords are identical
-#' either way -- only the search trajectory depends on it.
+#' distance-call count) can be obtained. Either is reproducible on one platform. The order comes from the C++ standard library's
+#' \code{std::shuffle}, whose algorithm differs between libraries, so the
+#' trajectory and call count differ between, e.g., Linux and macOS.
+#' The reported discords are identical either way -- only the search trajectory
+#' depends on it.
 #' @param span_cache_mb the memory budget, in MiB, for caching z-normalized
 #' grammar spans during the search (default 256). RRA compares the same spans
 #' many times; caching them makes the search 1.5--3.4x faster on the test series

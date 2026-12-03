@@ -1,31 +1,30 @@
-## jmotif 1.3.2 — CRAN submission
+## jmotif 1.3.3 — CRAN submission
 
 ### Test environments
-* local: macOS, R 4.x, `R CMD check` OK (with `--as-cran` recommended on poptiplex before upload)
-* GitHub Actions: ubuntu / macos / windows, R release
+* local: Ubuntu 24.04, R 4.6.1, `R CMD check --as-cran` (TinyTeX, HTML Tidy)
+* GitHub Actions: ubuntu / windows / macos, R release
+* local: macOS 27.2 on Apple M5 Max (arm64), Homebrew R 4.6.2, Apple clang 21: tests pass
 
 ### R CMD check results
-0 errors | 0 warnings | 0 notes (verify on submit box)
+0 errors | 0 warnings | 1 note
+
+* The note lists the non-portable flag `-mno-omit-leaf-frame-pointer`. It comes from the
+  local Ubuntu R build configuration (`R CMD config CXXFLAGS`), not from the package, which
+  sets no compiler flags.
 
 ### Downstream dependencies
 None known.
 
-### revdepcheck
-Not run (no known reverse dependencies with tight coupling).
+### What changed since 1.3.2 (CRAN)
 
-### What changed since 1.3.1 (CRAN)
+**Bug fix:** `find_discords_hotsax()` and `find_discords_brute_force()` now consider the
+last window of the series; it was skipped as a candidate and as a nearest neighbour.
 
-**Bug fix (user-visible):** `find_discords_rra(..., seed = 0L)` could **segfault** when
-grammar rule intervals outnumbered the series length (visit buffer sized to `length(ts)`
-instead of interval count).
+**Performance:** `find_discords_rra()` caches z-normalized grammar spans for the whole search
+(1.5--3.4x faster, identical results). The new argument `span_cache_mb` (default 256) caps the
+cache's memory; `0` disables it.
 
-**Tests:** tier-B RRA pins on bundled `ecg0606` (w100/w120 exact span/distance; w150/p7/a4
-rejects zero-gap boundary discords).
-
-**Docs / packaging:** README CRAN path; Codecov URL on `app.codecov.io`; roxygen examples;
-`NEWS.md` in tarball; exclude audit HTML; `DESCRIPTION` summary refresh.
-
-No algorithm changes beyond the RRA buffer fix.
+**Docs:** README examples refreshed to the current API.
 
 ### Previous release (1.3.1) note for CRAN
 

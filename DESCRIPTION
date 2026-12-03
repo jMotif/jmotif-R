@@ -1,5 +1,5 @@
 Package: jmotif
-Version: 1.3.2
+Version: 1.3.3
 Encoding: UTF-8
 Title: Time Series Analysis Toolkit Based on Symbolic Aggregate Discretization, i.e. SAX
 Description: Implements time series z-normalization, SAX, HOT-SAX, VSM, SAX-VSM, RePair, and RRA

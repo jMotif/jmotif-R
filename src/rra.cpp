@@ -191,7 +191,9 @@ void span_values(const std::vector<double>& ts, int start, int end, int len,
 // The spans of one find_discords_rra call. RRA compares the same grammar
 // spans many times, and recomputing the PAA and z-normalization dominated the
 // cost of a distance; each (span, length) is now computed once. The arithmetic
-// is unchanged, so the distances are bit-identical.
+// is unchanged, so on x86-64 the distances are bit-identical to 1.3.2. Where
+// the compiler fuses multiply-adds (Apple clang on arm64) a distance can
+// differ from 1.3.2 in the last bit.
 //
 // The cache is bounded by a memory budget: once the next span would exceed it,
 // stored spans are still reused and new ones are computed into the caller's
@@ -436,7 +438,10 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
       if (cIndex >= 0) {
         // seed < 0 keeps the historical default-constructed engine (a fixed
         // default seed -- deterministic but not caller-controllable); seed >= 0
-        // makes the phase-2 visit order caller-reproducible. Either way the
+        // makes the phase-2 visit order caller-reproducible. Both hold on one
+        // platform only: std::shuffle's algorithm and default_random_engine
+        // (minstd_rand0 in libstdc++, minstd_rand in libc++) are
+        // implementation-defined. Either way the
         // discord result is order-independent; only the distance-call count and
         // search trajectory depend on the order.
         std::default_random_engine rng = (seed < 0)
@@ -550,8 +555,11 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 //' (a negative value) keeps the historical fixed-default engine, which is itself
 //' deterministic but not caller-controllable; a non-negative value lets the
 //' caller choose the shuffle, so a different reproducible search trajectory (and
-//' distance-call count) can be obtained. The reported discords are identical
-//' either way -- only the search trajectory depends on it.
+//' distance-call count) can be obtained. Either is reproducible on one platform. The order comes from the C++ standard library's
+//' \code{std::shuffle}, whose algorithm differs between libraries, so the
+//' trajectory and call count differ between, e.g., Linux and macOS.
+//' The reported discords are identical either way -- only the search trajectory
+//' depends on it.
 //' @param span_cache_mb the memory budget, in MiB, for caching z-normalized
 //' grammar spans during the search (default 256). RRA compares the same spans
 //' many times; caching them makes the search 1.5--3.4x faster on the test series
@@ -838,8 +846,15 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   }
 
   // z-normalized spans, shared by every discord of this search
+  // A zero budget stores nothing but still computes spans through the cache's
+  // code (span_values into scratch), so every budget runs the same arithmetic
+  // and gives identical results on any compiler. (On macOS arm64 the older
+  // on-the-fly path differed from the cached one in the last bit: clang keeps
+  // its per-element branching loop scalar and fuses every d * d + res into an
+  // fmadd, one rounding per term, while the cached loop vectorizes into fmul
+  // plus in-order fadd, two roundings per term as on x86-64.)
   rra_span_cache span_cache(ts, n_threshold, span_cache_mb * 1024.0 * 1024.0);
-  rra_span_cache* span_cache_ptr = span_cache_mb > 0 ? &span_cache : nullptr;
+  rra_span_cache* span_cache_ptr = &span_cache;
 
   std::vector<rra_discord_record> discords;
 

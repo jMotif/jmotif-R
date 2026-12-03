@@ -37,8 +37,11 @@ find_discords_rra(
 (a negative value) keeps the historical fixed-default engine, which is itself
 deterministic but not caller-controllable; a non-negative value lets the
 caller choose the shuffle, so a different reproducible search trajectory (and
-distance-call count) can be obtained. The reported discords are identical
-either way -- only the search trajectory depends on it.}
+distance-call count) can be obtained. Either is reproducible on one platform. The order comes from the C++ standard library's
+\code{std::shuffle}, whose algorithm differs between libraries, so the
+trajectory and call count differ between, e.g., Linux and macOS.
+The reported discords are identical either way -- only the search trajectory
+depends on it.}
 
 \item{span_cache_mb}{the memory budget, in MiB, for caching z-normalized
 grammar spans during the search (default 256). RRA compares the same spans

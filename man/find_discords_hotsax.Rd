@@ -30,8 +30,10 @@ find_discords_hotsax(
 
 \item{seed}{the random seed for the random-search visit order; a negative
 value (the default) leaves it non-reproducible, a non-negative value makes
-the search trajectory (and its distance-call count) reproducible. The
-reported discords are identical either way.}
+the search trajectory (and its distance-call count) reproducible on one platform. The order comes from the C++ standard library's
+\code{std::shuffle}, whose algorithm differs between libraries, so the
+trajectory and call count differ between, e.g., Linux and macOS.
+The reported discords are identical either way.}
 }
 \description{
 Finds a discord (i.e. time series anomaly) with HOT-SAX.
