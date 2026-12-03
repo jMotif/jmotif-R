@@ -113,9 +113,12 @@
 # Version 1.0.3
 * Fixed vector overruns in RRA.
 
-# Version 1.0.2.9000
+# Version 1.0.2.900
 
 * Pre-release development version.
+
+* (Correction, 2026-12-03: this heading read 1.0.2.9000. CRAN published this
+  release as 1.0.2.900 on 2016-06-09.)
 
 * Added the Re-Pair grammatical inference algorithm implementation.
 
