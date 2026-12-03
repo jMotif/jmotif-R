@@ -838,8 +838,12 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   }
 
   // z-normalized spans, shared by every discord of this search
+  // A zero budget stores nothing but still computes spans through the cache's
+  // code (span_values into scratch), so every budget runs the same arithmetic
+  // and gives identical results on any compiler. (On macOS arm64 the older
+  // on-the-fly path differed from the cached one in the last bits.)
   rra_span_cache span_cache(ts, n_threshold, span_cache_mb * 1024.0 * 1024.0);
-  rra_span_cache* span_cache_ptr = span_cache_mb > 0 ? &span_cache : nullptr;
+  rra_span_cache* span_cache_ptr = &span_cache;
 
   std::vector<rra_discord_record> discords;
 
