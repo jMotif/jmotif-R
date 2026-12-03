@@ -92,8 +92,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // find_discords_rra
-Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size, int a_size, CharacterVector nr_strategy, double n_threshold, int discords_num, int seed);
-RcppExport SEXP _jmotif_find_discords_rra(SEXP seriesSEXP, SEXP w_sizeSEXP, SEXP paa_sizeSEXP, SEXP a_sizeSEXP, SEXP nr_strategySEXP, SEXP n_thresholdSEXP, SEXP discords_numSEXP, SEXP seedSEXP) {
+Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size, int a_size, CharacterVector nr_strategy, double n_threshold, int discords_num, int seed, double span_cache_mb);
+RcppExport SEXP _jmotif_find_discords_rra(SEXP seriesSEXP, SEXP w_sizeSEXP, SEXP paa_sizeSEXP, SEXP a_sizeSEXP, SEXP nr_strategySEXP, SEXP n_thresholdSEXP, SEXP discords_numSEXP, SEXP seedSEXP, SEXP span_cache_mbSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -105,7 +105,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< double >::type n_threshold(n_thresholdSEXP);
     Rcpp::traits::input_parameter< int >::type discords_num(discords_numSEXP);
     Rcpp::traits::input_parameter< int >::type seed(seedSEXP);
-    rcpp_result_gen = Rcpp::wrap(find_discords_rra(series, w_size, paa_size, a_size, nr_strategy, n_threshold, discords_num, seed));
+    Rcpp::traits::input_parameter< double >::type span_cache_mb(span_cache_mbSEXP);
+    rcpp_result_gen = Rcpp::wrap(find_discords_rra(series, w_size, paa_size, a_size, nr_strategy, n_threshold, discords_num, seed, span_cache_mb));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -318,7 +319,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_jmotif_find_discords_hotsax", (DL_FUNC) &_jmotif_find_discords_hotsax, 7},
     {"_jmotif_paa", (DL_FUNC) &_jmotif_paa, 2},
     {"_jmotif_str_to_repair_grammar", (DL_FUNC) &_jmotif_str_to_repair_grammar, 1},
-    {"_jmotif_find_discords_rra", (DL_FUNC) &_jmotif_find_discords_rra, 8},
+    {"_jmotif_find_discords_rra", (DL_FUNC) &_jmotif_find_discords_rra, 9},
     {"_jmotif_series_to_wordbag", (DL_FUNC) &_jmotif_series_to_wordbag, 6},
     {"_jmotif_manyseries_to_wordbag", (DL_FUNC) &_jmotif_manyseries_to_wordbag, 6},
     {"_jmotif_bags_to_tfidf", (DL_FUNC) &_jmotif_bags_to_tfidf, 1},

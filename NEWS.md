@@ -8,9 +8,15 @@
   compared length for the whole search, instead of on every distance call; spans
   of window length already used precomputed windows. The arithmetic is unchanged,
   so discords, NN distances and distance-call counts are bit-identical; the search
-  is 1.5--3.0× faster on the README test series (2.3× on dutch_power, 4.6 s →
-  2.0 s). Peak memory rises with the number of distinct spans (about 90 MiB more on
-  dutch_power).
+  is 1.5--3.4× faster on the README test series (2.2× on dutch_power, 4.6 s →
+  2.0 s).
+* **New argument:** `find_discords_rra(..., span_cache_mb = 256)` caps that cache's
+  memory. The cache grows only to what the search needs (about 64 MiB on
+  dutch_power, n = 35,040); when the cap is reached, new spans are computed on every
+  call. `0` disables the cache and `Inf` removes the cap; results are identical for
+  every setting. Search time on dutch_power: 4.6 s off, 4.5 s at 16 MiB, 3.8 s at
+  32 MiB, 2.1 s at 64 MiB, 2.0 s at 256 MiB. On a 537k-point ECG the uncapped cache
+  raised peak memory from 588 MiB to 1.9 GiB for a 3.5% speedup.
 
 # jmotif 1.3.2
 
