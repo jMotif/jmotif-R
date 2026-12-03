@@ -1,3 +1,10 @@
+# jmotif (development version)
+
+* **Fixed:** `find_discords_hotsax()` and `find_discords_brute_force()` now consider
+  the last window (start `n - w`), which was skipped both as a candidate and as a
+  nearest neighbour. Results now match saxpy's exact brute force on 300 random-walk
+  cases (was 13 mismatches for each).
+
 # jmotif 1.3.2
 
 * **Fixed:** RRA phase-2 `visit_array` buffer sized to grammar interval count (was
