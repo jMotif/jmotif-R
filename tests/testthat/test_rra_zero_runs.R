@@ -1,6 +1,6 @@
 # RRA candidates include the zero-coverage runs: stretches of the series that no
 # grammar rule covers. These tests compare the top discord with the exhaustive
-# search in helper-rra-oracle.R.
+# search in helper-rra-oracle.R, on seeds where the two must agree (see there).
 
 rra_matches_reference <- function(ts, w, p, a, nr) {
   ref <- rra_top_reference(ts, w, p, a, nr)
@@ -56,4 +56,22 @@ test_that("RRA returns no discords when the first window holds an NA", {
   expect_warning(d <- find_discords_rra(ts, 30, 4, 4, "none", 0.01, 3L))
   expect_equal(nrow(d), 0L)
   expect_named(d, c("rule_id", "start", "end", "length", "nn_distance", "distance_calls"))
+})
+
+test_that("RRA stops when the best discord has an exact copy elsewhere", {
+  # a periodic series: after the first discord, the best remaining candidate has
+  # nearest-neighbour distance 0, which is not a discord (as in GrammarViz)
+  ts <- rep(sin(2 * pi * (1:50) / 50) + 0.3 * sin(2 * pi * (1:50) / 7), 8)
+  d <- find_discords_rra(ts, 40, 4, 4, "none", 0.01, 3L, seed = 1L)
+  expect_equal(nrow(d), 1L)
+  expect_true(all(d$nn_distance > 0))
+})
+
+test_that("RRA warns when it finds no discord", {
+  # one candidate covering the series, with no neighbour
+  set.seed(9)
+  ts <- cumsum(rnorm(300))
+  expect_warning(d <- find_discords_rra(ts, 30, 4, 4, "mindist", 0.01, 3L, seed = 1L),
+                 "found no discord")
+  expect_equal(nrow(d), 0L)
 })

@@ -2,8 +2,16 @@
 # Candidates are the grammar rule intervals plus the zero-coverage runs (including
 # a run that reaches the end of the series), all in series coordinates, as in
 # GrammarViz. The nearest neighbour of a candidate is the closest interval whose
-# start lies outside [start - length, end). RRA's early abandoning never cuts the
-# search for the winning candidate, so its top discord must match this one.
+# start lies outside [start - length, end).
+#
+# RRA's early abandoning never cuts the search for the winning candidate, but
+# RRA, like GrammarViz, marks the start of each same-rule occurrence as visited
+# and then skips any other interval that starts there. When two candidates share
+# a start, RRA can miss a closer neighbour and its top discord can differ from
+# this one: set.seed(3); cumsum(rnorm(200)) with w 20, paa 3, alphabet 3, "none"
+# gives 164-185 (nn 0.2042) from RRA and 179-200 (nn 0.1990) here, on master as
+# well. The test seeds were chosen where the two agree: some have candidates
+# that share a start, but the skip does not change the top discord there.
 rra_candidates <- function(ts, w, p, a, nr, thr = 0.01) {
   sax <- sax_via_window(ts, w, p, a, nr, thr)
   pos <- as.integer(names(sax))

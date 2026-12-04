@@ -33,3 +33,16 @@ test_that("a window as long as the series is accepted", {
   expect_equal(nrow(series_to_wordbag(ts, 100L, 4, 4, "none", 0.01)), 1L)
   expect_equal(sum(manyseries_to_wordbag(m, 100L, 4, 4, "none", 0.01)$counts), 3L)
 })
+
+test_that("NA arguments and discords_num < 1 are errors", {
+  expect_error(find_discords_hotsax(ts, NA_integer_, 4, 4, 0.01, 1), "'w_size' must not be NA")
+  expect_error(find_discords_rra(ts, 10, NA, 4, "none", 0.01, 1), "'paa_size' must not be NA")
+  expect_error(series_to_wordbag(ts, 10, 4, NA_real_, "none", 0.01), "'a_size' must not be NA")
+  expect_error(find_discords_brute_force(ts, NA, 1), "'w_size' must not be NA")
+  for (k in list(0L, -1L)) {
+    expect_error(find_discords_hotsax(ts, 10, 4, 4, 0.01, k), "'discords_num'")
+    expect_error(find_discords_rra(ts, 10, 4, 4, "none", 0.01, k), "'discords_num'")
+    expect_error(find_discords_brute_force(ts, 10, k), "'discords_num'")
+  }
+  expect_error(find_discords_rra(ts, 10, 4, 4, "none", 0.01, NA), "'discords_num' must not be NA")
+})

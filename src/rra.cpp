@@ -596,6 +596,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
     stop("'span_cache_mb' must be >= 0 (use Inf for no cap)");
   }
   _check_window_sax(series.length(), w_size, paa_size, a_size);
+  _check_discords_num(discords_num);
 
   // *****
   // std::chrono::time_point<std::chrono::system_clock> tstart0, tstart, tend;
@@ -736,11 +737,10 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   // expected to be modest (possibly neutral on rows with no short run) and is to
   // be MEASURED, not assumed.
   //
-  // This DELIBERATELY DIVERGES from the authoritative Java GrammarViz
-  // (GrammarVizAnomaly.getZeroIntervals, lines 922-939), which keeps EVERY zero
-  // run including length 1 (`new RuleInterval(id, start, i, 0)` with no length
-  // guard). The divergence is justified by the two points above; the per-point
-  // behavior is otherwise identical to Java (cover = 0 still sorts these first).
+  // Java GrammarViz applies the same minimum: RRAIntervalBuilder drops zero runs
+  // shorter than GrammarVizAnomaly.minUncoveredGapLength(paaSize) =
+  // max(2, paaSize). (Older GrammarViz versions kept every run, including
+  // length 1.)
   //
   // Signedness: the loop counter i is unsigned and start is int, so compute the
   // run length as a signed int (run_len = (int)i - start) before comparing, to
@@ -912,6 +912,11 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
 //   tend = std::chrono::system_clock::now();
 //   elapsed_seconds = tend - tstart;
 //   std::cout << "discord found in: " << elapsed_seconds.count() << "s\n";
+
+  if (discords.empty()) {
+    Rcpp::warning("find_discords_rra() found no discord: no candidate has a "
+                  "nonzero distance to a neighbour outside its exclusion band");
+  }
 
   // make results
   std::vector<int> rule_ids;

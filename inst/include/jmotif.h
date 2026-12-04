@@ -346,5 +346,6 @@ std::unordered_map<int, std::string> _sax_via_window(
 // argument checks for the sliding-window entry points (stop() on failure)
 void _check_window(int series_length, int w_size);
 void _check_window_sax(int series_length, int w_size, int paa_size, int a_size);
+void _check_discords_num(int discords_num);
 
 #endif

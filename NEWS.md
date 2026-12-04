@@ -27,6 +27,12 @@
   case without a tie; before these three fixes it differed or failed in 3 of 59
   walks with `"none"`, 28 of 57 with `"exact"` and 36 of 38 with `"mindist"`.
   The `ecg0606` results (`"none"`, windows 100 and 120) are unchanged.
+* **Changed:** with `"mindist"`, `find_discords_rra()` now often returns an
+  empty data frame where 1.3.3 stopped with an error or reported
+  `nn_distance` 1.797693e+308: numerosity reduction leaves so few words that
+  the only candidate has no neighbour (18 of 60 random walks at n = 300, w =
+  30, paa 4, alphabet 4; 53 of 60 at n = 600, w = 50, paa 6, alphabet 5).
+  `find_discords_rra()` now warns whenever it finds no discord.
 * **Fixed:** `find_discords_rra()` returns an empty data frame, with the
   warning from SAX, when the first window holds an `NA`; it used to erase a
   character from an empty string (undefined behaviour; `std::bad_alloc` on
@@ -38,7 +44,11 @@
   stop with an error that names the argument. A window longer than the series
   used to read past the end of the buffer and fail with an unrelated error;
   `find_discords_brute_force()` returned an empty data frame for `w_size` 0 or
-  `length(ts) + 1`.
+  `length(ts) + 1`. An `NA` argument now gives "must not be NA" instead of
+  "got -2147483648", and `discords_num` below 1 or `NA` is an error in the
+  three discord functions instead of an empty data frame. Non-integer values
+  are still truncated (10.7 runs as 10), because Rcpp converts them before the
+  check.
 
 * **Docs:** the README's `span_cache_mb` table (section 9.0) now comes from
   `tools/span_budget.R`, which times `find_discords_rra()` on `dutch_power_demand` at

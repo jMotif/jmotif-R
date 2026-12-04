@@ -149,6 +149,7 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
                                       int seed = -1) {
 
   _check_window_sax(ts.length(), w_size, paa_size, a_size);
+  _check_discords_num(discords_num);
 
   std::vector<double> series = Rcpp::as< std::vector<double> > (ts);
 

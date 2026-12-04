@@ -20,7 +20,7 @@ test_that("testing min_dist", {
 
   # one-letter strings: indexing must not go through diag() of a scalar
   expect_equal(min_dist("a", "c", 3), 0.8614546)
-  expect_equal(min_dist("a", "j", 10), sqrt(sax_distance_matrix(10)[1, 10]))
+  expect_equal(min_dist("a", "j", 10), 2.5631031, tolerance = 1e-7)
 
   expect_equal(min_dist(str2, str3, 3, compression_ratio = 4), 2 * 0.8614546)
 
