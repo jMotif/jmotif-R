@@ -31,8 +31,8 @@ NumericVector znorm(NumericVector ts, double threshold = 0.01) {
 
 // Population standard deviation by the corrected two-pass formula of jmotif-sax's
 // TSProcessor.stDev: var = (sum(d^2) - sum(d)^2 / n) / n with d = x - mean, clamped at 0.
-// The sum(d)^2 / n term removes the rounding error of the mean; without it a constant
-// window of 1e13 + 0.1 gets an SD of about 0.002 instead of 0. A NaN stays NaN.
+// The sum(d)^2 / n term removes the rounding error of the mean; without it 100 copies
+// of 1e13 + 0.1 get an SD of 0.0176 instead of 0. A NaN stays NaN.
 double _stdev_pop(const double* x, int n, double mean) {
   double ss = 0.0;
   double sum_d = 0.0;
