@@ -13,18 +13,19 @@ test_that("find discord with RRA", {
 # Spans as GrammarViz 3.0.7 (jmotif-conformance RRAConformanceRunner) reports them:
 # 431-532 at w 100 and 430-551 at w 120. 1.3.3 gave 430-531 (nn 0.054235681140201275)
 # and 430-551 (nn 0.04856148607272408).
+expect_ecg_rra_top <- function(w, start, end, nn_distance) {
+  discords <- find_discords_rra(ecg0606, w, 4, 4, "none", 0.01, 1, seed = 0L)
+  expect_equal(discords[1, ]$start, start)
+  expect_equal(discords[1, ]$end, end)
+  expect_equal(discords[1, ]$nn_distance, nn_distance, tolerance = 1e-12)
+}
+
 test_that("RRA tier-B exact span w100 seed=0 (rra_ecg_top_region)", {
-  discords <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 1, seed = 0L)
-  expect_equal(discords[1, ]$start, 431L)
-  expect_equal(discords[1, ]$end, 532L)
-  expect_equal(discords[1, ]$nn_distance, 0.052737154374302236, tolerance = 1e-12)
+  expect_ecg_rra_top(100, 431L, 532L, 0.052737154374302236)
 })
 
 test_that("RRA tier-B exact span w120 seed=0 (rra_ecg_top_region_w120)", {
-  discords <- find_discords_rra(ecg0606, 120, 4, 4, "none", 0.01, 1, seed = 0L)
-  expect_equal(discords[1, ]$start, 430L)
-  expect_equal(discords[1, ]$end, 551L)
-  expect_equal(discords[1, ]$nn_distance, 0.047012244182358949, tolerance = 1e-12)
+  expect_ecg_rra_top(120, 430L, 551L, 0.047012244182358949)
 })
 
 test_that("RRA w150/p7/a4 does not emit a zero-gap top discord", {

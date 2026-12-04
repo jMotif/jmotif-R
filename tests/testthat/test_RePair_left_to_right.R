@@ -95,3 +95,14 @@ test_that("grammars equal Java GI's on inputs without ties", {
                c("R0=R2 R3 u1 R3 u2", "R1=c c @0,2,4,6,10,12", "R2=c c c c @0,4,10",
                  "R3=c c c c c @4,10"))
 })
+
+test_that("ties that arise after a substitution go to the leftmost digram", {
+  # In both strings an earlier substitution moves the leftmost occurrence of a digram
+  # that later ties, so the queue must keep each digram's leftmost occurrence current.
+  # Grammars equal saxpy's (seninp/saxpy#30, c09a486).
+  expect_equal(grammar_summary("a b a a b a b b b b b"),
+               c("R0=R3 R3 R1 R1 b", "R1=b b @6,8", "R2=a b @0,3", "R3=a b a @0,3"))
+  expect_equal(grammar_summary("a b b a a b b b b b a a b a b a a b"),
+               c("R0=R1 b R2 R3 R3 R2 R1 R2", "R1=a b @0,4,11,13,16", "R2=a a b @3,10,15",
+                 "R3=b b @6,8"))
+})
