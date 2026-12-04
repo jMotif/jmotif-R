@@ -43,12 +43,7 @@ double slice_mean(const std::vector<double>& ts, int start, int end) {
 }
 
 double slice_stdev_pop(const std::vector<double>& ts, int start, int end, double mean) {
-  double sq_sum = 0.0;
-  for (int i = start; i < end; i++) {
-    double d = ts[i] - mean;
-    sq_sum += d * d;
-  }
-  return std::sqrt(sq_sum / (end - start));
+  return _stdev_pop(ts.data() + start, end - start, mean);
 }
 
 double vec_mean(const std::vector<double>& v) {
@@ -60,12 +55,7 @@ double vec_mean(const std::vector<double>& v) {
 }
 
 double vec_stdev_pop(const std::vector<double>& v, double mean) {
-  double sq_sum = 0.0;
-  for (double x : v) {
-    double d = x - mean;
-    sq_sum += d * d;
-  }
-  return std::sqrt(sq_sum / v.size());
+  return _stdev_pop(v.data(), v.size(), mean);
 }
 
 double znormed_rms_dist_equal(
@@ -76,13 +66,13 @@ double znormed_rms_dist_equal(
   double m2 = slice_mean(ts, s2, e2);
   double sd1 = slice_stdev_pop(ts, s1, e1, m1);
   double sd2 = slice_stdev_pop(ts, s2, e2, m2);
-  bool raw1 = sd1 < n_threshold;
-  bool raw2 = sd2 < n_threshold;
+  bool zero1 = !(sd1 >= n_threshold);
+  bool zero2 = !(sd2 >= n_threshold);
 
   double res = 0.0;
   for (int i = 0; i < n; i++) {
-    double a = raw1 ? ts[s1 + i] : (ts[s1 + i] - m1) / sd1;
-    double b = raw2 ? ts[s2 + i] : (ts[s2 + i] - m2) / sd2;
+    double a = zero1 ? 0.0 : (ts[s1 + i] - m1) / sd1;
+    double b = zero2 ? 0.0 : (ts[s2 + i] - m2) / sd2;
     double d = a - b;
     res += d * d;
   }
@@ -97,13 +87,13 @@ double znormed_rms_dist_slice_vec(
   double m2 = vec_mean(b);
   double sd1 = slice_stdev_pop(ts, s1, e1, m1);
   double sd2 = vec_stdev_pop(b, m2);
-  bool raw1 = sd1 < n_threshold;
-  bool raw2 = sd2 < n_threshold;
+  bool zero1 = !(sd1 >= n_threshold);
+  bool zero2 = !(sd2 >= n_threshold);
 
   double res = 0.0;
   for (int i = 0; i < n; i++) {
-    double a = raw1 ? ts[s1 + i] : (ts[s1 + i] - m1) / sd1;
-    double bv = raw2 ? b[i] : (b[i] - m2) / sd2;
+    double a = zero1 ? 0.0 : (ts[s1 + i] - m1) / sd1;
+    double bv = zero2 ? 0.0 : (b[i] - m2) / sd2;
     double d = a - bv;
     res += d * d;
   }
@@ -119,13 +109,13 @@ double znormed_rms_dist_vec_slice(
   double m2 = slice_mean(ts, s2, e2);
   double sd1 = vec_stdev_pop(a, m1);
   double sd2 = slice_stdev_pop(ts, s2, e2, m2);
-  bool raw1 = sd1 < n_threshold;
-  bool raw2 = sd2 < n_threshold;
+  bool zero1 = !(sd1 >= n_threshold);
+  bool zero2 = !(sd2 >= n_threshold);
 
   double res = 0.0;
   for (int i = 0; i < n; i++) {
-    double av = raw1 ? a[i] : (a[i] - m1) / sd1;
-    double b = raw2 ? ts[s2 + i] : (ts[s2 + i] - m2) / sd2;
+    double av = zero1 ? 0.0 : (a[i] - m1) / sd1;
+    double b = zero2 ? 0.0 : (ts[s2 + i] - m2) / sd2;
     double d = av - b;
     res += d * d;
   }
@@ -144,8 +134,8 @@ double znormed_rms_dist_precomputed(
 }
 
 // One span of the series compared at a given length: the span itself, or its
-// PAA reduction when the length is shorter, z-normalized (kept raw when its
-// standard deviation is below the threshold).
+// PAA reduction when the length is shorter, z-normalized (all zeros when its
+// standard deviation is below the threshold or NaN, as in _znorm).
 struct span_key {
   int start;
   int end;
@@ -170,9 +160,9 @@ void span_values(const std::vector<double>& ts, int start, int end, int len,
   if (len == end - start) {
     double m = slice_mean(ts, start, end);
     double sd = slice_stdev_pop(ts, start, end, m);
-    bool raw = sd < n_threshold;
+    bool zero = !(sd >= n_threshold);
     for (int i = 0; i < len; i++) {
-      out[i] = raw ? ts[start + i] : (ts[start + i] - m) / sd;
+      out[i] = zero ? 0.0 : (ts[start + i] - m) / sd;
     }
     return;
   }
@@ -180,9 +170,9 @@ void span_values(const std::vector<double>& ts, int start, int end, int len,
   _paa2_range(ts, start, end, len, paa);
   double m = vec_mean(paa);
   double sd = vec_stdev_pop(paa, m);
-  bool raw = sd < n_threshold;
+  bool zero = !(sd >= n_threshold);
   for (int i = 0; i < len; i++) {
-    out[i] = raw ? paa[i] : (paa[i] - m) / sd;
+    out[i] = zero ? 0.0 : (paa[i] - m) / sd;
   }
 }
 
@@ -722,9 +712,10 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   // pathological: _fast_znorm mean-centers a length-1 span to [0.0], making its
   // distance 0 to *everything*, which both fabricates a spurious nn=0 "discord"
   // and poisons the early-abandon best-so-far, inflating distance calls ~20x
-  // (ECG308 100,4,4: saxpy 479,346 calls with the fix). This C++ port does NOT
-  // share that catastrophe: _znorm (znorm.cpp) returns the RAW UNCENTERED clone
-  // when stdev < threshold, so a length-1 span yields a NONZERO distance, not 0.
+  // (ECG308 100,4,4: saxpy 479,346 calls with the fix). jmotif-R 1.3.3 and
+  // earlier kept a span below the threshold raw, so a length-1 span had a NONZERO
+  // distance. Such a span now maps to zeros, as in jmotif-sax, and only the
+  // minimum below keeps length-1 spans out.
   // On the ECG308 100,4,4 row we benchmarked the degenerate span was NOT the
   // winning discord -- but it CAN win on other rows: an A/B build comparison
   // found the C++ original (no Fix-1) reporting rule_id == -1, [0,1) (length 1)

@@ -9,8 +9,8 @@ test_that("testing ZNorm computation", {
   expect_equal(sqrt(mean(z^2)), 1, tolerance = 1e-8)
   expect_equal(mean(z), 0, tolerance = 1e-8)
 
-  # ZNorm with small threshold returns original vector
-  expect_equal(znorm(Xscaled, 0.1), Xscaled, tolerance = 1e-8)
+  # SD below the threshold gives zeros (1.3.3 and earlier returned the input)
+  expect_identical(znorm(Xscaled, 0.1), rep(0, length(Xscaled)))
 
   # Invalid input triggers an error
   # expect_error(znorm(list("c", "d")))
@@ -26,8 +26,8 @@ test_that("concrete znorm examples match expected values", {
                   -0.9356589, -1.237526, -1.28065)
   expect_equal(znorm(dat1), dat1_znorm, tolerance = 1e-6)
 
-  # Test cloning behavior: threshold higher than stdev
-  expect_equal(znorm(dat1, 3.0), dat1, tolerance = 1e-6)
+  # threshold higher than the SD: zeros (1.3.3 and earlier returned the input)
+  expect_identical(znorm(dat1, 3.0), rep(0, length(dat1)))
 
   # Second example
   dat2 <- c(0.5, 1.29, 2.58, 3.83, 3.25, 4.25, 3.83, 5.63, 6.44, 6.25, 8.75, 8.83, 3.25, 0.75, 0.72)

@@ -1,5 +1,38 @@
 # jmotif (development version)
 
+* **Changed, results change:** z-normalization returns zeros when the standard
+  deviation of a window is below `n_threshold` or is NaN, as jmotif-sax (Java)
+  does. Since the first release jmotif-R returned the window unchanged. This
+  applies to `znorm()` and to every function that normalizes windows:
+  `sax_via_window()`, `sax_by_chunking()`, `find_discords_hotsax()`,
+  `find_discords_brute_force()`, `find_discords_rra()`, `series_to_wordbag()`
+  and `manyseries_to_wordbag()`. A flat window now maps to the middle letter
+  (`"bbb"` at alphabet 3, `"ccc"` at alphabet 4) instead of a letter set by its
+  level (a window of 5.0 gave `"ccc"` and `"ddd"`). A window holding `NaN` or
+  an infinite value gave `NaN` and now gives zeros; so does `znorm()` on a
+  vector with an `NA`. A window of one point is always flat, so
+  `sax_via_window()` with `w_size` 1 now returns the middle letter everywhere,
+  as jmotif-sax does (`c(5, 5, -2, 0.3, 0, 7.7)` at alphabet 4 gave
+  `d d a c c d` and gives `c c c c c c`); saxpy skips z-normalization at
+  window 1 and keeps the old letters. On 307 cases with flat and near-flat windows (random
+  walks and hand-made series), `sax_via_window()` words now equal jmotif-sax's
+  in every window; before, 5,937 of 56,741 windows differed. Discord searches
+  now see two flat windows as identical, and every other window is at the same
+  distance from a flat one (`sqrt(w_size)` in brute force and HOT-SAX), so on
+  series with flat stretches many candidates tie at that distance. On 50 random
+  walks with flat stretches (n = 600, w = 40) the top discord moved in 48 for
+  brute force and HOT-SAX, in 49 for RRA with `"none"` and in 19 with
+  `"exact"`. Results on `ecg0606`, `CBF` and the
+  jmotif-conformance cases other than `sax_via_window_flat` are unchanged.
+* **Changed:** the standard deviation in z-normalization now uses jmotif-sax's
+  corrected two-pass formula, var = (sum(d^2) - sum(d)^2 / n) / n with
+  d = x - mean, clamped at 0. jmotif-R already took two passes (mean first,
+  then squared deviations) but lacked the sum(d)^2 / n term, which removes the
+  rounding error of the mean. The term matters only for large values with a
+  small spread: 100 copies of 1e13 + 0.1 had an SD of 0.0176, above the 0.01
+  threshold, and normalized to all -1 (`"aaaa"`); the SD is now 0. On
+  `ecg0606` all 220,000 values of the window-100 z-normalizations are
+  bit-identical to 1.3.3.
 * **Changed, results change:** `str_to_repair_grammar()` replaces the
   occurrences of a digram left to right, as Java GI's RePair does; since at
   least 1.0.3 it went right to left. In a run the first pair now becomes the
