@@ -40,7 +40,7 @@ sax_distance_matrix <- function(a_size) {
 #' @param str1 the first string
 #' @param str2 the second string
 #' @param alphabet_size the used alphabet size
-#' @param compression_ratio the distance compression ratio
+#' @param compression_ratio the distance compression ratio, n / w (the series length divided by the PAA size)
 #' @return Returns the distance between strings
 #' @export
 #' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
@@ -60,13 +60,10 @@ min_dist <- function(str1, str2, alphabet_size, compression_ratio = 1) {
           any(letters_to_idx(str2) < 1)) {
       stop("error: some symbol(s) in the string(s) exceed(s) the alphabet size!")
     } else {
+      # the lookup table already holds squared distances
       dist_table <- sax_distance_matrix(alphabet_size)
-      dist <- 0
-      dist <- sqrt(
-        compression_ratio *
-          sum(diag(dist_table[letters_to_idx(str1), letters_to_idx(str2)]) ^ 2)
-      )
-      dist
+      sqrt(compression_ratio *
+             sum(dist_table[cbind(letters_to_idx(str1), letters_to_idx(str2))]))
     }
   }
 }

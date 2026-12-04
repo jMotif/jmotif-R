@@ -342,5 +342,9 @@ bool _is_equal_mindist(std::string a, std::string b);
 std::unordered_map<int, std::string> _sax_via_window(
     const std::vector<double>& ts, int w_size, int paa_size, int a_size,
     std::string nr_strategy, double n_threshold);
+//
+// argument checks for the sliding-window entry points (stop() on failure)
+void _check_window(int series_length, int w_size);
+void _check_window_sax(int series_length, int w_size, int paa_size, int a_size);
 
 #endif

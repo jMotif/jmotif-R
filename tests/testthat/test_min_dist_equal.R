@@ -13,9 +13,16 @@ str3 <- c('a', 'b', 'b')
 
 test_that("testing min_dist", {
 
-  expect_equal( sqrt((min_dist(str1, str2, 3)) ^ 2 / 2), 0.7421040279 )
+  # dist(a, c) at alphabet 3 is beta_2 - beta_1 = 0.8614546; Java's saxMinDist agrees
+  expect_equal(min_dist(str1, str2, 3), sqrt(2) * 0.8614546)
 
-  expect_equal( sqrt((min_dist(str2, str3, 3)) ^ 2), 0.7421040279 )
+  expect_equal(min_dist(str2, str3, 3), 0.8614546)
+
+  # one-letter strings: indexing must not go through diag() of a scalar
+  expect_equal(min_dist("a", "c", 3), 0.8614546)
+  expect_equal(min_dist("a", "j", 10), sqrt(sax_distance_matrix(10)[1, 10]))
+
+  expect_equal(min_dist(str2, str3, 3, compression_ratio = 4), 2 * 0.8614546)
 
   expect_equal(min_dist(str1, str3, 3), 0)
 

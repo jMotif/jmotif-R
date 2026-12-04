@@ -13,7 +13,7 @@ min_dist(str1, str2, alphabet_size, compression_ratio = 1)
 
 \item{alphabet_size}{the used alphabet size}
 
-\item{compression_ratio}{the distance compression ratio}
+\item{compression_ratio}{the distance compression ratio, n / w (the series length divided by the PAA size)}
 }
 \value{
 Returns the distance between strings

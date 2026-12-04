@@ -91,6 +91,8 @@ Rcpp::DataFrame find_discords_brute_force(
     NumericVector ts, int w_size, int discords_num, double n_threshold = 0.01,
     int seed = -1) {
 
+  _check_window(ts.length(), w_size);
+
   std::vector<int> positions;
   std::vector<unsigned int> distance_calls;
   std::vector<double > distances;

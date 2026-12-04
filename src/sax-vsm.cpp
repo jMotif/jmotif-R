@@ -24,6 +24,8 @@ Rcpp::DataFrame series_to_wordbag(
     NumericVector ts, int w_size, int paa_size, int a_size,
     CharacterVector nr_strategy, double n_threshold) {
 
+  _check_window_sax(ts.length(), w_size, paa_size, a_size);
+
   std::unordered_map<int, std::string> sax_map = _sax_via_window(
     Rcpp::as<std::vector<double>>(ts), w_size, paa_size, a_size,
     Rcpp::as<std::string>(nr_strategy), n_threshold);
@@ -78,6 +80,9 @@ Rcpp::DataFrame series_to_wordbag(
 Rcpp::DataFrame manyseries_to_wordbag(
     NumericMatrix data, int w_size, int paa_size, int a_size,
     CharacterVector nr_strategy, double n_threshold) {
+
+  // every row has ncol points
+  _check_window_sax(data.ncol(), w_size, paa_size, a_size);
 
   std::map<std::string, int> word_bag; // the result
 

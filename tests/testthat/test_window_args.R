@@ -1,0 +1,35 @@
+# Every function that slides a window checks w_size, paa_size and a_size against
+# the series before touching it. A window longer than the series used to read
+# past the end of the buffer (AddressSanitizer: hot-sax.cpp, sax.cpp).
+
+set.seed(42)
+ts <- cumsum(rnorm(100))
+m <- matrix(cumsum(rnorm(300)), nrow = 3)
+
+test_that("window size outside 1..length(ts) is an error", {
+  for (w in c(150L, 101L, 0L, -5L)) {
+    expect_error(find_discords_hotsax(ts, w, 4, 4, 0.01, 1), "'w_size'")
+    expect_error(find_discords_rra(ts, w, 4, 4, "none", 0.01, 1), "'w_size'")
+    expect_error(find_discords_rra(ts, w, 4, 4, "exact", 0.01, 1), "'w_size'")
+    expect_error(series_to_wordbag(ts, w, 4, 4, "none", 0.01), "'w_size'")
+    expect_error(manyseries_to_wordbag(m, w, 4, 4, "none", 0.01), "'w_size'")
+    expect_error(find_discords_brute_force(ts, w, 1), "'w_size'")
+  }
+  for (w in c(0L, -5L)) {
+    expect_error(sax_via_window(ts, w, 4, 4, "none", 0.01), "'w_size'")
+  }
+  expect_error(sax_via_window(ts, 101L, 4, 4, "none", 0.01), "longer than timeseries")
+})
+
+test_that("PAA and alphabet sizes are checked", {
+  expect_error(find_discords_hotsax(ts, 10, 11, 4, 0.01, 1), "'paa_size'")
+  expect_error(find_discords_rra(ts, 10, 0, 4, "none", 0.01, 1), "'paa_size'")
+  expect_error(series_to_wordbag(ts, 10, 4, 1, "none", 0.01), "'a_size'")
+  expect_error(sax_via_window(ts, 10, 4, 21, "none", 0.01), "'a_size'")
+})
+
+test_that("a window as long as the series is accepted", {
+  expect_length(sax_via_window(ts, 100L, 4, 4, "none", 0.01), 1L)
+  expect_equal(nrow(series_to_wordbag(ts, 100L, 4, 4, "none", 0.01)), 1L)
+  expect_equal(sum(manyseries_to_wordbag(m, 100L, 4, 4, "none", 0.01)$counts), 3L)
+})

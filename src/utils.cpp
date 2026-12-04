@@ -24,6 +24,27 @@ NumericVector subseries(NumericVector ts, int start, int end) {
   return res;
 }
 
+// Argument checks for the exported functions that slide a window over a
+// series. Without them a window longer than the series wraps the unsigned loop
+// bounds and reads past the end of the buffer.
+void _check_window(int series_length, int w_size) {
+  if (w_size < 1 || w_size > series_length) {
+    stop("'w_size' must be between 1 and the series length (" +
+         std::to_string(series_length) + "), got " + std::to_string(w_size));
+  }
+}
+
+void _check_window_sax(int series_length, int w_size, int paa_size, int a_size) {
+  _check_window(series_length, w_size);
+  if (paa_size < 1 || paa_size > w_size) {
+    stop("'paa_size' must be between 1 and 'w_size' (" + std::to_string(w_size) +
+         "), got " + std::to_string(paa_size));
+  }
+  if (a_size < 2 || a_size > 20) {
+    stop("'a_size' must be between 2 and 20, got " + std::to_string(a_size));
+  }
+}
+
 // subseries extraction, more performant way...
 //
 std::vector<double> _subseries(std::vector<double> *ts, int start, int end) {
