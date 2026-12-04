@@ -1,0 +1,36 @@
+name: sanitizers
+
+# Builds the C++ code with AddressSanitizer and UndefinedBehaviorSanitizer and runs the testthat
+# suite; any sanitizer report fails the job. The commands live in tools/sanitizers.sh so they
+# run the same way on a developer machine.
+
+on:
+  push:
+    branches: [development, main, master]
+  pull_request:
+    branches: [development, main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  asan-ubsan:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up R
+        uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - name: Install dependencies
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          cache: true
+          extra-packages: any::testthat
+
+      - name: Build with ASan and UBSan, run tests
+        run: tools/sanitizers.sh "$RUNNER_TEMP/rlib-san"
