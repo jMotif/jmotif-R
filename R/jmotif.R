@@ -40,7 +40,8 @@ sax_distance_matrix <- function(a_size) {
 #' @param str1 the first string
 #' @param str2 the second string
 #' @param alphabet_size the used alphabet size
-#' @param compression_ratio the distance compression ratio, n / w (the series length divided by the PAA size)
+#' @param compression_ratio the distance compression ratio, n / w (the series length divided
+#'   by the PAA size)
 #' @return Returns the distance between strings
 #' @export
 #' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
