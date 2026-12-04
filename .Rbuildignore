@@ -17,3 +17,4 @@ inst/test_data
 ^CRAN-RELEASE$
 ^CRAN-SUBMISSION$
 ^SECURITY\.md$
+^tools$
