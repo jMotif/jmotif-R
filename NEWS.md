@@ -1,5 +1,24 @@
 # jmotif (development version)
 
+* **Changed, results change:** `str_to_repair_grammar()` replaces the
+  occurrences of a digram left to right, as Java GI's RePair does; since at
+  least 1.0.3 it went right to left. In a run the first pair now becomes the
+  rule: `"a a a"` gives R0 `"R1 a"` with R1 at 0 (was `"a R1"` with R1 at 1),
+  and `rule_interval_starts` now ascend. Among equally frequent digrams it
+  takes the one whose leftmost occurrence in the current string comes first.
+  The choice used to follow `std::unordered_map` iteration, which differs
+  between C++ standard libraries. On 600 inputs without ties the grammar now
+  equals Java GI's (R0, every rule, occurrences in order) in all 600; before,
+  in none. saxpy made the same change, and the two now build identical
+  grammars on 1,407 test strings, 703 of them with ties (before: 779
+  identical). Grammars change on most SAX strings, and RRA results with them.
+  `ecg0606` (paa 4, alphabet 4, `"none"`, seed 0): the top discord at w = 100
+  moves from 430-531 (nn 0.05423568) to 431-532 (nn 0.05273715), GrammarViz's
+  span; at w = 120 it stays 430-551, nn 0.04856149 to 0.04701224; at w = 150
+  it moves from 1283-1458 to 2042-2199. On 60 random walks (n = 300, w = 30)
+  the top discord moved in 39 with `"none"`, 20 with `"exact"` and 2 with
+  `"mindist"`, and it still equals an exhaustive search over the grammar's
+  candidates in every case without a tie.
 * **Fixed, values change:** `min_dist()` squared the lookup table a second time
   (the table already holds squared distances), so it returned
   `sqrt(sum(d^4))` instead of `sqrt(sum(d^2))`. For one-letter strings it went

@@ -95,12 +95,16 @@ std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s) {
   // }
 
   // populate the priority queue and the index -> digram record map
+  //
+  // Each occurrence list is kept in string order: the lists start sorted, substitution
+  // goes left to right, and new occurrences are appended in that order. So front() is the
+  // leftmost occurrence, which the queue uses to break ties between equally frequent
+  // digrams; the order of this loop does not matter.
   repair_priority_queue digram_queue;
-  digram_queue.pool = &pool; // arena-allocate the queue's nodes too
   for(std::unordered_map<std::string, std::vector<int>>::iterator it = digram_table.begin();
       it != digram_table.end(); ++it) {
     if(it->second.size() > 1) {
-      repair_digram* digram = pool.new_digram( it->first, it->second.size() );
+      repair_digram* digram = pool.new_digram( it->first, it->second.size(), it->second.front() );
       digram_queue.enqueue(digram);
     }
   }
@@ -120,8 +124,7 @@ std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s) {
   while (entry != nullptr) {
 
     // first, get all the digram's occurrences
-    std::vector<int> occurrences;
-    occurrences.reserve(entry->freq);
+    std::deque<int> occurrences;
 
     // the digram entry from the master table
     std::unordered_map<std::string, std::vector<int>>::iterator it =
@@ -181,12 +184,13 @@ std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s) {
 
     // Rcout << " *** starting occurrences loop ..." << std::endl;
 
-    // digram occurrences processing, iterating over each position...
+    // digram occurrences processing, left to right as in Java GI's NewRepair: in a run
+    // such as 'a a a' the leftmost pair becomes the rule and the overlapping one is dropped
     while(!occurrences.empty()){
 
       // secure the current index
-      int occ = occurrences[occurrences.size()-1];
-      occurrences.pop_back();
+      int occ = occurrences.front();
+      occurrences.pop_front();
 
       // Rcout << "    ** processing the digram occurrence at " << occ << std::endl;
 
@@ -273,7 +277,8 @@ std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s) {
 //           Rcout << std::endl;
         }
         // Rcout << "updating the digram freq to " << new_freq;
-        digram_queue.update_digram_frequency(&ole_left_digram, new_freq);
+        digram_queue.update_digram_frequency(&ole_left_digram, new_freq,
+                                             it->second.empty() ? -1 : it->second.front());
 
         // if it was the last entry...
         if (0 == new_freq) {
@@ -362,7 +367,8 @@ std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s) {
         // for (auto i = occurrences.begin(); i != occurrences.end(); ++i) Rcout << *i << ' ';
         // Rcout << std::endl;
         }
-        digram_queue.update_digram_frequency(&ole_right_digram, new_freq);
+        digram_queue.update_digram_frequency(&ole_right_digram, new_freq,
+                                             it->second.empty() ? -1 : it->second.front());
 
         // if it was the last entry...
         if (0 == new_freq) {
@@ -409,10 +415,12 @@ std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s) {
         // Rcout << "  *** digrams table has an entry for " << st  << std::endl;
         if(digram_queue.contains_digram(&st)){
           // Rcout << "      gotta update the queue entry ... " << std::endl;
-          digram_queue.update_digram_frequency(&st, digram_table[st].size());
+          digram_queue.update_digram_frequency(&st, digram_table[st].size(),
+                                               digram_table[st].front());
         } else {
           // Rcout << "      enqueueing a digram ... " << st << ":" << digram_table[st].size() << std::endl;
-          repair_digram* digram = pool.new_digram( st, digram_table[st].size() );
+          repair_digram* digram = pool.new_digram( st, digram_table[st].size(),
+                                                   digram_table[st].front() );
           digram_queue.enqueue(digram);
         }
       }
