@@ -314,6 +314,7 @@ std::map<int, std::string> sax_via_window(
   } catch(std::exception &ex) {
     forward_exception_to_r(ex);
   }
+  _check_window_sax(ts.length(), w_size, paa_size, a_size);
 
   std::vector<double> series = Rcpp::as<std::vector<double>>(ts);
   std::string nr = Rcpp::as<std::string>(nr_strategy);

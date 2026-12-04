@@ -369,9 +369,15 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
     //   " for rule " << c_interval.rule_id <<
     //    ", best so far dist " << bestSoFarDistance << std::endl;
 
-    auto this_rule_occurrences = grammar->at(c_interval.rule_id).rule_intervals;
-//     Rcout << "   going to iterate over " << this_rule_occurrences.size() <<
-//      " rule occurrences first " << std::endl;
+    // Same-rule occurrences come first. They are token-index pairs mapped to
+    // series positions through indexes. A zero-coverage run (rule_id -1) has
+    // no other occurrence: as in GrammarViz, where each run is its own rule,
+    // its only occurrence is itself, so it goes straight to the random phase,
+    // which compares series intervals directly.
+    std::vector<std::pair<int, int>> this_rule_occurrences;
+    if (c_interval.rule_id >= 0) {
+      this_rule_occurrences = grammar->at(c_interval.rule_id).rule_intervals;
+    }
 
     for(auto it=this_rule_occurrences.begin(); it !=this_rule_occurrences.end(); ++it) {
       // Rcout << "0.0\n";
@@ -516,7 +522,10 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 
     } // random search
 
-    if(nn_distance > bestSoFarDistance){
+    // nn_distance stays at max() when no neighbour was compared, or every
+    // distance was NaN; such a candidate is not a discord (as in GrammarViz)
+    if(nn_distance < std::numeric_limits<double>::max() &&
+       nn_distance > bestSoFarDistance){
       bestSoFarDistance = nn_distance;
       bestSoFarPosition = c_interval.start;
       bestSoFarLength = c_interval.end - c_interval.start;
@@ -586,6 +595,8 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   if (!(span_cache_mb >= 0)) {
     stop("'span_cache_mb' must be >= 0 (use Inf for no cap)");
   }
+  _check_window_sax(series.length(), w_size, paa_size, a_size);
+  _check_discords_num(discords_num);
 
   // *****
   // std::chrono::time_point<std::chrono::system_clock> tstart0, tstart, tend;
@@ -603,6 +614,15 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   // std::chrono::duration<double> elapsed_seconds = tend - tstart;
   // Rcout << "  sax conversion: " << elapsed_seconds.count() << "s\n";
   // tstart = std::chrono::system_clock::now();
+
+  // an NA inside the first window leaves no SAX word (_sax_via_window warns)
+  if (sax_map.empty()) {
+    return Rcpp::DataFrame::create(
+      Named("rule_id") = IntegerVector(0), Named("start") = IntegerVector(0),
+      Named("end") = IntegerVector(0), Named("length") = IntegerVector(0),
+      Named("nn_distance") = NumericVector(0),
+      Named("distance_calls") = IntegerVector(0));
+  }
 
   // sax_map maps time-series positions to corresponding SAX words
   // to compose the string we need to order keys
@@ -682,11 +702,6 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
 
   // we need to examine the coverage curve for continous zero intervals and mark those
   //
-  rule_record rec_zero_cover;
-  rec_zero_cover.rule_id = -1;
-  rec_zero_cover.rule_string = "xxx";
-  rec_zero_cover.expanded_rule_string = "xxx";
-  bool need_placement = false;
   int start = -1;
   bool in_interval = false;
 
@@ -722,11 +737,10 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   // expected to be modest (possibly neutral on rows with no short run) and is to
   // be MEASURED, not assumed.
   //
-  // This DELIBERATELY DIVERGES from the authoritative Java GrammarViz
-  // (GrammarVizAnomaly.getZeroIntervals, lines 922-939), which keeps EVERY zero
-  // run including length 1 (`new RuleInterval(id, start, i, 0)` with no length
-  // guard). The divergence is justified by the two points above; the per-point
-  // behavior is otherwise identical to Java (cover = 0 still sorts these first).
+  // Java GrammarViz applies the same minimum: RRAIntervalBuilder drops zero runs
+  // shorter than GrammarVizAnomaly.minUncoveredGapLength(paaSize) =
+  // max(2, paaSize). (Older GrammarViz versions kept every run, including
+  // length 1.)
   //
   // Signedness: the loop counter i is unsigned and start is int, so compute the
   // run length as a signed int (run_len = (int)i - start) before comparing, to
@@ -743,8 +757,6 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
       int run_len = (int) i - start;
       if (run_len >= min_uncovered) {
 
-        need_placement = true;
-
         rule_interval ri;
         // Zero-coverage stretch: no grammar rule covers it. cover = 0 makes these
         // sort FIRST (rarest-first) -- an uncovered span is maximally anomalous.
@@ -759,11 +771,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
         ri.end=i;
         ri.rule_id=-1;
 
-        rec_zero_cover.rule_occurrences.push_back(start);
-        rec_zero_cover.rule_intervals.push_back(std::make_pair(start, i));
-
-        // NOTE: this interval was previously push_back'd TWICE (once before and
-        // once after the rec_zero_cover bookkeeping), duplicating every
+        // NOTE: this interval was previously push_back'd TWICE, duplicating every
         // zero-coverage candidate in the search list -- inflating the candidate
         // set and wasting distance calls on an identical interval. Insert once.
         intervals.push_back(ri);
@@ -778,8 +786,15 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
     }
   }
 
-  if(need_placement) {
-    grammar.emplace(-1, rec_zero_cover);
+  // a run that reaches the end of the series is a candidate too
+  // (GrammarVizAnomaly.getZeroIntervals emits [start, length))
+  if (in_interval && (int) coverage_array.size() - start >= min_uncovered) {
+    rule_interval ri;
+    ri.cover = 0;
+    ri.start = start;
+    ri.end = coverage_array.size();
+    ri.rule_id = -1;
+    intervals.push_back(ri);
   }
 
   // Rank the candidate intervals "rarest first" so the early-abandoning NN
@@ -867,7 +882,9 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
                               &znorm_windows, seed, span_cache_ptr);
     // Rcout << d.nn_distance;
 
-    if(d.nn_distance<0){
+    // no candidate left (-1), or the best one has an exact copy elsewhere (0):
+    // stop, as GrammarViz's RRAValidation.isValidDiscord does
+    if(!(d.nn_distance > 0)){
       break;
     }
     discords.push_back(d);
@@ -895,6 +912,11 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
 //   tend = std::chrono::system_clock::now();
 //   elapsed_seconds = tend - tstart;
 //   std::cout << "discord found in: " << elapsed_seconds.count() << "s\n";
+
+  if (discords.empty()) {
+    Rcpp::warning("find_discords_rra() found no discord: no candidate has a "
+                  "nonzero distance to a neighbour outside its exclusion band");
+  }
 
   // make results
   std::vector<int> rule_ids;

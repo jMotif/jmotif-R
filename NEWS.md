@@ -1,5 +1,55 @@
 # jmotif (development version)
 
+* **Fixed, values change:** `min_dist()` squared the lookup table a second time
+  (the table already holds squared distances), so it returned
+  `sqrt(sum(d^4))` instead of `sqrt(sum(d^2))`. For one-letter strings it went
+  through `diag()` of a scalar, which builds an identity matrix, and returned
+  0 for "a" vs "c" at alphabet 3. Both bugs date from at least 1.1.0. It now
+  returns 0.8614546 for "a" vs "c" and 1.2182808 for "abc" vs "cba" at
+  alphabet 3, as Java's `saxMinDist` does; the tests that pinned the old values
+  are corrected. Nothing else in the package calls `min_dist()`.
+* **Fixed, results change:** `find_discords_rra()` read the series positions of
+  zero-coverage runs (spans no grammar rule covers, reported as `rule_id` -1)
+  as SAX-token indexes when it compared one run with the others. With
+  `"exact"` or `"mindist"` numerosity reduction this stopped with
+  `vector::_M_range_check` (17 and 35 of 60 random walks, n = 300, w = 30) or
+  gave a wrong nearest neighbour; with `"none"` it skipped some true
+  comparisons. Each run is now compared with the other candidate intervals in
+  series coordinates, as in GrammarViz. Present since at least 1.1.0.
+* **Fixed, results change:** `find_discords_rra()` dropped a zero-coverage run
+  that reaches the end of the series; it is now a candidate, as in GrammarViz.
+* **Fixed, results change:** `find_discords_rra()` could report a discord with
+  `nn_distance` 1.797693e+308 (the largest double) when a candidate had no
+  neighbour outside its exclusion band. Such a candidate is now skipped, and the
+  search stops when the best remaining candidate has a zero distance, as in
+  GrammarViz. On 60 random walks (n = 300, w = 30, paa 4, alphabet 4) the top
+  discord now matches an exhaustive search over the same candidates in every
+  case without a tie; before these three fixes it differed or failed in 3 of 59
+  walks with `"none"`, 28 of 57 with `"exact"` and 36 of 38 with `"mindist"`.
+  The `ecg0606` results (`"none"`, windows 100 and 120) are unchanged.
+* **Changed:** with `"mindist"`, `find_discords_rra()` now often returns an
+  empty data frame where 1.3.3 stopped with an error or reported
+  `nn_distance` 1.797693e+308: numerosity reduction leaves so few words that
+  the only candidate has no neighbour (18 of 60 random walks at n = 300, w =
+  30, paa 4, alphabet 4; 53 of 60 at n = 600, w = 50, paa 6, alphabet 5).
+  `find_discords_rra()` now warns whenever it finds no discord.
+* **Fixed:** `find_discords_rra()` returns an empty data frame, with the
+  warning from SAX, when the first window holds an `NA`; it used to erase a
+  character from an empty string (undefined behaviour; `std::bad_alloc` on
+  Linux).
+* **Fixed:** `find_discords_hotsax()`, `find_discords_rra()`,
+  `find_discords_brute_force()`, `sax_via_window()`, `series_to_wordbag()` and
+  `manyseries_to_wordbag()` now check that `w_size` is between 1 and the series
+  length, `paa_size` between 1 and `w_size`, and `a_size` between 2 and 20, and
+  stop with an error that names the argument. A window longer than the series
+  used to read past the end of the buffer and fail with an unrelated error;
+  `find_discords_brute_force()` returned an empty data frame for `w_size` 0 or
+  `length(ts) + 1`. An `NA` argument now gives "must not be NA" instead of
+  "got -2147483648", and `discords_num` below 1 or `NA` is an error in the
+  three discord functions instead of an empty data frame. Non-integer values
+  are still truncated (10.7 runs as 10), because Rcpp converts them before the
+  check.
+
 * **Docs:** the README's `span_cache_mb` table (section 9.0) now comes from
   `tools/span_budget.R`, which times `find_discords_rra()` on `dutch_power_demand` at
   each budget (seed 0, best of 5), checks that every budget finds the same discords, and
