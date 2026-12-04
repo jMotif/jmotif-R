@@ -325,6 +325,7 @@ int armaRand();
 std::vector<double> _alphabet_to_cuts(int a_size);
 int _count_spaces(std::string *s);
 double _mean(std::vector<double> *ts, int *start, int *end);
+double _stdev_pop(const double* x, int n, double mean);
 std::vector<double> _znorm(const std::vector<double>& ts, double threshold);
 void _znorm_slice(const std::vector<double>& ts, int start, int end,
                   double threshold, std::vector<double>& out);
