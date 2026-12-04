@@ -3,9 +3,12 @@
 //' Z-normalizes a time series by subtracting its mean and dividing by the standard deviation.
 //'
 //' @param ts the input time series.
-//' @param threshold the z-normalization threshold value, if the input time series' standard
-//' deviation will be found less than this value, the procedure will not be applied,
-//' so the "under-threshold-noise" would not get amplified.
+//' @param threshold the z-normalization threshold. When the population standard deviation of
+//' the series is below this value, or is not a number (the series holds \code{NaN},
+//' \code{NA} or an infinite value), the result is a vector of zeros, so noise below the
+//' threshold is not amplified. SAX then maps every point to one letter: the middle one for an
+//' odd alphabet, the one above the middle breakpoint for an even one. jmotif-sax (Java) does the
+//' same.
 //' @useDynLib jmotif
 //' @export
 //' @references Dina Goldin and Paris Kanellakis,
@@ -26,32 +29,28 @@ NumericVector znorm(NumericVector ts, double threshold = 0.01) {
   return wrap(out);
 }
 
+// Population standard deviation by the corrected two-pass formula of jmotif-sax's
+// TSProcessor.stDev: var = (sum(d^2) - sum(d)^2 / n) / n with d = x - mean, clamped at 0.
+// The sum(d)^2 / n term removes the rounding error of the mean; without it 100 copies
+// of 1e13 + 0.1 get an SD of 0.0176 instead of 0. A NaN stays NaN.
+double _stdev_pop(const double* x, int n, double mean) {
+  double ss = 0.0;
+  double sum_d = 0.0;
+  for (int i = 0; i < n; i++) {
+    double d = x[i] - mean;
+    ss += d * d;
+    sum_d += d;
+  }
+  double var = (ss - sum_d * sum_d / n) / n;
+  return std::sqrt(var < 0.0 ? 0.0 : var);
+}
+
+// Below the threshold, or with a NaN SD, the window maps to zeros, as in jmotif-sax.
+// !(sd >= threshold) rather than sd < threshold, so that a NaN SD counts as below it.
 std::vector<double> _znorm(const std::vector<double>& ts, double threshold) {
-
-  double sum = std::accumulate(ts.begin(), ts.end(), 0.0);
-  double mean =  sum / ts.size();
-  // Rcout << " mean2 " << mean << "\n";
-
-  std::vector<double> diff(ts.size());
-  //std::transform(ts.begin(), ts.end(), diff.begin(), std::bind2nd(std::minus<double>(), mean));
-  for(unsigned i=0; i<ts.size(); i++)
-    diff[i] = ts[i]-mean;
-
-  double sq_sum = std::inner_product(diff.begin(), diff.end(), diff.begin(), 0.0);
-  // Population standard deviation (divide by n, not n-1). This matches the
-  // Matrix Profile / MASS convention and the saxpy reference, and makes each
-  // normalized window have empirical variance exactly 1 -- the assumption
-  // behind SAX's equiprobable Gaussian breakpoints. (Aligned 2026-06; was n-1.)
-  double stdev = std::sqrt(sq_sum / ts.size());
-  // Rcout << " stdev2 " << stdev << "\n";
-
-  if (stdev < threshold) return ts; // return clone
-
-  for (unsigned i = 0; i < ts.size(); i++)
-    diff[i] = (ts[i] - mean) / stdev;
-
-  return diff;
-
+  std::vector<double> out;
+  _znorm_slice(ts, 0, ts.size(), threshold, out);
+  return out;
 }
 
 void _znorm_slice(const std::vector<double>& ts, int start, int end,
@@ -64,18 +63,10 @@ void _znorm_slice(const std::vector<double>& ts, int start, int end,
     sum += ts[i];
   }
   double mean = sum / len;
+  double stdev = _stdev_pop(ts.data() + start, len, mean);
 
-  double sq_sum = 0.0;
-  for (int i = start; i < end; i++) {
-    double d = ts[i] - mean;
-    sq_sum += d * d;
-  }
-  double stdev = std::sqrt(sq_sum / len);
-
-  if (stdev < threshold) {
-    for (int i = start; i < end; i++) {
-      out[i - start] = ts[i];
-    }
+  if (!(stdev >= threshold)) {
+    std::fill(out.begin(), out.end(), 0.0);
     return;
   }
 
