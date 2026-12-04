@@ -1,3 +1,11 @@
+# jmotif (development version)
+
+* **Docs:** the README's `span_cache_mb` table (section 9.0) now comes from
+  `tools/span_budget.R`, which times `find_discords_rra()` on `dutch_power_demand` at
+  each budget (seed 0, best of 5), checks that every budget finds the same discords, and
+  rewrites the README block. The new run matches the old table within 0.3 s.
+  `tools/` is excluded from the package tarball.
+
 # jmotif 1.3.3
 
 * **Fixed:** `find_discords_hotsax()` and `find_discords_brute_force()` now consider

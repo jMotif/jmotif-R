@@ -715,13 +715,17 @@ RRA compares **z-normalized** subsequences (it keys on shape, like HOT-SAX and t
 
 **Memory vs speed.** The search compares the same grammar spans many times, so it caches each z-normalized span for the whole search. `span_cache_mb` caps the cache (default 256 MiB). The cap is a ceiling, not an allocation: the cache grows only to what the search needs, about 2 KiB per series point. When the cap is reached, new spans are computed on every call. `0` disables the cache and `Inf` removes the cap. The results are identical for every setting; only time and memory change. On `dutch_power_demand` (n = 35,040):
 
+<!-- span-budget:start -->
 | `span_cache_mb` | search time |
 |---|---:|
-| 0 (off) | 4.6 s |
-| 16 | 4.5 s |
-| 32 | 3.8 s |
-| 64 | 2.1 s |
-| 256 (default) | 2.0 s |
+| 0 (off) | 4.9 s |
+| 16 | 4.4 s |
+| 32 | 3.7 s |
+| 64 | 2.0 s |
+| 256 (default) | 1.9 s |
+
+_Generated 2026-12-04 14:38 UTC by `Rscript tools/span_budget.R --data <dutch_power_demand.txt> --update-readme` (jmotif 1.3.3 (d946aab), R version 4.6.2 (2026-10-29), AMD Ryzen 9 5950X 16-Core Processor; best of 5)._
+<!-- span-budget:end -->
 
 On very long series the cache gains less: on a 537k-point ECG an uncapped cache raised peak memory from 588 MiB to 1.9 GiB for a 3.5% speedup. The default cap keeps memory bounded there.
 
