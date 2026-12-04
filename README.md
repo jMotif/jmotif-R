@@ -614,11 +614,11 @@ str(grammar[[2]])
 #  $ rule_name           : chr "R1"
 #  $ rule_string         : chr "R1"
 #  $ expanded_rule_string: chr "abc abc"
-#  $ rule_interval_starts: num [1:2] 6 0
-#  $ rule_interval_ends  : num [1:2] 7 1
+#  $ rule_interval_starts: num [1:2] 0 6
+#  $ rule_interval_ends  : num [1:2] 1 7
 ```
 
-RePair is lossless: decompressing R0 reproduces the input, and R0 has no repeated digram. When several digrams tie for the most frequent, the order in which they are replaced is an implementation detail (the C++ port follows `unordered_map` iteration order, saxpy follows Python dict insertion order, Java uses a priority queue). On inputs with many ties the rule numbering, and even the rule count, can differ between the R, Python, and Java implementations, so treat `rule_name` as local to one implementation.
+RePair is lossless: decompressing R0 reproduces the input, and R0 has no repeated digram. The occurrences of a digram are replaced left to right, as in Java GI, so in a run such as `a a a` the first pair becomes the rule. When several digrams tie for the most frequent, the one whose leftmost occurrence comes first is replaced first; saxpy does the same, and on the same input the two build the same grammar. Java GI breaks such ties in hash-table order, so on inputs with ties its rule numbering, and even its rule count, can differ from R's and saxpy's; treat `rule_name` as local to one implementation.
 
 ## 8.0 Rule density curve
 
@@ -705,13 +705,13 @@ RRA also orders the outer loop differently: instead of ordering subsequences by 
 discords <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 4)
 discords
 #   rule_id start  end length nn_distance distance_calls
-# 1     105   430  531    101  0.05423568          14411
-# 2      17   316  417    101  0.03549883          17435
-# 3      57  2077 2180    103  0.02896676          23088
-# 4      16    14  117    103  0.02298583          26889
+# 1      96   431  532    101  0.05273715          19529
+# 2      31   318  419    101  0.03580604          22929
+# 3      21    18  119    101  0.02553050          25143
+# 4       9  1197 1298    101  0.02336558          23262
 ```
 
-RRA compares **z-normalized** subsequences (it keys on shape, like HOT-SAX and the GrammarViz RRA), so on `ecg0606` it reports the same primary anomaly region (position 430) as HOT-SAX and the saxpy and Java implementations. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance. The value is also an approximation that depends on the search order: the rule-coverage-ordered search stops early once it finds a close enough neighbor, so the distance (not the discord position) can differ by a few percent between implementations whose visit orders differ.
+RRA compares **z-normalized** subsequences (it keys on shape, like HOT-SAX and the GrammarViz RRA), so on `ecg0606` it reports the same primary anomaly region as HOT-SAX (whose discord starts at 430) and the saxpy and Java implementations: its top discord spans 431-532. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance. The value is also an approximation that depends on the search order: the rule-coverage-ordered search stops early once it finds a close enough neighbor, so the distance (not the discord position) can differ by a few percent between implementations whose visit orders differ.
 
 **Memory vs speed.** The search compares the same grammar spans many times, so it caches each z-normalized span for the whole search. `span_cache_mb` caps the cache (default 256 MiB). The cap is a ceiling, not an allocation: the cache grows only to what the search needs, about 2 KiB per series point. When the cap is reached, new spans are computed on every call. `0` disables the cache and `Inf` removes the cap. The results are identical for every setting; only time and memory change. On `dutch_power_demand` (n = 35,040):
 

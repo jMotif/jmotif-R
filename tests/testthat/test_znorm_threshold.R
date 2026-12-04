@@ -96,25 +96,27 @@ test_that("RRA z-normalizes flat, NaN and large-offset spans to zeros", {
   x[351:400] <- -2
   x[451:490] <- 1 + rnorm(40) * 0.004
   d <- rra_top3(x, 40)
-  expect_equal(d$start, c(137L, 253L, 61L))
-  expect_equal(d$nn_distance, c(0.15158252093541655, 0.14922714479308666, 0.14504542497747513),
+  expect_equal(d$start, c(253L, 136L, 61L))
+  expect_equal(d$nn_distance, c(0.15230985646975212, 0.14706381534445098, 0.14504542497747513),
                tolerance = 1e-9)
 
   # NaN and Inf: every span holding them maps to zeros, which lie 1 / sqrt(31) from any
-  # z-normalized span of 31 points, so the three discords tie at that distance
+  # z-normalized span of 31 points, so the three discords tie at that distance. Several
+  # spans tie, up to the last bit, so which three are reported depends on the search order
+  # and the arithmetic; the test checks only that they are finite spans at that distance.
   set.seed(1)
   y <- cumsum(rnorm(300))
   y[c(50, 51, 200)] <- c(NaN, NaN, Inf)
   d <- rra_top3(y, 30)
-  expect_equal(sort(d$start), c(60L, 227L, 262L))
   expect_equal(d$nn_distance, rep(1 / sqrt(31), 3), tolerance = 1e-9)
+  expect_true(all(mapply(function(s, e) all(is.finite(y[(s + 1):e])), d$start, d$end)))
 
   # a stretch of 1e13 + 0.1 has SD 0 only with the corrected formula
   set.seed(1)
   z <- 1e13 + cumsum(rnorm(300))
   z[100:180] <- 1e13 + 0.1
   d <- rra_top3(z, 30)
-  expect_equal(d$start, c(262L, 16L, 60L))
-  expect_equal(d$nn_distance, c(0.17960733362720738, 0.17960531482965811, 0.17960531457306067),
+  expect_equal(d$start, c(259L, 59L, 16L))
+  expect_equal(d$nn_distance, c(0.17960640276028914, 0.17960536621768397, 0.17960531482965811),
                tolerance = 1e-9)
 })

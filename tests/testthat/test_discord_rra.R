@@ -3,29 +3,35 @@ test_that("find discord with RRA", {
   # canonical jMotif GrammarViz RRA), so the top discord is the variable-length
   # region beginning at the ecg0606 anomaly near position 430 -- the same window
   # HOT-SAX reports -- rather than the raw-distance region near 363 of earlier
-  # versions.
+  # versions. Since RePair substitutes left to right the region starts at 431, as in
+  # GrammarViz 3.0.7 (430 with the right-to-left substitution of 1.3.3).
   discords <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 4)
-  expect_true(discords[1,]$start <= 430)
+  expect_true(discords[1,]$start <= 431)
   expect_true(discords[1,]$end > 430)
 })
 
+# Spans as GrammarViz 3.0.7 (jmotif-conformance RRAConformanceRunner) reports them:
+# 431-532 at w 100 and 430-551 at w 120. 1.3.3 gave 430-531 (nn 0.054235681140201275)
+# and 430-551 (nn 0.04856148607272408).
+expect_ecg_rra_top <- function(w, start, end, nn_distance) {
+  discords <- find_discords_rra(ecg0606, w, 4, 4, "none", 0.01, 1, seed = 0L)
+  expect_equal(discords[1, ]$start, start)
+  expect_equal(discords[1, ]$end, end)
+  expect_equal(discords[1, ]$nn_distance, nn_distance, tolerance = 1e-12)
+}
+
 test_that("RRA tier-B exact span w100 seed=0 (rra_ecg_top_region)", {
-  discords <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 1, seed = 0L)
-  expect_equal(discords[1, ]$start, 430L)
-  expect_equal(discords[1, ]$end, 531L)
-  expect_equal(discords[1, ]$nn_distance, 0.054235681140201275, tolerance = 1e-12)
+  expect_ecg_rra_top(100, 431L, 532L, 0.052737154374302236)
 })
 
 test_that("RRA tier-B exact span w120 seed=0 (rra_ecg_top_region_w120)", {
-  discords <- find_discords_rra(ecg0606, 120, 4, 4, "none", 0.01, 1, seed = 0L)
-  expect_equal(discords[1, ]$start, 430L)
-  expect_equal(discords[1, ]$end, 551L)
-  expect_equal(discords[1, ]$nn_distance, 0.04856148607272408, tolerance = 1e-12)
+  expect_ecg_rra_top(120, 430L, 551L, 0.047012244182358949)
 })
 
 test_that("RRA w150/p7/a4 does not emit a zero-gap top discord", {
   discords <- find_discords_rra(ecg0606, 150, 7, 4, "none", 0.01, 1, seed = 0L)
-  expect_equal(discords[1, ]$start, 1006L)
+  # 1006 in 1.3.3; GrammarViz 3.0.7 gives 1008-1175
+  expect_equal(discords[1, ]$start, 1010L)
   expect_equal(discords[1, ]$end, 1175L)
   expect_false(discords[1, ]$rule_id == -1L && discords[1, ]$length == 1L)
   expect_true(discords[1, ]$length >= 7L)

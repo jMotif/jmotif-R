@@ -26,15 +26,18 @@ test_that("RRA compares zero-coverage runs in series coordinates", {
 })
 
 test_that("RRA considers a zero-coverage run at the end of the series", {
-  # seed 16: the uncovered tail [287, 300) is the top discord
-  set.seed(16)
+  # seed 17: the uncovered tail [294, 300) is the top discord. (Seed 16's tail
+  # [287, 300) was until RePair substituted left to right; it now gives 111-142, as
+  # GrammarViz does.)
+  set.seed(17)
   ts <- cumsum(rnorm(300))
   rra_matches_reference(ts, 30, 4, 4, "none")
   expect_equal(find_discords_rra(ts, 30, 4, 4, "none", 0.01, 1L, seed = 1L)$end, 300L)
 
-  # a sine wave with a random-walk tail
+  # a sine wave with a random-walk tail (seed 3 now gives rule 13 at 198-444, as GrammarViz,
+  # whose driver drops a tail run, does)
   y <- sin(2 * pi * (1:600) / 50)
-  set.seed(3)
+  set.seed(4)
   y[541:600] <- y[541:600] + cumsum(rnorm(60, 0, 0.3))
   d <- find_discords_rra(y, 50, 4, 4, "exact", 0.01, 1L, seed = 1L)
   expect_equal(d$rule_id, -1L)

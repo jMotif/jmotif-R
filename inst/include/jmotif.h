@@ -4,6 +4,7 @@
 //#include <RcppArmadillo.h>
 #include <vector>
 #include <deque>
+#include <set>
 #include <random>
 #include <Rcpp.h>
 using namespace Rcpp;
@@ -177,37 +178,29 @@ class repair_digram {
 public:
   std::string digram;
   int freq;
-  repair_digram(const std::string str, int index);
+  int first; // position of the leftmost occurrence in the current string
+  repair_digram(const std::string str, int frequency, int first_occurrence);
 };
 
-//
-// the priority queue (a dobly-linked list) node
-//
-class repair_pqueue_node {
-public:
-  repair_pqueue_node* prev;
-  repair_pqueue_node* next;
-  repair_digram* payload;
-  repair_pqueue_node() {
-    payload = nullptr;
-    prev = nullptr;
-    next = nullptr;
-  }
-  repair_pqueue_node(repair_digram* d) {
-    payload = d;
-    prev = nullptr;
-    next = nullptr;
+// orders the digrams of one frequency by their leftmost occurrence (the digram
+// string only breaks ties that cannot occur: two digrams never start at one position)
+struct repair_digram_order {
+  bool operator()(const repair_digram* a, const repair_digram* b) const {
+    if (a->first != b->first) {
+      return a->first < b->first;
+    }
+    return a->digram < b->digram;
   }
 };
 
 //
 // Arena/object pool for the RePair working objects.
 //
-// Every symbol/record/guard/rule/digram/pqueue-node the grammar inference allocates was
+// Every symbol/record/guard/rule/digram the grammar inference allocates was
 // previously `new`'d and NEVER freed -- a leak that is benign for a single one-shot call
 // but accumulates (20x big_none peaked ~397 MB RSS). The pool owns all of them in
 // std::deque containers (NOT std::vector: the algorithm holds raw pointers --
-// r0[i]->next, rule->first/second, pqueue links -- across many later allocations, and
+// r0[i]->next, rule->first/second, queue entries -- across many later allocations, and
 // deque guarantees stable element addresses where vector realloc would dangle them).
 // A single pool, declared as the FIRST local of _str_to_repair_grammar, is destroyed
 // LAST (after the result is built), freeing everything in one shot on every exit path
@@ -220,7 +213,6 @@ public:
   std::deque<repair_guard> guards;
   std::deque<repair_rule> rules;
   std::deque<repair_digram> digrams;
-  std::deque<repair_pqueue_node> nodes;
   repair_symbol* new_symbol(const std::string& str, int index) {
     symbols.emplace_back(str, index);
     return &symbols.back();
@@ -237,45 +229,34 @@ public:
     rules.emplace_back();
     return &rules.back();
   }
-  repair_digram* new_digram(const std::string& str, int freq) {
-    digrams.emplace_back(str, freq);
+  repair_digram* new_digram(const std::string& str, int freq, int first) {
+    digrams.emplace_back(str, freq, first);
     return &digrams.back();
-  }
-  repair_pqueue_node* new_node(repair_digram* d) {
-    nodes.emplace_back(d);
-    return &nodes.back();
   }
 };
 
 //
 // the priority queue taking care about repair digrams ordering.
 //
-// Bucketed (count-indexed) design (Larsson-Moffat): buckets[f] heads a doubly-linked
-// list of every digram whose frequency is exactly f; max_count tracks the highest
-// non-empty bucket. Max-select (dequeue) is an O(1) array index + downward scan past
-// empties; every +/-1 frequency change is an O(1) unlink + push-front. This replaces
-// the previous frequency-sorted single linked list whose enqueue / update did O(Q)
-// linear band-walks. The `nodes` map (digram -> node) is retained for O(1) locate.
-//
-// Order discipline (preserves rule numbering): push-FRONT within a bucket reproduces
-// the previous list's LIFO-within-band order exactly for the seed pass (pure enqueues),
-// so the dequeue order -- hence rule-id assignment -- is unchanged.
+// Bucketed by count (Larsson-Moffat): buckets[f] holds every digram whose frequency is
+// exactly f, ordered by its leftmost occurrence in the current string; max_count is the
+// highest non-empty bucket. dequeue() returns the most frequent digram and, among equally
+// frequent ones, the one that occurs first. The order no longer depends on hash-table
+// iteration, which differs between C++ standard libraries.
 //
 class repair_priority_queue {
 public:
-  std::vector<repair_pqueue_node*> buckets; // buckets[freq] -> head of that freq's list
-  int max_count;                            // highest non-empty bucket index
-  std::unordered_map<std::string, repair_pqueue_node*> nodes; // fastmap <digram> -> <node>
-  repair_pool* pool;                        // arena that owns the queue's nodes (not owned here)
+  std::vector<std::set<repair_digram*, repair_digram_order>> buckets;
+  int max_count;                                        // highest non-empty bucket index
+  std::unordered_map<std::string, repair_digram*> nodes; // <digram> -> <queued record>
   repair_priority_queue() {
     max_count = 0;
-    pool = nullptr;
   }
   repair_digram* enqueue(repair_digram* digram);
   repair_digram* dequeue();
-  repair_digram* update_digram_frequency(std::string *digram_string, int new_value);
+  repair_digram* update_digram_frequency(std::string *digram_string, int new_value,
+                                         int new_first);
   bool contains_digram(std::string *digram_string);
-  void remove_node(repair_pqueue_node* node);
   std::string to_string();
 };
 
