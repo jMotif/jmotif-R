@@ -11,6 +11,17 @@ using namespace Rcpp;
 // Enable C++11 via this plugin (Rcpp 0.10.3 or later)
 // [[Rcpp::plugins("cpp14")]]
 
+// No floating-point contraction (fused multiply-add) in jmotif's own code, so that
+// distances match jmotif-sax (Java) bit for bit on every platform. R CMD check warns
+// about -ffp-contract=off in Makevars, so the guard lives in the source. clang fuses
+// only within one expression by default, so the sources keep each product in its own
+// statement. gcc also fuses across statements (-ffp-contract=fast in GNU mode) on
+// targets with FMA, such as arm64, hence the pragma. It applies to every function
+// defined after this point: the package's own code, not Rcpp's.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC optimize ("fp-contract=off")
+#endif
+
 //
 // Define the letters array
 //

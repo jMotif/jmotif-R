@@ -41,7 +41,9 @@ double _stdev_pop(const double* x, int n, double mean) {
   double sum_d = 0.0;
   for (int i = 0; i < n; i++) {
     double d = x[i] - mean;
-    ss += d * d;
+    // Product in its own statement, so clang does not fuse it into an FMA (see jmotif.h).
+    double sq = d * d;
+    ss += sq;
     sum_d += d;
   }
   double var = (ss - sum_d * sum_d / n) / n;

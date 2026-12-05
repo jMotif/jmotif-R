@@ -74,7 +74,9 @@ double znormed_rms_dist_equal(
     double a = zero1 ? 0.0 : (ts[s1 + i] - m1) / sd1;
     double b = zero2 ? 0.0 : (ts[s2 + i] - m2) / sd2;
     double d = a - b;
-    res += d * d;
+    // Product in its own statement, so clang does not fuse it into an FMA (see jmotif.h).
+    double sq = d * d;
+    res += sq;
   }
   return std::sqrt(res) / n;
 }
@@ -95,7 +97,8 @@ double znormed_rms_dist_slice_vec(
     double a = zero1 ? 0.0 : (ts[s1 + i] - m1) / sd1;
     double bv = zero2 ? 0.0 : (b[i] - m2) / sd2;
     double d = a - bv;
-    res += d * d;
+    double sq = d * d;
+    res += sq;
   }
   return std::sqrt(res) / n;
 }
@@ -117,7 +120,8 @@ double znormed_rms_dist_vec_slice(
     double av = zero1 ? 0.0 : (a[i] - m1) / sd1;
     double b = zero2 ? 0.0 : (ts[s2 + i] - m2) / sd2;
     double d = av - b;
-    res += d * d;
+    double sq = d * d;
+    res += sq;
   }
   return std::sqrt(res) / n;
 }
@@ -128,7 +132,8 @@ double znormed_rms_dist_precomputed(
   int n = za.size();
   for (int i = 0; i < n; i++) {
     double d = za[i] - zb[i];
-    res += d * d;
+    double sq = d * d;
+    res += sq;
   }
   return std::sqrt(res) / n;
 }
@@ -201,7 +206,8 @@ public:
     if (it != spans_.end()) {
       return it->second;
     }
-    double size = (double) len * sizeof(double) + ENTRY_OVERHEAD;
+    double bytes = (double) len * sizeof(double);
+    double size = bytes + ENTRY_OVERHEAD;
     if (used_ + size > budget_) {
       span_values(ts_, start, end, len, n_threshold_, scratch);
       return scratch;
@@ -268,16 +274,18 @@ double _shrinked_distance(int start1, int end1, int start2, int end2, std::vecto
 
   if(len1 == len2) {
     for(int i=0; i<len1; i++){
-      res = res + (series->at(start1+i) - series->at(start2+i)) *
-        (series->at(start1+i) - series->at(start2+i));
+      double d = series->at(start1+i) - series->at(start2+i);
+      double sq = d * d;
+      res = res + sq;
       count++;
     }
     return sqrt(res) / (double) count;
   } else {
     int min_length = std::min(len1, len2);
     for(int i=0; i<min_length; i++){
-      res = res + (series->at(start1+i) - series->at(start2+i)) *
-        (series->at(start1+i) - series->at(start2+i));
+      double d = series->at(start1+i) - series->at(start2+i);
+      double sq = d * d;
+      res = res + sq;
       count++;
     }
     return sqrt(res) / (double) count;

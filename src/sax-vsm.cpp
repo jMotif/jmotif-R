@@ -364,9 +364,13 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
     for(int j=0;j<wordbag_counts.size();j++){
       double a = (double) wordbag_counts[j];
       double b = tfidf_values[j];
-      sum_a_dot_b = sum_a_dot_b + a * b;
-      norm_a_squared = norm_a_squared + a * a;
-      norm_b_squared = norm_b_squared + b * b;
+      // Products in their own statements, so clang does not fuse them into an FMA (see jmotif.h).
+      double ab = a * b;
+      double aa = a * a;
+      double bb = b * b;
+      sum_a_dot_b = sum_a_dot_b + ab;
+      norm_a_squared = norm_a_squared + aa;
+      norm_b_squared = norm_b_squared + bb;
     }
     double norm_a = sqrt(norm_a_squared);
     double norm_b = sqrt(norm_b_squared);
