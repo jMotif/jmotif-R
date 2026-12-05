@@ -102,6 +102,26 @@
   three discord functions instead of an empty data frame. Non-integer values
   are still truncated (10.7 runs as 10), because Rcpp converts them before the
   check.
+* **Fixed, results change on arm64:** compilers that fuse a multiply and an add
+  into one fused multiply-add (FMA), which rounds once instead of twice, made
+  arm64 builds disagree with x86-64 and with jmotif-sax (Java) in the last bit
+  of a distance, and then in the discord itself. Apple clang fuses the
+  `res = res + d * d` sum of the HOT-SAX and brute-force distance. On 62 test
+  series (a saxpy#32 reproducer, 40 tiled patterns with one bump, 20 random
+  walks, a tie), a macOS arm64 build differed in the NN distance of 40 of 248
+  searches, and in 12 the first discord moved: 143 to 141, 128 to 129 and 150
+  to 159 in brute force and HOT-SAX alike. Each time two windows lie within one
+  ulp and the fused sum swaps them. The same code has been in the distance loop
+  since at least 1.0.3, so every arm64 build so far is affected. The package's
+  C++ code no longer contracts floating-point operations: each product sits in
+  its own statement, which clang does not fuse by default, and gcc, which fuses
+  across statements on arm64, compiles the package's code with
+  `#pragma GCC optimize ("fp-contract=off")`. On the Mac, a build without
+  contraction matched x86-64 and Java on all 248 searches; a new test checks
+  the three moved discords. The same fusion sat in RRA's distances,
+  `cosine_sim()`, `euclidean_dist()`, `early_abandoned_dist()` and the standard
+  deviation of z-normalization, which no longer fuse either. Results on x86-64
+  do not change: gcc emits no FMA there by default.
 
 * **Docs:** the README's `span_cache_mb` table (section 9.0) now comes from
   `tools/span_budget.R`, which times `find_discords_rra()` on `dutch_power_demand` at
