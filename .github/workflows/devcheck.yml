@@ -17,12 +17,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         r: ['release']
-        # CRAN also checks on R-devel. The release user agent lets setup-r-dependencies
-        # install binary packages from Posit Package Manager instead of building from source.
+        # CRAN also checks on R-devel.
         include:
           - os: ubuntu-latest
             r: 'devel'
-            http-user-agent: 'release'
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
@@ -36,7 +34,6 @@ jobs:
         uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
         with:
           r-version: ${{ matrix.r }}
-          http-user-agent: ${{ matrix.http-user-agent }}
           use-public-rspm: true
 
       - name: Install dependencies

@@ -3,8 +3,8 @@
 * **Checks and docs:** the R CMD check workflow also runs on R-devel (ubuntu),
   which CRAN checks too; R release still runs on ubuntu, macOS and Windows.
   The README drops its Codecov badge: only the Travis CI configuration, removed
-  as dead in #42, ever uploaded coverage, and the badge still showed 89% from
-  the last upload, in February 2020.
+  as dead in #42, ever uploaded coverage, so the badge showed a figure from the
+  last upload, in February 2020.
 
 * **Changed:** the z-normalization threshold must be a number > 0. `znorm()`,
   `sax_via_window()`, `sax_by_chunking()`, `series_to_wordbag()`,
