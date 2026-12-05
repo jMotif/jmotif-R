@@ -3,10 +3,11 @@
 #
 # jmotif's distances must round as jmotif-sax (Java) does, one rounding per multiply and per add.
 # Compilers that contract a + b*c into one FMA change the last bit, and near-tied discords then
-# move. The guard is `#pragma GCC optimize ("fp-contract=off")` in inst/include/jmotif.h (gcc
-# fuses across statements) plus one product per statement in the sources (clang fuses within
-# one). A source file that does not include jmotif.h would be fused again on gcc without warning;
-# this check catches that.
+# move. The guard is `#pragma GCC optimize ("fp-contract=off")` and `#pragma clang fp
+# contract(off)` in inst/include/jmotif.h, active only when src/Makevars defines
+# JMOTIF_BUILDING, plus one product per statement in the sources. A source file that does not
+# include jmotif.h, or a Makevars without the define, would be fused again on gcc without
+# warning; this check catches that.
 #
 # First a probe: the same compiler and flags must fuse `a + b * c` in a scratch file, or the
 # check cannot see contraction on this machine and stops with status 2. On arm64 with gcc
@@ -53,7 +54,8 @@ if [ "$n" -gt 0 ]; then
   echo "FAIL: $n FMA instruction(s) in jmotif.so, by function:"
   awk -v re="$fma" '/^[0-9a-f]+ <.*>:$/ {f = $0; next} $0 ~ re {c[f]++}
        END {for (k in c) printf "%6d  %s\n", c[k], k}' "$tmp/dis.txt" | sort -rn
-  echo "Every file in src/ must include jmotif.h, and each product must be its own statement."
+  echo "src/Makevars must define JMOTIF_BUILDING, every file in src/ must include jmotif.h first,"
+  echo "and each product must be its own statement."
   exit 1
 fi
 echo "OK: no FMA instruction in jmotif.so"

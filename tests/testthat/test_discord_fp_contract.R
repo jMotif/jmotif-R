@@ -2,7 +2,8 @@
 # lie within one ulp of each other. A compiler that fuses the multiply and add of the distance loop
 # into one FMA moves one of them by one ulp, and the search returns the other
 # window: Apple clang on arm64 gave 141, 129 and 159. The positions are those of
-# jmotif-sax (Java); the distances are those of a build without FMA, as hex floats.
+# jmotif-sax (Java) master (2.0.4-SNAPSHOT); the released 2.0.3 gives other positions for
+# these series. The distances are those of a build without FMA, as hex floats.
 # The series are stored as hex floats too, so they load exactly.
 fp_contract_cases <- data.frame(
   name = c("issue32", "bump18", "bump36"),
