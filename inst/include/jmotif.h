@@ -35,6 +35,15 @@ using namespace Rcpp;
 #endif
 
 //
+// A discord whose nearest-neighbour distance is below this value (strictly less) is not
+// reported: a distance that small is floating-point round-off between two copies of one
+// pattern, so the pattern repeats and is no anomaly. Brute force, HOT-SAX and RRA stop at
+// the first such discord and return the ones found before it. jmotif-sax (Java) and saxpy
+// use the same value.
+//
+const double DISCORD_TOLERANCE = 1e-9;
+
+//
 // Define the letters array
 //
 const char LETTERS[] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p',
@@ -322,6 +331,8 @@ NumericVector col_means(NumericMatrix m);
 //
 NumericVector subseries(NumericVector ts, int start, int end);
 //
+NumericVector interpolate_nan(NumericVector ts);
+//
 int armaRand();
 
 // internal high performance computing
@@ -340,6 +351,9 @@ double _euclidean_dist(std::vector<double>* seq1, std::vector<double>* seq2);
 double _early_abandoned_dist(std::vector<double>* seq1, std::vector<double>* seq2,
                              double upper_limit);
 std::vector<double> _subseries(std::vector<double>* ts, int start, int end);
+// a copy of ts with NaN and NA imputed (see interpolate_nan); label names the series in
+// the error raised when it holds no other value
+std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::string& label);
 //
 std::string _series_to_string(std::vector<double> ts, int a_size);
 bool _is_equal_mindist(std::string a, std::string b);

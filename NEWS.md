@@ -1,5 +1,55 @@
 # jmotif (development version)
 
+* **Changed, results change:** `NaN` and `NA` in the input series are imputed
+  by linear interpolation before any other work, by the rule jmotif-sax (Java)
+  and saxpy apply, with the same values bit for bit. A run of them between
+  valid values at positions `i0` and `i1` gets
+  `x[i0] + (x[i1] - x[i0]) * (k - i0) / (i1 - i0)`; leading ones take the
+  first valid value and trailing ones the last. `Inf` is a valid value and is
+  kept. This applies to `sax_via_window()`, `sax_by_chunking()`,
+  `series_to_wordbag()`, `manyseries_to_wordbag()` (each row),
+  `find_discords_brute_force()`, `find_discords_hotsax()` and
+  `find_discords_rra()`; `znorm()` and `paa()` do not impute. The new function
+  `interpolate_nan()` applies the rule on its own. A series of `NaN` and `NA`
+  only is an error, such as `'ts' holds only NaN or NA, so there is no value to
+  impute from`. In 1.3.3 an `NA` stopped the sliding window with a warning:
+  `sax_via_window()` on `sin(1:100)` with an `NA` at point 60 (window 10) gave
+  50 words and the warning `encountered an Na and stopped processing at 59`,
+  and now gives 91 words and no warning; `find_discords_rra()` returned no
+  discord when the first window held an `NA`. A `NaN` stopped
+  `sax_via_window()` in 1.3.3 with `'idx' is out of range [1, 26]` (on the
+  development version its windows mapped to zeros). The README's advice to pad
+  series of uneven length with `NA` no longer holds: the padding is imputed
+  with the last value of the series and adds words. With two of the ten
+  class-1 rows of `CBF`'s training set cut to 100 and 80 points and padded with
+  `NA`, `manyseries_to_wordbag(..., 60, 6, 6, "exact", 0.01)` gave 395 words
+  (249 distinct) in 1.3.3 and gives 443 (271 distinct); calling
+  `series_to_wordbag()` on each row without its padding and adding the counts,
+  as the README now shows, gives the 1.3.3 bag exactly.
+* **Changed, results change:** a discord whose nearest-neighbour distance is
+  below 1e-9 is not reported: a distance that small is round-off between two
+  copies of one pattern. `find_discords_brute_force()`,
+  `find_discords_hotsax()` and `find_discords_rra()` stop at the first such
+  discord and return the ones found before it, with no message.
+  jmotif-sax and saxpy use the same tolerance. In 1.3.3 brute force and
+  HOT-SAX stopped only at a distance of exactly 0 and RRA never stopped on
+  distance (the development version stopped RRA at 0). On a repeated sine,
+  `sin(2 * pi * (0:599) / 50)` with window 50, brute force and HOT-SAX gave
+  three discords at about 3e-14 and now give none; RRA (PAA 4, alphabet 4)
+  gave one discord at 0.14 and two below 1e-15, and now gives one. With a
+  bump added at points 301 to 310, brute force and HOT-SAX keep their two
+  discords (3.33 and 2.89) and drop the third (3.2e-14). RRA's warning when it
+  finds no discord now reads `no candidate has a distance of at least 1e-9 to a
+  neighbour outside its exclusion band`. Searches whose discords all lie at
+  1e-9 or more give the same results as before.
+* **Changed:** the z-normalization threshold must also be finite. `Inf` is now
+  an error, as 0 is, in every function that takes a threshold:
+  `'n_threshold' must be finite and > 0, got Inf` (`'threshold'` in
+  `znorm()`). Every rejected threshold now gets the message with
+  "finite and > 0"; the entry below quotes the earlier wording. 1.3.3 accepted
+  `Inf` and left every window unchanged (`znorm(c(1, 2, 3, 5), Inf)` returned
+  `c(1, 2, 3, 5)`); the development version mapped every window to zeros.
+  jmotif-sax and saxpy make the same change.
 * **Checks and docs:** the R CMD check workflow also runs on R-devel (ubuntu),
   which CRAN checks too; R release still runs on ubuntu, macOS and Windows.
   The README drops its Codecov badge: only the Travis CI configuration, removed
@@ -19,7 +69,8 @@
   threshold mapped every window to zeros, and 0 still gave the `'idx'` error.
   These values now raise the error above. `Inf` is
   still accepted and maps every window to zeros. jmotif-sax and saxpy make the
-  same change.
+  same change. (Superseded, 2026-12-05, by the entry above: `Inf` is now an
+  error too, and the message reads `must be finite and > 0`.)
 * **Changed, results change:** z-normalization returns zeros when the standard
   deviation of a window is below `n_threshold` or is NaN, as jmotif-sax (Java)
   does. Since the first release jmotif-R returned the window unchanged. This

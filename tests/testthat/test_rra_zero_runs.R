@@ -54,10 +54,12 @@ test_that("RRA does not report a discord without a nearest neighbour", {
   rra_matches_reference(ts, 10, 4, 4, "none")
 })
 
-test_that("RRA returns no discords when the first window holds an NA", {
+test_that("RRA imputes an NA in the first window", {
+  # 1.3.3 stopped at the NA and returned no discord, with a warning
   ts <- c(sin(1:29), NA, sin(31:100))
-  expect_warning(d <- find_discords_rra(ts, 30, 4, 4, "none", 0.01, 3L))
-  expect_equal(nrow(d), 0L)
+  d <- find_discords_rra(ts, 30, 4, 4, "none", 0.01, 3L, seed = 1L)
+  expect_identical(d, find_discords_rra(interpolate_nan(ts), 30, 4, 4, "none", 0.01, 3L,
+                                        seed = 1L))
   expect_named(d, c("rule_id", "start", "end", "length", "nn_distance", "distance_calls"))
 })
 

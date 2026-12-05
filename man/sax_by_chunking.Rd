@@ -7,15 +7,16 @@
 sax_by_chunking(ts, paa_size, a_size, n_threshold)
 }
 \arguments{
-\item{ts}{the input time series.}
+\item{ts}{the input time series.
+\code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.}
 
 \item{paa_size}{the PAA size.}
 
 \item{a_size}{the alphabet size.}
 
-\item{n_threshold}{the z-normalization threshold, a number > 0 (\code{Inf} is allowed
-and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
-\code{NaN} or \code{NA} is an error.}
+\item{n_threshold}{the z-normalization threshold, a finite number > 0; see
+\code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
+error.}
 }
 \description{
 Discretize a time series with SAX using chunking (no sliding window).

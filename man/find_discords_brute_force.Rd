@@ -13,15 +13,19 @@ find_discords_brute_force(
 )
 }
 \arguments{
-\item{ts}{the input timeseries.}
+\item{ts}{the input timeseries.
+\code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.}
 
 \item{w_size}{the sliding window size.}
 
-\item{discords_num}{the number of discords to report.}
+\item{discords_num}{the number of discords to report. The search returns fewer when
+it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
+repeats up to floating-point round-off and is no anomaly, so it and every later
+discord are left out. jmotif-sax (Java) and saxpy use the same tolerance.}
 
-\item{n_threshold}{the z-normalization threshold, a number > 0 (\code{Inf} is allowed
-and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
-\code{NaN} or \code{NA} is an error.}
+\item{n_threshold}{the z-normalization threshold, a finite number > 0; see
+\code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
+error.}
 
 \item{seed}{the random seed for the candidate visit order; a negative value
 (the default) leaves it non-reproducible, a non-negative value makes the

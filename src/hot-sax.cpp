@@ -122,13 +122,17 @@ discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size, dou
 //' Usually works the best with lower sizes of discretization parameters: PAA and Alphabet.
 //'
 //' @param ts the input timeseries.
+//' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 //' @param w_size the sliding window size.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
-//' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
-//' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
-//' \code{NaN} or \code{NA} is an error.
-//' @param discords_num the number of discords to report.
+//' @param n_threshold the z-normalization threshold, a finite number > 0; see
+//' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
+//' error.
+//' @param discords_num the number of discords to report. The search returns fewer when
+//' it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
+//' repeats up to floating-point round-off and is no anomaly, so it and every later
+//' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance.
 //' @param seed the random seed for the random-search visit order; a negative
 //' value (the default) leaves it non-reproducible, a non-negative value makes
 //' the search trajectory (and its distance-call count) reproducible on one platform. The order comes from the C++ standard library's
@@ -154,7 +158,7 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
   _check_discords_num(discords_num);
   _check_threshold(n_threshold, "n_threshold");
 
-  std::vector<double> series = Rcpp::as< std::vector<double> > (ts);
+  std::vector<double> series = _interpolate_nan(Rcpp::as< std::vector<double> > (ts), "'ts'");
 
   // first step - fill in these maps which are the direct and inverse indices
   // of sax words and their positions
@@ -217,7 +221,8 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
     discord_record rec = find_best_discord_hotsax(&series,
                             w_size, n_threshold, &znorms, &word2indexes, &ordered_words, &registry, seed);
 
-    if(rec.nn_distance == 0 || rec.index == -1){ break; }
+    // no candidate left, or the best one repeats up to round-off (DISCORD_TOLERANCE)
+    if(rec.index == -1 || rec.nn_distance < DISCORD_TOLERANCE){ break; }
 
     positions.push_back(rec.index);
     distances.push_back(rec.nn_distance);
