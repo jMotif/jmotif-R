@@ -36,6 +36,23 @@ test_that("the default threshold is checked too", {
   expect_error(find_discords_rra(ts, 10, 4, 4, "none", n_threshold = 0), "'n_threshold'")
 })
 
+test_that("the threshold is checked even when no window is z-normalized", {
+  # An NA at the end of the first window stops the sliding window before it
+  # z-normalizes anything, so only the entry-point check can reject the threshold.
+  x <- c(sin(1:9), NA, sin(1:30))
+  mx <- rbind(x, x)
+  no_window <- list(
+    sax_via_window = function(t) sax_via_window(x, 10, 4, 4, "none", t),
+    series_to_wordbag = function(t) series_to_wordbag(x, 10, 4, 4, "none", t),
+    manyseries_to_wordbag = function(t) manyseries_to_wordbag(mx, 10, 4, 4, "none", t),
+    find_discords_rra = function(t) find_discords_rra(x, 10, 4, 4, "none", t, 1)
+  )
+  for (f in names(no_window)) {
+    expect_equal(NROW(suppressWarnings(no_window[[f]](0.01))), 0, info = f)
+    expect_error(no_window[[f]](0), "'n_threshold' must be > 0, got 0", fixed = TRUE, info = f)
+  }
+})
+
 test_that("0.01 and Inf are accepted", {
   for (f in names(entry_points)) {
     expect_no_error(entry_points[[f]](0.01))
