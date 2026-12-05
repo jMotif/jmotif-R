@@ -26,8 +26,9 @@
   vector with an `NA`. A window of one point is always flat, so
   `sax_via_window()` with `w_size` 1 now returns the middle letter everywhere,
   as jmotif-sax does (`c(5, 5, -2, 0.3, 0, 7.7)` at alphabet 4 gave
-  `d d a c c d` and gives `c c c c c c`); saxpy skips z-normalization at
-  window 1 and keeps the old letters. On 307 cases with flat and near-flat windows (random
+  `d d a c c d` and gives `c c c c c c`); saxpy now does the same
+  (seninp/saxpy#29) except in its `"repeat"` mode, which still skips
+  z-normalization at window 1. On 307 cases with flat and near-flat windows (random
   walks and hand-made series), `sax_via_window()` words now equal jmotif-sax's
   in every window; before, 5,937 of 56,741 windows differed. Discord searches
   now see two flat windows as identical, and every other window is at the same
