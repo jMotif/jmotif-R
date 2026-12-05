@@ -24,7 +24,9 @@ find_discords_hotsax(
 
 \item{a_size}{the alphabet size.}
 
-\item{n_threshold}{the normalization threshold.}
+\item{n_threshold}{the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+\code{NaN} or \code{NA} is an error.}
 
 \item{discords_num}{the number of discords to report.}
 

@@ -41,6 +41,27 @@ void _check_discords_num(int discords_num) {
   }
 }
 
+// Every exported function that takes a z-normalization threshold calls this once,
+// before any work. The per-window helpers (_znorm, _znorm_slice, _sax_via_window and
+// the RRA span z-normalization in rra.cpp) do not check again. At 0 or below, a flat
+// window (SD 0) passed the SD test and was divided by zero.
+void _check_threshold(double threshold, const char* name) {
+  if (threshold > 0) {  // false for NaN and NA
+    return;
+  }
+  std::string got;
+  if (R_IsNA(threshold)) {
+    got = "NA";
+  } else if (std::isnan(threshold)) {
+    got = "NaN";
+  } else {
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%g", threshold);
+    got = buf;
+  }
+  stop("'" + std::string(name) + "' must be > 0, got " + got);
+}
+
 void _check_window(int series_length, int w_size) {
   _check_not_na(w_size, "w_size");
   if (w_size < 1 || w_size > series_length) {

@@ -329,5 +329,6 @@ std::unordered_map<int, std::string> _sax_via_window(
 void _check_window(int series_length, int w_size);
 void _check_window_sax(int series_length, int w_size, int paa_size, int a_size);
 void _check_discords_num(int discords_num);
+void _check_threshold(double threshold, const char* name);
 
 #endif
