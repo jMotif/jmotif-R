@@ -138,12 +138,13 @@
   Apple clang changed that count in 33. The loop has had this form since 1.0.2,
   in `euclidean_dist()`, which HOT-SAX called, and `early_abandoned_dist()`,
   which brute force called. Brute force compared raw windows until 1.3.0.
-  HOT-SAX compared raw windows in 1.0.2, z-normalized windows in 1.0.3 and
-  1.1.0, and raw windows again from 532d16c (September 2022, never released).
+  HOT-SAX compared raw windows in 1.0.2, z-normalized windows in 1.0.3 to
+  1.1.1, and raw windows again in 1.2.0 and 1.2.1 (from 532d16c, September
+  2022).
   1.3.0 (84656f8) moved both to `_early_abandoned_dist()` on z-normalized
   windows and aligned their conventions with jmotif-sax's, which made x86-64
   agree with Java, so arm64 builds have disagreed with Java on such near ties
-  from 1.3.0 to 1.3.3. Whether HOT-SAX in 1.0.3 or 1.1.0 agreed with Java was
+  from 1.3.0 to 1.3.3. Whether HOT-SAX in 1.0.3 to 1.1.1 agreed with Java was
   not measured. The package's C++
   code no longer contracts floating-point operations: each product sits in its
   own statement, which clang does not fuse by default, and gcc, which fuses
