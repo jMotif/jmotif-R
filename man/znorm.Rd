@@ -14,7 +14,9 @@ the series is below this value, or is not a number (the series holds \code{NaN},
 \code{NA} or an infinite value), the result is a vector of zeros, so noise below the
 threshold is not amplified. SAX then maps every point to one letter: the middle one for an
 odd alphabet, the one above the middle breakpoint for an even one. jmotif-sax (Java) does the
-same.}
+same. The threshold must be a number > 0: 0, a negative value, \code{NaN} or \code{NA} is an
+error (up to 1.3.3 they were accepted, and a flat series was divided by zero). \code{Inf} is
+allowed and gives zeros.}
 }
 \description{
 Z-normalizes a time series by subtracting its mean and dividing by the standard deviation.

@@ -1,5 +1,19 @@
 # jmotif (development version)
 
+* **Changed:** the z-normalization threshold must be a number > 0. `znorm()`,
+  `sax_via_window()`, `sax_by_chunking()`, `series_to_wordbag()`,
+  `manyseries_to_wordbag()`, `find_discords_brute_force()`,
+  `find_discords_hotsax()` and `find_discords_rra()` now stop with an error
+  such as `'n_threshold' must be > 0, got 0` when the threshold is 0, negative,
+  `NaN` or `NA`. Every release up to 1.3.3 accepted any value without a
+  warning: at 0, below 0, `NaN` or `NA`, a flat window (SD 0) passed the SD
+  test and was divided by zero, so `znorm()` returned `NaN` and the SAX-based
+  functions stopped with the unrelated error `'idx' is out of range [1, 26]`.
+  On the development version, after the change below, a `NaN` or `NA`
+  threshold mapped every window to zeros, and 0 still gave the `'idx'` error.
+  These values now raise the error above. `Inf` is
+  still accepted and maps every window to zeros. jmotif-sax and saxpy make the
+  same change.
 * **Changed, results change:** z-normalization returns zeros when the standard
   deviation of a window is below `n_threshold` or is NaN, as jmotif-sax (Java)
   does. Since the first release jmotif-R returned the window unchanged. This

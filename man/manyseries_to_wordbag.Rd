@@ -17,7 +17,9 @@ manyseries_to_wordbag(data, w_size, paa_size, a_size, nr_strategy, n_threshold)
 
 \item{nr_strategy}{the NR strategy.}
 
-\item{n_threshold}{the normalization threshold.}
+\item{n_threshold}{the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+\code{NaN} or \code{NA} is an error.}
 }
 \description{
 Converts a set of time-series into a single bag of words.

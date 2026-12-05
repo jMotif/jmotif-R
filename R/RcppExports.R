@@ -6,7 +6,9 @@
 #' @param ts the input timeseries.
 #' @param w_size the sliding window size.
 #' @param discords_num the number of discords to report.
-#' @param n_threshold the z-normalization threshold.
+#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+#' \code{NaN} or \code{NA} is an error.
 #' @param seed the random seed for the candidate visit order; a negative value
 #' (the default) leaves it non-reproducible, a non-negative value makes the
 #' search trajectory (and its distance-call count) reproducible on one platform. The order comes from the C++ standard library's
@@ -58,7 +60,9 @@ early_abandoned_dist <- function(seq1, seq2, upper_limit) {
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
-#' @param n_threshold the normalization threshold.
+#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+#' \code{NaN} or \code{NA} is an error.
 #' @param discords_num the number of discords to report.
 #' @param seed the random seed for the random-search visit order; a negative
 #' value (the default) leaves it non-reproducible, a non-negative value makes
@@ -127,7 +131,9 @@ str_to_repair_grammar <- function(str) {
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
 #' @param nr_strategy the numerosity reduction strategy ("none", "exact", "mindist").
-#' @param n_threshold the normalization threshold.
+#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+#' \code{NaN} or \code{NA} is an error.
 #' @param discords_num the number of discords to report.
 #' @param seed the random seed for the phase-2 search-order shuffle. The default
 #' (a negative value) keeps the historical fixed-default engine, which is itself
@@ -167,7 +173,9 @@ find_discords_rra <- function(series, w_size, paa_size, a_size, nr_strategy, n_t
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
 #' @param nr_strategy the NR strategy.
-#' @param n_threshold the normalization threshold.
+#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+#' \code{NaN} or \code{NA} is an error.
 #' @useDynLib jmotif
 #' @export
 #' @references Senin Pavel and Malinchik Sergey,
@@ -190,7 +198,9 @@ series_to_wordbag <- function(ts, w_size, paa_size, a_size, nr_strategy, n_thres
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
 #' @param nr_strategy the NR strategy.
-#' @param n_threshold the normalization threshold.
+#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+#' \code{NaN} or \code{NA} is an error.
 #' @useDynLib jmotif
 #' @export
 #' @references Senin Pavel and Malinchik Sergey,
@@ -314,7 +324,9 @@ series_to_string <- function(ts, a_size) {
 #' @param a_size the alphabet size.
 #' @param nr_strategy the Numerosity Reduction strategy, acceptable values are "exact" and "mindist" --
 #' any other value triggers no numerosity reduction.
-#' @param n_threshold the normalization threshold.
+#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+#' \code{NaN} or \code{NA} is an error.
 #' @useDynLib jmotif
 #' @export
 #' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
@@ -332,7 +344,9 @@ sax_via_window <- function(ts, w_size, paa_size, a_size, nr_strategy, n_threshol
 #' @param ts the input time series.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
-#' @param n_threshold the normalization threshold.
+#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+#' \code{NaN} or \code{NA} is an error.
 #' @useDynLib jmotif
 #' @export
 #' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
@@ -425,7 +439,9 @@ subseries <- function(ts, start, end) {
 #' \code{NA} or an infinite value), the result is a vector of zeros, so noise below the
 #' threshold is not amplified. SAX then maps every point to one letter: the middle one for an
 #' odd alphabet, the one above the middle breakpoint for an even one. jmotif-sax (Java) does the
-#' same.
+#' same. The threshold must be a number > 0: 0, a negative value, \code{NaN} or \code{NA} is an
+#' error (up to 1.3.3 they were accepted, and a flat series was divided by zero). \code{Inf} is
+#' allowed and gives zeros.
 #' @useDynLib jmotif
 #' @export
 #' @references Dina Goldin and Paris Kanellakis,

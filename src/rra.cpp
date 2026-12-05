@@ -548,7 +548,9 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
 //' @param nr_strategy the numerosity reduction strategy ("none", "exact", "mindist").
-//' @param n_threshold the normalization threshold.
+//' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+//' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+//' \code{NaN} or \code{NA} is an error.
 //' @param discords_num the number of discords to report.
 //' @param seed the random seed for the phase-2 search-order shuffle. The default
 //' (a negative value) keeps the historical fixed-default engine, which is itself
@@ -587,6 +589,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   }
   _check_window_sax(series.length(), w_size, paa_size, a_size);
   _check_discords_num(discords_num);
+  _check_threshold(n_threshold, "n_threshold");
 
   // *****
   // std::chrono::time_point<std::chrono::system_clock> tstart0, tstart, tend;

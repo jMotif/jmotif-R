@@ -19,7 +19,9 @@ find_discords_brute_force(
 
 \item{discords_num}{the number of discords to report.}
 
-\item{n_threshold}{the z-normalization threshold.}
+\item{n_threshold}{the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+\code{NaN} or \code{NA} is an error.}
 
 \item{seed}{the random seed for the candidate visit order; a negative value
 (the default) leaves it non-reproducible, a non-negative value makes the

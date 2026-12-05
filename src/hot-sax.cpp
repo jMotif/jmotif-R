@@ -125,7 +125,9 @@ discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size, dou
 //' @param w_size the sliding window size.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
-//' @param n_threshold the normalization threshold.
+//' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+//' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+//' \code{NaN} or \code{NA} is an error.
 //' @param discords_num the number of discords to report.
 //' @param seed the random seed for the random-search visit order; a negative
 //' value (the default) leaves it non-reproducible, a non-negative value makes
@@ -150,6 +152,7 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
 
   _check_window_sax(ts.length(), w_size, paa_size, a_size);
   _check_discords_num(discords_num);
+  _check_threshold(n_threshold, "n_threshold");
 
   std::vector<double> series = Rcpp::as< std::vector<double> > (ts);
 
