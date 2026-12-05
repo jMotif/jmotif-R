@@ -251,17 +251,7 @@ std::unordered_map<int, std::string> _sax_via_window(
 
   for (unsigned i = 0; i <= ts.size() - w_size; i++) {
 
-    int idx = i + w_size - 1;
-    if(R_IsNA(ts[idx])) {
-      size_t size = std::snprintf(nullptr, 0, "encountered an Na and stopped processing at %i", i + w_size - 1) + 1;
-      std::unique_ptr<char[]> buf( new char[ size ] );
-      std::snprintf( buf.get(), size, "encountered an Na and stopped processing at %i", i + w_size - 1 );
-      Rcpp::warning(
-        std::string( buf.get(), buf.get() + size - 1 )
-      );
-      break;
-    }
-
+    // no NA check: every exported caller imputes NaN and NA first (_interpolate_nan)
     _znorm_slice(ts, (int)i, (int)i + w_size, n_threshold, znorm_buf);
     paa_buf = _paa2(znorm_buf, paa_size);
 
@@ -288,14 +278,15 @@ std::unordered_map<int, std::string> _sax_via_window(
 //' Discretizes a time series with SAX via sliding window.
 //'
 //' @param ts the input timeseries.
+//' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 //' @param w_size the sliding window size.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
 //' @param nr_strategy the Numerosity Reduction strategy, acceptable values are "exact" and "mindist" --
 //' any other value triggers no numerosity reduction.
-//' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
-//' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
-//' \code{NaN} or \code{NA} is an error.
+//' @param n_threshold the z-normalization threshold, a finite number > 0; see
+//' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
+//' error.
 //' @useDynLib jmotif
 //' @export
 //' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
@@ -319,7 +310,7 @@ std::map<int, std::string> sax_via_window(
   _check_window_sax(ts.length(), w_size, paa_size, a_size);
   _check_threshold(n_threshold, "n_threshold");
 
-  std::vector<double> series = Rcpp::as<std::vector<double>>(ts);
+  std::vector<double> series = _interpolate_nan(Rcpp::as<std::vector<double>>(ts), "'ts'");
   std::string nr = Rcpp::as<std::string>(nr_strategy);
   std::unordered_map<int, std::string> um = _sax_via_window(
       series, w_size, paa_size, a_size, nr, n_threshold);
@@ -329,11 +320,12 @@ std::map<int, std::string> sax_via_window(
 //' Discretize a time series with SAX using chunking (no sliding window).
 //'
 //' @param ts the input time series.
+//' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
-//' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
-//' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
-//' \code{NaN} or \code{NA} is an error.
+//' @param n_threshold the z-normalization threshold, a finite number > 0; see
+//' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
+//' error.
 //' @useDynLib jmotif
 //' @export
 //' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
@@ -346,7 +338,7 @@ std::map<int, CharacterVector> sax_by_chunking(
   std::map<int, CharacterVector> idx2word;
 
   // Convert once at the start
-  std::vector<double> ts_std = Rcpp::as<std::vector<double>>(ts);
+  std::vector<double> ts_std = _interpolate_nan(Rcpp::as<std::vector<double>>(ts), "'ts'");
 
   // Z-normalize (works on std::vector)
   ts_std = _znorm(ts_std, n_threshold);

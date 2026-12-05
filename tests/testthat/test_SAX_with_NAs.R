@@ -12,6 +12,9 @@ gsub("\n", " ", "0 0 0 0 0 -0.270340178359072 -0.367828308500142 0.6669805811248
 # plot(as.numeric(dat),t="l")
 dat <- as.numeric(dat)
 
+# Up to 1.3.3 an NA stopped the sliding window with a warning: an NA at point 60 gave
+# 54 words and one at point 50 gave 44. NA are now imputed (see interpolate_nan), so
+# every window gives a word and there is no warning.
 test_that("SAX with NAs", {
 
   sax1 <- sax_via_window(dat, 6, 3, 3, "none", 0.01)
@@ -19,15 +22,16 @@ test_that("SAX with NAs", {
 
   dat2 <- dat
   dat2[60] <- NA
-  sax2 <- suppressWarnings(sax_via_window(dat2, 6, 3, 3, "none", 0.01))
-  expect_equal(length(sax2), 54)
+  expect_no_warning(sax2 <- sax_via_window(dat2, 6, 3, 3, "none", 0.01))
+  expect_equal(length(sax2), 55)
+  expect_identical(sax2, sax_via_window(interpolate_nan(dat2), 6, 3, 3, "none", 0.01))
 
   dat3 <- dat
   dat3[50] <- NA
-  sax3 <- suppressWarnings(sax_via_window(dat3, 6, 3, 3, "none", 0.01))
-  expect_equal(length(sax3), 44)
+  expect_no_warning(sax3 <- sax_via_window(dat3, 6, 3, 3, "none", 0.01))
+  expect_equal(length(sax3), 55)
+  expect_identical(sax3, sax_via_window(interpolate_nan(dat3), 6, 3, 3, "none", 0.01))
 
-  expect_warning(sax_via_window(dat3, 6, 3, 3, "none", 0.01))
   expect_error(sax_via_window(dat, 70, 3, 3, "none", 0.01))
 
 })
@@ -43,13 +47,16 @@ test_that("SAX with NAs #2, sax-vsm bags", {
   saxc <- series_to_wordbag(c, w, p, a, "none", 0.01)
   cd <- c
   cd[128] <- NA
-  saxcd <- suppressWarnings(series_to_wordbag(cd, w, p, a, "none", 0.01))
+  expect_no_warning(saxcd <- series_to_wordbag(cd, w, p, a, "none", 0.01))
 
+  # 1.3.3 stopped at the NA: 68 words, and 40 with a second NA at point 100
   expect_equal(sum(saxc$counts), 69)
-  expect_equal(sum(saxcd$counts), 68)
+  expect_equal(sum(saxcd$counts), 69)
+  expect_identical(saxcd, series_to_wordbag(interpolate_nan(cd), w, p, a, "none", 0.01))
 
   cd[100] <- NA
-  saxcd <- suppressWarnings(series_to_wordbag(cd, w, p, a, "none", 0.01))
-  expect_equal(sum(saxcd$counts), 40)
+  saxcd <- series_to_wordbag(cd, w, p, a, "none", 0.01)
+  expect_equal(sum(saxcd$counts), 69)
+  expect_identical(saxcd, series_to_wordbag(interpolate_nan(cd), w, p, a, "none", 0.01))
 
 })

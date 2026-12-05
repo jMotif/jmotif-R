@@ -4,11 +4,15 @@
 #' Finds a discord using brute force algorithm.
 #'
 #' @param ts the input timeseries.
+#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
-#' @param discords_num the number of discords to report.
-#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
-#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
-#' \code{NaN} or \code{NA} is an error.
+#' @param discords_num the number of discords to report. The search returns fewer when
+#' it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
+#' repeats up to floating-point round-off and is no anomaly, so it and every later
+#' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance.
+#' @param n_threshold the z-normalization threshold, a finite number > 0; see
+#' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
+#' error.
 #' @param seed the random seed for the candidate visit order; a negative value
 #' (the default) leaves it non-reproducible, a non-negative value makes the
 #' search trajectory (and its distance-call count) reproducible on one platform. The order comes from the C++ standard library's
@@ -57,13 +61,17 @@ early_abandoned_dist <- function(seq1, seq2, upper_limit) {
 #' Usually works the best with lower sizes of discretization parameters: PAA and Alphabet.
 #'
 #' @param ts the input timeseries.
+#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
-#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
-#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
-#' \code{NaN} or \code{NA} is an error.
-#' @param discords_num the number of discords to report.
+#' @param n_threshold the z-normalization threshold, a finite number > 0; see
+#' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
+#' error.
+#' @param discords_num the number of discords to report. The search returns fewer when
+#' it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
+#' repeats up to floating-point round-off and is no anomaly, so it and every later
+#' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance.
 #' @param seed the random seed for the random-search visit order; a negative
 #' value (the default) leaves it non-reproducible, a non-negative value makes
 #' the search trajectory (and its distance-call count) reproducible on one platform. The order comes from the C++ standard library's
@@ -127,14 +135,18 @@ str_to_repair_grammar <- function(str) {
 #' (i.e., PAA and Alphabet sizes).
 #'
 #' @param series the input timeseries.
+#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
 #' @param nr_strategy the numerosity reduction strategy ("none", "exact", "mindist").
-#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
-#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
-#' \code{NaN} or \code{NA} is an error.
-#' @param discords_num the number of discords to report.
+#' @param n_threshold the z-normalization threshold, a finite number > 0; see
+#' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
+#' error.
+#' @param discords_num the number of discords to report. The search returns fewer when
+#' it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
+#' repeats up to floating-point round-off and is no anomaly, so it and every later
+#' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance.
 #' @param seed the random seed for the phase-2 search-order shuffle. The default
 #' (a negative value) keeps the historical fixed-default engine, which is itself
 #' deterministic but not caller-controllable; a non-negative value lets the
@@ -169,13 +181,14 @@ find_discords_rra <- function(series, w_size, paa_size, a_size, nr_strategy, n_t
 #' Converts a single time series into a bag of words.
 #'
 #' @param ts the timeseries.
+#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
 #' @param nr_strategy the NR strategy.
-#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
-#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
-#' \code{NaN} or \code{NA} is an error.
+#' @param n_threshold the z-normalization threshold, a finite number > 0; see
+#' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
+#' error.
 #' @useDynLib jmotif
 #' @export
 #' @references Senin Pavel and Malinchik Sergey,
@@ -193,14 +206,15 @@ series_to_wordbag <- function(ts, w_size, paa_size, a_size, nr_strategy, n_thres
 
 #' Converts a set of time-series into a single bag of words.
 #'
-#' @param data the timeseries data, row-wise.
+#' @param data the timeseries data, row-wise. \code{NaN} and \code{NA} in each row are imputed
+#' first; see \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
 #' @param nr_strategy the NR strategy.
-#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
-#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
-#' \code{NaN} or \code{NA} is an error.
+#' @param n_threshold the z-normalization threshold, a finite number > 0; see
+#' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
+#' error.
 #' @useDynLib jmotif
 #' @export
 #' @references Senin Pavel and Malinchik Sergey,
@@ -319,14 +333,15 @@ series_to_string <- function(ts, a_size) {
 #' Discretizes a time series with SAX via sliding window.
 #'
 #' @param ts the input timeseries.
+#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
 #' @param nr_strategy the Numerosity Reduction strategy, acceptable values are "exact" and "mindist" --
 #' any other value triggers no numerosity reduction.
-#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
-#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
-#' \code{NaN} or \code{NA} is an error.
+#' @param n_threshold the z-normalization threshold, a finite number > 0; see
+#' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
+#' error.
 #' @useDynLib jmotif
 #' @export
 #' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
@@ -342,11 +357,12 @@ sax_via_window <- function(ts, w_size, paa_size, a_size, nr_strategy, n_threshol
 #' Discretize a time series with SAX using chunking (no sliding window).
 #'
 #' @param ts the input time series.
+#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
-#' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
-#' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
-#' \code{NaN} or \code{NA} is an error.
+#' @param n_threshold the z-normalization threshold, a finite number > 0; see
+#' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
+#' error.
 #' @useDynLib jmotif
 #' @export
 #' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
@@ -431,6 +447,31 @@ subseries <- function(ts, start, end) {
     .Call('_jmotif_subseries', PACKAGE = 'jmotif', ts, start, end)
 }
 
+#' Imputes NaN and NA in a time series by linear interpolation.
+#'
+#' Every function that takes a raw series (\code{sax_via_window}, \code{sax_by_chunking},
+#' \code{series_to_wordbag}, \code{manyseries_to_wordbag}, \code{find_discords_brute_force},
+#' \code{find_discords_hotsax} and \code{find_discords_rra}) applies this to its input
+#' before any other work. jmotif-sax (Java) and saxpy apply the same rule and give the same
+#' values, bit for bit.
+#'
+#' A run of \code{NaN} or \code{NA} between valid values at positions \code{i0} and
+#' \code{i1} is filled with \code{x[k] = x[i0] + (x[i1] - x[i0]) * (k - i0) / (i1 - i0)}.
+#' Values before the first valid value take that value; values after the last valid value
+#' take that value. \code{Inf} and \code{-Inf} are valid values and are kept. The input
+#' vector is not modified.
+#'
+#' @param ts the input time series.
+#' @return the series with \code{NaN} and \code{NA} replaced. A series that holds only
+#' \code{NaN} or \code{NA} is an error.
+#' @useDynLib jmotif
+#' @export
+#' @examples
+#' interpolate_nan(c(NA, 1, NA, NA, 4, NaN))
+interpolate_nan <- function(ts) {
+    .Call('_jmotif_interpolate_nan', PACKAGE = 'jmotif', ts)
+}
+
 #' Z-normalizes a time series by subtracting its mean and dividing by the standard deviation.
 #'
 #' @param ts the input time series.
@@ -439,9 +480,11 @@ subseries <- function(ts, start, end) {
 #' \code{NA} or an infinite value), the result is a vector of zeros, so noise below the
 #' threshold is not amplified. SAX then maps every point to one letter: the middle one for an
 #' odd alphabet, the one above the middle breakpoint for an even one. jmotif-sax (Java) does the
-#' same. The threshold must be a number > 0: 0, a negative value, \code{NaN} or \code{NA} is an
-#' error (up to 1.3.3 they were accepted, and a flat series was divided by zero). \code{Inf} is
-#' allowed and gives zeros.
+#' same. The threshold must be a finite number > 0: 0, a negative value, \code{Inf},
+#' \code{NaN} or \code{NA} is an error (up to 1.3.3 they were accepted: at 0 or below a flat
+#' series was divided by zero, and at \code{Inf} the series came back unchanged). Unlike the
+#' SAX and discord functions,
+#' \code{znorm} does not impute \code{NaN} and \code{NA}; see \code{\link{interpolate_nan}}.
 #' @useDynLib jmotif
 #' @export
 #' @references Dina Goldin and Paris Kanellakis,

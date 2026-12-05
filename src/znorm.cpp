@@ -8,9 +8,11 @@
 //' \code{NA} or an infinite value), the result is a vector of zeros, so noise below the
 //' threshold is not amplified. SAX then maps every point to one letter: the middle one for an
 //' odd alphabet, the one above the middle breakpoint for an even one. jmotif-sax (Java) does the
-//' same. The threshold must be a number > 0: 0, a negative value, \code{NaN} or \code{NA} is an
-//' error (up to 1.3.3 they were accepted, and a flat series was divided by zero). \code{Inf} is
-//' allowed and gives zeros.
+//' same. The threshold must be a finite number > 0: 0, a negative value, \code{Inf},
+//' \code{NaN} or \code{NA} is an error (up to 1.3.3 they were accepted: at 0 or below a flat
+//' series was divided by zero, and at \code{Inf} the series came back unchanged). Unlike the
+//' SAX and discord functions,
+//' \code{znorm} does not impute \code{NaN} and \code{NA}; see \code{\link{interpolate_nan}}.
 //' @useDynLib jmotif
 //' @export
 //' @references Dina Goldin and Paris Kanellakis,
