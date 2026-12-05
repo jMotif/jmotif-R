@@ -14,12 +14,14 @@
 # to run the check there, pass flags such as
 #   FMA_CHECK_CXXFLAGS="-mfma --param=avoid-fma-max-bits=0" tools/fma_check.sh
 #
-# Usage: tools/fma_check.sh [LIBDIR]   (run from the package root; installs into LIBDIR)
+# Usage: tools/fma_check.sh [LIBDIR]   (run from the package root; installs into LIBDIR, by
+# default into a temporary directory that is removed on exit)
 # Exit: 0 no FMA in the package, 1 FMA found, 2 the check cannot run here.
 set -eu
-lib=${1:-$(mktemp -d)}
-mkdir -p "$lib"
 tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+lib=${1:-$tmp/lib}
+mkdir -p "$lib"
 extra=${FMA_CHECK_CXXFLAGS:-}
 cxx=$(R CMD config CXX)
 cxxflags="$(R CMD config CXXFLAGS) $extra"

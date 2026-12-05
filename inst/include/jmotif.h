@@ -16,10 +16,22 @@ using namespace Rcpp;
 // about -ffp-contract=off in Makevars, so the guard lives in the source. clang fuses
 // only within one expression by default, so the sources keep each product in its own
 // statement. gcc also fuses across statements (-ffp-contract=fast in GNU mode) on
-// targets with FMA, such as arm64, hence the pragma. It applies to every function
-// defined after this point: the package's own code, not Rcpp's.
-#if defined(__GNUC__) && !defined(__clang__)
+// targets with FMA, such as arm64, hence the gcc pragma. The clang pragma keeps clang
+// from fusing a + b * c should an edit write one in a single expression again.
+//
+// src/Makevars defines JMOTIF_BUILDING, so the pragmas apply only while jmotif itself is
+// compiled, not in a package that includes this header through LinkingTo: jmotif.
+// Both apply to every function defined after this point in the translation unit:
+// jmotif's own code, and the code of any header first included after jmotif.h. That
+// means a std header a .cpp file includes below jmotif.h, unless Rcpp.h or the headers
+// above already included it (with gcc 13 and Rcpp 1.1: <chrono> in repair.cpp and
+// rra.cpp, <memory> in sax.cpp). Functions defined in Rcpp.h and in the headers above
+// keep the command-line options.
+#if defined(JMOTIF_BUILDING) && defined(__GNUC__) && !defined(__clang__)
 #pragma GCC optimize ("fp-contract=off")
+#endif
+#if defined(JMOTIF_BUILDING) && defined(__clang__)
+#pragma clang fp contract(off)
 #endif
 
 //

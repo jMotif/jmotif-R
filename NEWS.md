@@ -47,7 +47,12 @@
   small spread: 100 copies of 1e13 + 0.1 had an SD of 0.0176, above the 0.01
   threshold, and normalized to all -1 (`"aaaa"`); the SD is now 0. On
   `ecg0606` all 220,000 values of the window-100 z-normalizations are
-  bit-identical to 1.3.3.
+  bit-identical to 1.3.3 on x86-64. (Correction, 2026-12-05: this sentence did
+  not name the platform. 1.3.3 fuses the standard deviation where the compiler
+  emits FMA, as on arm64 (see the entry on fused multiply-adds below); built on
+  x86-64 with gcc made to fuse as on arm64 (`-mfma
+  --param=avoid-fma-max-bits=0`), 1.3.3 differs from this version in 32,980 of
+  the 220,000 values. So on arm64 the values can differ from 1.3.3.)
 * **Changed, results change:** `str_to_repair_grammar()` replaces the
   occurrences of a digram left to right, as Java GI's RePair does; since at
   least 1.0.3 it went right to left. In a run the first pair now becomes the
@@ -122,20 +127,44 @@
   of a distance, and then in the discord itself. Apple clang fuses the
   `res = res + d * d` sum of the HOT-SAX and brute-force distance. On 62 test
   series (a saxpy#32 reproducer, 40 tiled patterns with one bump, 20 random
-  walks, a tie), a macOS arm64 build differed in the NN distance of 40 of 248
-  searches, and in 12 the first discord moved: 143 to 141, 128 to 129 and 150
-  to 159 in brute force and HOT-SAX alike. Each time two windows lie within one
-  ulp and the fused sum swaps them. The same code has been in the distance loop
-  since at least 1.0.3, so every arm64 build so far is affected. The package's
-  C++ code no longer contracts floating-point operations: each product sits in
-  its own statement, which clang does not fuse by default, and gcc, which fuses
+  walks, a tie), a macOS arm64 build differed in 40 of 248 brute-force and
+  HOT-SAX searches: in 28 the NN distance changed by one ulp, and in 12 the
+  first discord moved, 143 to 141, 128 to 129 and 150 to 159, in brute force
+  and HOT-SAX alike, while its NN distance kept its bits. Each time two windows
+  lie within one ulp and the fused sum swaps them. RRA's NN distance differed
+  in 4 of the 62 RRA searches. gcc 15.2 on Linux arm64 moved the same three
+  discords, changed the NN distance in 13 more series and in 13 RRA searches,
+  and changed the distance-call count HOT-SAX reports in 30 of 186 searches;
+  Apple clang changed that count in 33. The loop has had this form in
+  `euclidean_dist()` since 1.0.2 and in HOT-SAX's distance since 1.0.3, but
+  before 1.3.0 HOT-SAX and brute force compared raw windows and agreed with
+  Java on no platform. 1.3.0 moved them to `_early_abandoned_dist()` on
+  z-normalized windows, which made x86-64 agree with Java, so arm64 builds have
+  disagreed with Java on such near ties from 1.3.0 to 1.3.3. The package's C++
+  code no longer contracts floating-point operations: each product sits in its
+  own statement, which clang does not fuse by default, and gcc, which fuses
   across statements on arm64, compiles the package's code with
-  `#pragma GCC optimize ("fp-contract=off")`. On the Mac, a build without
-  contraction matched x86-64 and Java on all 248 searches; a new test checks
-  the three moved discords. The same fusion sat in RRA's distances,
+  `#pragma GCC optimize ("fp-contract=off")`. clang also gets
+  `#pragma clang fp contract(off)`, so a product written back into a sum is not
+  fused either. Both pragmas sit in `jmotif.h` behind `JMOTIF_BUILDING`, which
+  `src/Makevars` defines, so they do not reach a package that includes
+  `jmotif.h` through `LinkingTo: jmotif`. Without contraction, Apple clang and
+  gcc 15.2 on arm64 matched x86-64 in 310 of 310 searches (brute force, HOT-SAX
+  with three seeds, RRA), and gcc's HOT-SAX call counts matched in all 186. A
+  new test checks the three moved discords, and the NN distances of brute force
+  and RRA on one random walk. The same fusion sat in RRA's distances,
   `cosine_sim()`, `euclidean_dist()`, `early_abandoned_dist()` and the standard
   deviation of z-normalization, which no longer fuse either. Results on x86-64
-  do not change: gcc emits no FMA there by default.
+  with default flags do not change: gcc emits no FMA there. Builds with FMA
+  enabled, such as `-march=native` on a CPU with FMA, fused in `cosine_sim()`
+  and RRA, and `cosine_sim()` results change by one or two ulps (2 of 20 CBF
+  test series); their discords do not change on the 62 series. (Correction,
+  2026-12-05: this entry said a macOS build "differed in the NN distance of 40
+  of 248 searches, and in 12 the first discord moved"; the 12 searches whose
+  discord moved kept their NN bits. It said the loop had been there "since at
+  least 1.0.3, so every arm64 build so far is affected", without saying that
+  arm64 builds disagree with Java only from 1.3.0. It said "Results on x86-64 do
+  not change" without the exception for builds with FMA enabled.)
 
 * **Docs:** the README's `span_cache_mb` table (section 9.0) now comes from
   `tools/span_budget.R`, which times `find_discords_rra()` on `dutch_power_demand` at
