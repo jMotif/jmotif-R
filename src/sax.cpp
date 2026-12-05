@@ -293,7 +293,9 @@ std::unordered_map<int, std::string> _sax_via_window(
 //' @param a_size the alphabet size.
 //' @param nr_strategy the Numerosity Reduction strategy, acceptable values are "exact" and "mindist" --
 //' any other value triggers no numerosity reduction.
-//' @param n_threshold the normalization threshold.
+//' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+//' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+//' \code{NaN} or \code{NA} is an error.
 //' @useDynLib jmotif
 //' @export
 //' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
@@ -315,6 +317,7 @@ std::map<int, std::string> sax_via_window(
     forward_exception_to_r(ex);
   }
   _check_window_sax(ts.length(), w_size, paa_size, a_size);
+  _check_threshold(n_threshold, "n_threshold");
 
   std::vector<double> series = Rcpp::as<std::vector<double>>(ts);
   std::string nr = Rcpp::as<std::string>(nr_strategy);
@@ -328,7 +331,9 @@ std::map<int, std::string> sax_via_window(
 //' @param ts the input time series.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
-//' @param n_threshold the normalization threshold.
+//' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+//' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+//' \code{NaN} or \code{NA} is an error.
 //' @useDynLib jmotif
 //' @export
 //' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
@@ -337,6 +342,7 @@ std::map<int, std::string> sax_via_window(
 // [[Rcpp::export]]
 std::map<int, CharacterVector> sax_by_chunking(
     NumericVector ts, int paa_size, int a_size, double n_threshold) {
+  _check_threshold(n_threshold, "n_threshold");
   std::map<int, CharacterVector> idx2word;
 
   // Convert once at the start

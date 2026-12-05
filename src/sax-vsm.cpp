@@ -7,7 +7,9 @@
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
 //' @param nr_strategy the NR strategy.
-//' @param n_threshold the normalization threshold.
+//' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+//' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+//' \code{NaN} or \code{NA} is an error.
 //' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
@@ -25,6 +27,7 @@ Rcpp::DataFrame series_to_wordbag(
     CharacterVector nr_strategy, double n_threshold) {
 
   _check_window_sax(ts.length(), w_size, paa_size, a_size);
+  _check_threshold(n_threshold, "n_threshold");
 
   std::unordered_map<int, std::string> sax_map = _sax_via_window(
     Rcpp::as<std::vector<double>>(ts), w_size, paa_size, a_size,
@@ -64,7 +67,9 @@ Rcpp::DataFrame series_to_wordbag(
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
 //' @param nr_strategy the NR strategy.
-//' @param n_threshold the normalization threshold.
+//' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+//' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+//' \code{NaN} or \code{NA} is an error.
 //' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
@@ -83,6 +88,7 @@ Rcpp::DataFrame manyseries_to_wordbag(
 
   // every row has ncol points
   _check_window_sax(data.ncol(), w_size, paa_size, a_size);
+  _check_threshold(n_threshold, "n_threshold");
 
   std::map<std::string, int> word_bag; // the result
 

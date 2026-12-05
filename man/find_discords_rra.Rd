@@ -29,7 +29,9 @@ find_discords_rra(
 
 \item{nr_strategy}{the numerosity reduction strategy ("none", "exact", "mindist").}
 
-\item{n_threshold}{the normalization threshold.}
+\item{n_threshold}{the z-normalization threshold, a number > 0 (\code{Inf} is allowed
+and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
+\code{NaN} or \code{NA} is an error.}
 
 \item{discords_num}{the number of discords to report.}
 

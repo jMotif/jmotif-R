@@ -8,7 +8,9 @@
 //' \code{NA} or an infinite value), the result is a vector of zeros, so noise below the
 //' threshold is not amplified. SAX then maps every point to one letter: the middle one for an
 //' odd alphabet, the one above the middle breakpoint for an even one. jmotif-sax (Java) does the
-//' same.
+//' same. The threshold must be a number > 0: 0, a negative value, \code{NaN} or \code{NA} is an
+//' error (up to 1.3.3 they were accepted, and a flat series was divided by zero). \code{Inf} is
+//' allowed and gives zeros.
 //' @useDynLib jmotif
 //' @export
 //' @references Dina Goldin and Paris Kanellakis,
@@ -23,6 +25,7 @@
 NumericVector znorm(NumericVector ts, double threshold = 0.01) {
 
   if (ts.size() == 0) stop("Input vector cannot be empty");
+  _check_threshold(threshold, "threshold");
 
   std::vector<double> ts_std = as<std::vector<double>>(ts);
   std::vector<double> out = _znorm(ts_std, threshold);
@@ -49,6 +52,7 @@ double _stdev_pop(const double* x, int n, double mean) {
 
 // Below the threshold, or with a NaN SD, the window maps to zeros, as in jmotif-sax.
 // !(sd >= threshold) rather than sd < threshold, so that a NaN SD counts as below it.
+// The threshold is not checked here: the exported callers check it once (_check_threshold).
 std::vector<double> _znorm(const std::vector<double>& ts, double threshold) {
   std::vector<double> out;
   _znorm_slice(ts, 0, ts.size(), threshold, out);

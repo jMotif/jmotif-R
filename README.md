@@ -56,7 +56,7 @@ Each example below runs on its own in a fresh R session after `library(jmotif)`.
 
 ## 1.0 Time series z-normalization
 
-z-normalization (`znorm(ts, threshold)`) is a common preprocessing step in time series pattern mining (Goldin and Kanellakis [1]). It removes offset and scale, so that later steps compare the shape of the series. When the standard deviation of the series is below `threshold`, `znorm()` returns zeros instead, so that noise in a flat stretch is not amplified; jmotif-sax (Java) does the same.
+z-normalization (`znorm(ts, threshold)`) is a common preprocessing step in time series pattern mining (Goldin and Kanellakis [1]). It removes offset and scale, so that later steps compare the shape of the series. When the standard deviation of the series is below `threshold`, `znorm()` returns zeros instead, so that noise in a flat stretch is not amplified; jmotif-sax (Java) does the same. `threshold` must be a number greater than 0: `znorm()`, and every function that takes `n_threshold`, stops with an error at 0, below 0, at `NaN` or at `NA`.
 
 ```r
 x = seq(0, pi*4, 0.02)
