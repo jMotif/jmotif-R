@@ -145,14 +145,19 @@ SAX can also be applied to the subsequences extracted with a sliding window (`sa
 
 Every function that takes a series imputes `NaN` and `NA` first, by the rule jmotif-sax (Java) and saxpy share (`interpolate_nan()`): a run of them is filled by a straight line between its neighbours, and leading or trailing ones take the nearest value. `znorm()` and `paa()` do not impute.
 
-Up to 1.3.3, an `NA` stopped the sliding window, so a set of series of uneven length could be padded with `NA`. Padding is now imputed with the last value of each series and adds words. Instead, convert each series without its padding and add the counts:
+Up to 1.3.3, an `NA` stopped the sliding window, so a set of series of uneven length could be padded with `NA`. Padding is now imputed with the last value of each series and adds words. Instead, convert each series without its padding and add the counts. A series shorter than the window gives no words, as in 1.3.3, so leave it out:
 
 ```r
-bags <- lapply(seq_len(nrow(data)), function(i) {
-  s <- data[i, ]
-  series_to_wordbag(s[!is.na(s)], 60, 6, 6, "exact", 0.01)
-})
+data("CBF")
+padded <- CBF[["data_train"]][CBF[["labels_train"]] == 1, ]
+padded[1, 101:128] <- NA  # two series of 100 and 80 points, padded to 128
+padded[2, 81:128] <- NA
+series <- lapply(seq_len(nrow(padded)), function(i) padded[i, !is.na(padded[i, ])])
+series <- Filter(function(s) length(s) >= 60, series)
+bags <- lapply(series, series_to_wordbag, 60, 6, 6, "exact", 0.01)
 bag <- aggregate(counts ~ words, data = do.call(rbind, bags), FUN = sum)
+sum(bag$counts)
+# [1] 395
 ```
 
 ## 5.0 SAX-VSM classifier

@@ -15,8 +15,12 @@
   impute from`. In 1.3.3 an `NA` stopped the sliding window with a warning:
   `sax_via_window()` on `sin(1:100)` with an `NA` at point 60 (window 10) gave
   50 words and the warning `encountered an Na and stopped processing at 59`,
-  and now gives 91 words and no warning; `find_discords_rra()` returned no
-  discord when the first window held an `NA`. A `NaN` stopped
+  and now gives 91 words and no warning. An `NA` in the first window stopped
+  `find_discords_rra()` in 1.3.3 with an error: `'idx' is out of range [1,
+  26]` for an `NA` at point 1, 25 or 49 of `sin((1:300) / 5)` (window 50),
+  and the warning above followed by `std::bad_alloc` for one at point 50, the
+  window's last point (on the development version it returned no discord). A
+  `NaN` stopped
   `sax_via_window()` in 1.3.3 with `'idx' is out of range [1, 26]` (on the
   development version its windows mapped to zeros). The README's advice to pad
   series of uneven length with `NA` no longer holds: the padding is imputed

@@ -1,7 +1,7 @@
 # The z-normalization threshold must be a finite number > 0. Up to 1.3.3 every value was
-# accepted: at 0 or below a flat window (SD 0) passed the SD test and was divided by
-# zero, and a NaN or infinite threshold sent every window to zeros, with no error or
-# warning.
+# accepted with no error or warning: at 0 or below a flat window (SD 0) passed the SD
+# test and was divided by zero, at NaN every window was z-normalized, and at Inf every
+# window came back unchanged. (The development version sent NaN and Inf to zeros.)
 
 set.seed(42)
 ts <- cumsum(rnorm(100))

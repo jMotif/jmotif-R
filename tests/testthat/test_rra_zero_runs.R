@@ -55,7 +55,8 @@ test_that("RRA does not report a discord without a nearest neighbour", {
 })
 
 test_that("RRA imputes an NA in the first window", {
-  # 1.3.3 stopped at the NA and returned no discord, with a warning
+  # 1.3.3 warned "encountered an Na and stopped processing at 29" and then failed with
+  # std::bad_alloc; the development version returned no discord
   ts <- c(sin(1:29), NA, sin(31:100))
   d <- find_discords_rra(ts, 30, 4, 4, "none", 0.01, 3L, seed = 1L)
   expect_identical(d, find_discords_rra(interpolate_nan(ts), 30, 4, 4, "none", 0.01, 3L,
