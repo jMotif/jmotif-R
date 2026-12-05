@@ -16,7 +16,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        r: ['release']   # add 'devel', 'oldrel-1' if you want broader coverage
+        r: ['release']
+        # CRAN also checks on R-devel.
+        include:
+          - os: ubuntu-latest
+            r: 'devel'
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
