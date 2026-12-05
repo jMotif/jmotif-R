@@ -17,6 +17,8 @@
 #
 # Usage: tools/fma_check.sh [LIBDIR]   (run from the package root; installs into LIBDIR, by
 # default into a temporary directory that is removed on exit)
+# The package is built from an `R CMD build` tarball in that temporary directory, so no object
+# files compiled with the extra flags are left in src/ for a later build to reuse.
 # Exit: 0 no FMA in the package, 1 FMA found, 2 the check cannot run here.
 set -eu
 tmp=$(mktemp -d)
@@ -45,7 +47,11 @@ echo "probe: $n_probe FMA instruction(s), so the check can see contraction"
 if [ -n "$extra" ]; then
   for v in CXXFLAGS CXX11FLAGS CXX14FLAGS CXX17FLAGS CXX20FLAGS; do echo "$v += $extra" >> "$tmp/Makevars"; done
 fi
-R_MAKEVARS_USER="$tmp/Makevars" R CMD INSTALL --preclean --no-test-load -l "$lib" . > "$tmp/install.log" 2>&1 \
+pkg=$(pwd)
+(cd "$tmp" && R CMD build --no-build-vignettes --no-manual "$pkg") > "$tmp/build.log" 2>&1 \
+  || { cat "$tmp/build.log"; echo "build failed"; exit 2; }
+tarball=$(ls "$tmp"/jmotif_*.tar.gz)
+R_MAKEVARS_USER="$tmp/Makevars" R CMD INSTALL --no-test-load -l "$lib" "$tarball" > "$tmp/install.log" 2>&1 \
   || { cat "$tmp/install.log"; echo "build failed"; exit 2; }
 
 objdump -d -C --no-show-raw-insn "$lib/jmotif/libs/jmotif.so" > "$tmp/dis.txt"
