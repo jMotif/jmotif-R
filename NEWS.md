@@ -135,12 +135,16 @@
   in 4 of the 62 RRA searches. gcc 15.2 on Linux arm64 moved the same three
   discords, changed the NN distance in 13 more series and in 13 RRA searches,
   and changed the distance-call count HOT-SAX reports in 30 of 186 searches;
-  Apple clang changed that count in 33. The loop has had this form in
-  `euclidean_dist()` since 1.0.2 and in HOT-SAX's distance since 1.0.3, but
-  before 1.3.0 HOT-SAX and brute force compared raw windows and agreed with
-  Java on no platform. 1.3.0 moved them to `_early_abandoned_dist()` on
-  z-normalized windows, which made x86-64 agree with Java, so arm64 builds have
-  disagreed with Java on such near ties from 1.3.0 to 1.3.3. The package's C++
+  Apple clang changed that count in 33. The loop has had this form since 1.0.2,
+  in `euclidean_dist()`, which HOT-SAX called, and `early_abandoned_dist()`,
+  which brute force called. Brute force compared raw windows until 1.3.0.
+  HOT-SAX compared raw windows in 1.0.2, z-normalized windows in 1.0.3 and
+  1.1.0, and raw windows again from a6bd5dd (December 2025, never released).
+  1.3.0 (84656f8) moved both to `_early_abandoned_dist()` on z-normalized
+  windows and aligned their conventions with jmotif-sax's, which made x86-64
+  agree with Java, so arm64 builds have disagreed with Java on such near ties
+  from 1.3.0 to 1.3.3. Whether HOT-SAX in 1.0.3 or 1.1.0 agreed with Java was
+  not measured. The package's C++
   code no longer contracts floating-point operations: each product sits in its
   own statement, which clang does not fuse by default, and gcc, which fuses
   across statements on arm64, compiles the package's code with
