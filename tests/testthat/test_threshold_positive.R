@@ -19,8 +19,9 @@ entry_points <- list(
 )
 
 test_that("a threshold of 0, below 0, NaN or NA is an error", {
-  bad <- list(list(0, "got 0"), list(-0.01, "got -0.01"), list(-1, "got -1"),
-              list(NaN, "got NaN"), list(NA_real_, "got NA"), list(NA, "got NA"))
+  bad <- list(list(0, "got 0"), list(-0, "got -0"), list(-0.01, "got -0.01"),
+              list(-1, "got -1"), list(-Inf, "got -Inf"), list(NaN, "got NaN"),
+              list(NA_real_, "got NA"), list(NA, "got NA"))
   for (f in names(entry_points)) {
     param <- if (f == "znorm") "'threshold'" else "'n_threshold'"
     for (b in bad) {
@@ -30,7 +31,7 @@ test_that("a threshold of 0, below 0, NaN or NA is an error", {
   }
 })
 
-test_that("the default threshold is checked too", {
+test_that("the threshold is checked when passed by position or by name", {
   expect_error(znorm(ts, -0.5), "'threshold' must be > 0, got -0.5", fixed = TRUE)
   expect_error(find_discords_brute_force(ts, 10, 1, n_threshold = 0), "'n_threshold'")
   expect_error(find_discords_rra(ts, 10, 4, 4, "none", n_threshold = 0), "'n_threshold'")

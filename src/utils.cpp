@@ -54,6 +54,8 @@ void _check_threshold(double threshold, const char* name) {
     got = "NA";
   } else if (std::isnan(threshold)) {
     got = "NaN";
+  } else if (std::isinf(threshold)) {
+    got = "-Inf";  // as R prints it; +Inf passed the check above
   } else {
     char buf[32];
     std::snprintf(buf, sizeof(buf), "%g", threshold);
