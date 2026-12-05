@@ -139,7 +139,7 @@
   in `euclidean_dist()`, which HOT-SAX called, and `early_abandoned_dist()`,
   which brute force called. Brute force compared raw windows until 1.3.0.
   HOT-SAX compared raw windows in 1.0.2, z-normalized windows in 1.0.3 and
-  1.1.0, and raw windows again from a6bd5dd (December 2025, never released).
+  1.1.0, and raw windows again from 532d16c (September 2022, never released).
   1.3.0 (84656f8) moved both to `_early_abandoned_dist()` on z-normalized
   windows and aligned their conventions with jmotif-sax's, which made x86-64
   agree with Java, so arm64 builds have disagreed with Java on such near ties
