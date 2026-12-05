@@ -1,0 +1,36 @@
+name: fp-contract
+
+# Builds the package with gcc on Linux arm64, where gcc fuses multiply and add by default, and
+# fails if jmotif.so contains any fused multiply-add instruction. The commands live in
+# tools/fma_check.sh so they run the same way on a developer machine.
+
+on:
+  push:
+    branches: [development, main, master]
+  pull_request:
+    branches: [development, main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  no-fma-arm64-gcc:
+    runs-on: ubuntu-24.04-arm
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up R
+        uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
+        with:
+          use-public-rspm: true
+
+      - name: Install dependencies
+        uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
+        with:
+          cache: true
+          dependencies: '"hard"'
+
+      - name: No FMA instructions in the package
+        run: tools/fma_check.sh "$RUNNER_TEMP/rlib-fma"
