@@ -55,7 +55,7 @@ Each example below runs on its own in a fresh R session after `library(jmotif)`.
 
 ## 1.0 Time series z-normalization
 
-z-normalization (`znorm(ts, threshold)`) is a common preprocessing step in time series pattern mining (Goldin and Kanellakis [1]). It removes offset and scale, so that later steps compare the shape of the series. When the standard deviation of the series is below `threshold`, `znorm()` returns zeros instead, so that noise in a flat stretch is not amplified; jmotif-sax (Java) does the same. `threshold` must be a number greater than 0: `znorm()`, and every function that takes `n_threshold`, stops with an error at 0, below 0, at `NaN` or at `NA`.
+z-normalization (`znorm(ts, threshold)`) is a common preprocessing step in time series pattern mining (Goldin and Kanellakis [1]). It removes offset and scale, so that later steps compare the shape of the series. When the standard deviation of the series is below `threshold`, `znorm()` returns zeros instead, so that noise in a flat stretch is not amplified; jmotif-sax (Java) does the same. `threshold` must be a finite number greater than 0: `znorm()`, and every function that takes `n_threshold`, stops with an error at 0, below 0, at `Inf`, at `NaN` or at `NA`.
 
 ```r
 x = seq(0, pi*4, 0.02)
@@ -143,7 +143,22 @@ series_to_chars(y_paa3, 3)
 
 SAX can also be applied to the subsequences extracted with a sliding window (`sax_via_window(ts, w_size, paa_size, a_size, nr_strategy, n_threshold)`). SAX-VSM uses this technique to convert a time series into a bag of words. The `nr_strategy` argument selects numerosity reduction: `"exact"` drops a word identical to the previous one, `"mindist"` drops a word whose MINDIST to the previous one is zero, and any other value keeps every word.
 
-To process a set of time series of uneven length, pad the shorter series with `NA` in the input data frame (list). The sliding window moves left to right; when an `NA` enters its right edge, processing of the current series stops and continues with the next one.
+Every function that takes a series imputes `NaN` and `NA` first, by the rule jmotif-sax (Java) and saxpy share (`interpolate_nan()`): a run of them is filled by a straight line between its neighbours, and leading or trailing ones take the nearest value. `znorm()` and `paa()` do not impute.
+
+Up to 1.3.3, an `NA` stopped the sliding window, so a set of series of uneven length could be padded with `NA`. Padding is now imputed with the last value of each series and adds words. Instead, convert each series without its padding and add the counts. A series shorter than the window gives no words, as in 1.3.3, so leave it out:
+
+```r
+data("CBF")
+padded <- CBF[["data_train"]][CBF[["labels_train"]] == 1, ]
+padded[1, 101:128] <- NA  # two series of 100 and 80 points, padded to 128
+padded[2, 81:128] <- NA
+series <- lapply(seq_len(nrow(padded)), function(i) padded[i, !is.na(padded[i, ])])
+series <- Filter(function(s) length(s) >= 60, series)
+bags <- lapply(series, series_to_wordbag, 60, 6, 6, "exact", 0.01)
+bag <- aggregate(counts ~ words, data = do.call(rbind, bags), FUN = sum)
+sum(bag$counts)
+# [1] 395
+```
 
 ## 5.0 SAX-VSM classifier
 
@@ -735,7 +750,9 @@ The R/C++ code, [saxpy](https://github.com/seninp/saxpy), and the Java [SAX](htt
   * z-normalization divides by the **population** standard deviation (`n`), the Matrix Profile / MASS convention, so each window has variance 1, as SAX's equiprobable breakpoints assume;
   * PAA uses fractional segment boundaries;
   * a value exactly on a breakpoint maps to the symbol **above** the cut;
-  * HOT-SAX, brute force, and RRA compare z-normalized subsequences; HOT-SAX and brute force break distance ties by the lowest index, so their results do not depend on the search order.
+  * HOT-SAX, brute force, and RRA compare z-normalized subsequences; HOT-SAX and brute force break distance ties by the lowest index, so their results do not depend on the search order;
+  * a discord whose nearest-neighbour distance is below `1e-9` is round-off between copies of one pattern, so HOT-SAX, brute force, and RRA do not report it and stop the search there;
+  * `NaN` and `NA` are imputed by linear interpolation before any other work (`interpolate_nan()`), with the same arithmetic, so the imputed values agree bit for bit.
 
 RRA agrees with the other implementations on the discord region but not always on the exact distance (see [9.0](#90-rare-rule-anomaly-algorithm)). SAX-VSM uses `log(1 + tf)` term frequency and natural-log IDF, `log(N / df)`, in R, saxpy, and the Java `sax-vsm_classic`; all three classify 900 of 900 Cylinder-Bell-Funnel test series correctly at w=60, p=8, a=6 (`"exact"` numerosity reduction). RePair rule numbering can differ between implementations (see [7.1](#71-grammatical-inference-with-repair)).
 

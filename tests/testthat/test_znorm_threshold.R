@@ -34,12 +34,12 @@ test_that("NaN, NA and infinite windows z-normalize to zeros", {
   expect_identical(znorm(c(1, NA, 3), 0.01), rep(0, 3))
   expect_identical(znorm(c(1, Inf, 3), 0.01), rep(0, 3))
   expect_identical(znorm(c(-Inf, 2, 3, 4), 0.01), rep(0, 4))
-  # sax_via_window stops at NA but not at NaN or Inf: those windows get the middle letters
+  # sax_via_window imputes NaN and NA (see test_interpolate_nan.R) but keeps Inf: the
+  # windows holding Inf get the middle letters
   x <- c(sin(1:20), NaN, sin(1:20), Inf, sin(1:20))
   sax <- sax_via_window(x, 5, 5, 3, "none", 0.01)
-  expect_true(all(unlist(sax[as.character(16:20)]) == "bbbbb"))
   expect_true(all(unlist(sax[as.character(37:41)]) == "bbbbb"))
-  expect_false(any(unlist(sax[as.character(0:15)]) == "bbbbb"))
+  expect_false(any(unlist(sax[as.character(0:36)]) == "bbbbb"))
 })
 
 test_that("large constants have a standard deviation of 0", {
@@ -100,8 +100,9 @@ test_that("RRA z-normalizes flat, NaN and large-offset spans to zeros", {
   expect_equal(d$nn_distance, c(0.15230985646975212, 0.14706381534445098, 0.14504542497747513),
                tolerance = 1e-9)
 
-  # NaN and Inf: every span holding them maps to zeros, which lie 1 / sqrt(31) from any
-  # z-normalized span of 31 points, so the three discords tie at that distance. Several
+  # NaN are imputed first; Inf is kept, and every span holding it has a NaN SD and maps
+  # to zeros, which lie 1 / sqrt(31) from any z-normalized span of 31 points, so the
+  # three discords tie at that distance. Several
   # spans tie, up to the last bit, so which three are reported depends on the search order
   # and the arithmetic; the test checks only that they are finite spans at that distance.
   set.seed(1)

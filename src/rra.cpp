@@ -552,14 +552,18 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 //' (i.e., PAA and Alphabet sizes).
 //'
 //' @param series the input timeseries.
+//' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 //' @param w_size the sliding window size.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
 //' @param nr_strategy the numerosity reduction strategy ("none", "exact", "mindist").
-//' @param n_threshold the z-normalization threshold, a number > 0 (\code{Inf} is allowed
-//' and maps every window to zeros); see \code{\link{znorm}}. 0, a negative value,
-//' \code{NaN} or \code{NA} is an error.
-//' @param discords_num the number of discords to report.
+//' @param n_threshold the z-normalization threshold, a finite number > 0; see
+//' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
+//' error.
+//' @param discords_num the number of discords to report. The search returns fewer when
+//' it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
+//' repeats up to floating-point round-off and is no anomaly, so it and every later
+//' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance.
 //' @param seed the random seed for the phase-2 search-order shuffle. The default
 //' (a negative value) keeps the historical fixed-default engine, which is itself
 //' deterministic but not caller-controllable; a non-negative value lets the
@@ -604,7 +608,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   // tstart0 = std::chrono::system_clock::now();
   // tstart = std::chrono::system_clock::now();
 
-  std::vector<double> ts = Rcpp::as<std::vector<double>>(series);
+  std::vector<double> ts = _interpolate_nan(Rcpp::as<std::vector<double>>(series), "'series'");
   std::vector<int> visit_array(ts.size(), -1);
 
   std::unordered_map<int, std::string> sax_map = _sax_via_window(
@@ -616,7 +620,8 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   // Rcout << "  sax conversion: " << elapsed_seconds.count() << "s\n";
   // tstart = std::chrono::system_clock::now();
 
-  // an NA inside the first window leaves no SAX word (_sax_via_window warns)
+  // not reached (the window fits the series and NaN are imputed), but an empty map
+  // would make sax_str empty below
   if (sax_map.empty()) {
     return Rcpp::DataFrame::create(
       Named("rule_id") = IntegerVector(0), Named("start") = IntegerVector(0),
@@ -884,9 +889,9 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
                               &znorm_windows, seed, span_cache_ptr);
     // Rcout << d.nn_distance;
 
-    // no candidate left (-1), or the best one has an exact copy elsewhere (0):
-    // stop, as GrammarViz's RRAValidation.isValidDiscord does
-    if(!(d.nn_distance > 0)){
+    // no candidate left (-1), or the best one has a copy elsewhere up to round-off
+    // (DISCORD_TOLERANCE): stop, as GrammarViz's RRAValidation.isValidDiscord does
+    if(!(d.nn_distance >= DISCORD_TOLERANCE)){
       break;
     }
     discords.push_back(d);
@@ -917,7 +922,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
 
   if (discords.empty()) {
     Rcpp::warning("find_discords_rra() found no discord: no candidate has a "
-                  "nonzero distance to a neighbour outside its exclusion band");
+                  "distance of at least 1e-9 to a neighbour outside its exclusion band");
   }
 
   // make results

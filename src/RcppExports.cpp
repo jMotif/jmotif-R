@@ -299,6 +299,17 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// interpolate_nan
+NumericVector interpolate_nan(NumericVector ts);
+RcppExport SEXP _jmotif_interpolate_nan(SEXP tsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type ts(tsSEXP);
+    rcpp_result_gen = Rcpp::wrap(interpolate_nan(ts));
+    return rcpp_result_gen;
+END_RCPP
+}
 // znorm
 NumericVector znorm(NumericVector ts, double threshold);
 RcppExport SEXP _jmotif_znorm(SEXP tsSEXP, SEXP thresholdSEXP) {
@@ -335,6 +346,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_jmotif_is_equal_str", (DL_FUNC) &_jmotif_is_equal_str, 2},
     {"_jmotif_is_equal_mindist", (DL_FUNC) &_jmotif_is_equal_mindist, 2},
     {"_jmotif_subseries", (DL_FUNC) &_jmotif_subseries, 3},
+    {"_jmotif_interpolate_nan", (DL_FUNC) &_jmotif_interpolate_nan, 1},
     {"_jmotif_znorm", (DL_FUNC) &_jmotif_znorm, 2},
     {NULL, NULL, 0}
 };
