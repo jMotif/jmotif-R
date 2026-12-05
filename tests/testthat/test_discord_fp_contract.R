@@ -1,5 +1,5 @@
-# Each series has two windows whose nearest-neighbour distances lie within one ulp
-# of each other. A compiler that fuses the multiply and add of the distance loop
+# Each of the first three series has two windows whose nearest-neighbour distances
+# lie within one ulp of each other. A compiler that fuses the multiply and add of the distance loop
 # into one FMA moves one of them by one ulp, and the search returns the other
 # window: Apple clang on arm64 gave 141, 129 and 159. The positions are those of
 # jmotif-sax (Java); the distances are those of a build without FMA, as hex floats.
@@ -40,4 +40,23 @@ test_that("HOT-SAX returns Java's discord and NN distance on near-tied windows",
                        info = paste(what, sprintf("%a", r$nn_distance[1])))
     }
   }
+})
+
+# walk14 (a random walk, 400 points, window 20) has no near tie: a build that fuses
+# keeps the discords where they are but changes the last bits of both NN distances,
+# to 0x1.27a939cc36a6cp+2 in brute force and 0x1.b61220c4cf2d9p-3 in RRA (Apple clang
+# and gcc 15 on arm64, gcc on x86-64 with FMA). The three cases above keep their NN
+# bits when fused, and none of them calls RRA.
+test_that("brute force and RRA return the unfused NN distance on walk14", {
+  ts <- fp_contract_series("walk14")
+  expect_length(ts, 400)
+  bf <- find_discords_brute_force(ts, 20, 1, 0.01)
+  expect_equal(bf$position[1], 80)
+  expect_identical(bf$nn_distance[1], as.numeric("0x1.27a939cc36a6dp+2"),
+                   info = sprintf("%a", bf$nn_distance[1]))
+  rra <- find_discords_rra(ts, 20, 4, 4, "none", 0.01, 1, 0)
+  expect_equal(rra$start[1], 0)
+  expect_equal(rra$end[1], 6)
+  expect_identical(rra$nn_distance[1], as.numeric("0x1.b61220c4cf2dbp-3"),
+                   info = sprintf("%a", rra$nn_distance[1]))
 })
