@@ -7,9 +7,10 @@
   series with no valid value is an error (#64, #65). Rows padded with `NA` now
   add words: bag each row without its padding and add the counts.
 * z-normalization maps a window whose standard deviation is below `n_threshold`
-  or `NaN` to zeros, as jmotif-sax does, with its two-pass deviation; 1.3.3 left
-  such a window unchanged. Flat windows map to the middle letter, and discords
-  move on series with flat stretches (#53).
+  or `NaN` to zeros, as jmotif-sax does; 1.3.3 left such a window unchanged.
+  Flat windows map to the middle letter, and discords move on series with flat
+  stretches. The deviation uses jmotif-sax's two-pass formula, which changes it
+  only for large values with a small spread (#53).
 * The SAX breakpoints, also in `alphabet_to_cuts()` and `sax_distance_matrix()`,
   are the correctly rounded normal quantiles. 4 of 12 million words in random
   walks change a letter, and none in the package datasets (#65, #67).
@@ -28,18 +29,21 @@
 
 ## Now an error
 
-* An infinite value in a series, or an interpolated value that overflows, as in
-  jmotif-sax and saxpy (#65, #67).
+* An infinite value in a series, or an interpolated value that overflows, in
+  every function that fills `NaN`, as in jmotif-sax and saxpy (#65, #67).
 * A z-normalization threshold that is not finite and > 0, as in jmotif-sax and
   saxpy; 1.3.3 accepted any value (#57, #64).
 * An `nr_strategy` other than `"none"`, `"exact"` or `"mindist"`. Any other
   value, `"EXACT"` included, meant `"none"`: check scripts that pass one (#66).
 * `w_size`, `paa_size`, `a_size` or `discords_num` out of range or `NA`, with an
-  error that names the argument; 1.3.3 failed with unrelated errors or returned
-  an empty data frame. Non-integer values are still truncated (#52, #65, #66).
+  error that names the argument and the value; 1.3.3 gave other messages, some
+  unrelated, or returned an empty data frame. Non-integer values are still
+  truncated (#52, #65, #66).
 * `bags_to_tfidf()` with duplicate bag names or counts that are negative or not
-  whole, and `early_abandoned_dist()` with a negative, `NaN` or `NA` limit; all
-  gave wrong results. `subseries()` names a reversed or `NA` bound (#66, #67).
+  whole, and `early_abandoned_dist()` with a negative, `NaN` or `NA` limit.
+  1.3.3 accepted these; duplicate names gave an empty table, 1.9 counted as 1,
+  -1 gave a weight of `-Inf` and a limit of -2 worked as 2. `subseries()` names
+  a reversed or `NA` bound in its error (#66, #67).
 
 ## Interface changes
 
@@ -47,26 +51,34 @@
   `library(jmotif)` needs `library(Rcpp)` (#66).
 * `str_to_repair_grammar()` returns each rule's right-hand side as
   `rule_string`; it repeated the rule name (#66).
-* The three discord searches warn when they find no discord (#52, #65, #66).
+* The three discord searches warn when they find no discord (#52, #65, #67).
 * New function `interpolate_nan()` fills `NaN` and `NA` on its own (#64).
+* The C++ header `inst/include/jmotif.h`, used by packages with
+  `LinkingTo: jmotif`, changed: the RePair queue classes changed
+  (`repair_pqueue_node` is gone; `repair_digram` and `update_digram_frequency()`
+  take a first-occurrence argument), and it declares new functions and
+  `DISCORD_TOLERANCE` (#54; declarations added in #52 to #68).
 
 ## Fixes
 
 * `find_discords_rra()` compares a candidate with every interval outside its
-  exclusion zone, places zero-coverage runs correctly and keeps a run that
-  reaches the end. It no longer fails with `vector::_M_range_check` or reports
-  `nn_distance` 1.797693e+308. Results change (#52, #65, #67).
+  exclusion zone, compares zero-coverage runs in series coordinates and keeps a
+  run that reaches the end. It no longer fails with `vector::_M_range_check`
+  (with `"exact"` or `"mindist"`) or reports `nn_distance` 1.797693e+308.
+  Results change (#52, #65).
 * `min_dist()` returns the MINDIST of jmotif-sax's `saxMinDist` for strings and
-  letter vectors. It squared the table twice, returned 0 for single letters and
-  read only first letters (#52, #65).
-* The C++ code no longer fuses multiply-adds, so arm64 builds match x86-64 and
-  jmotif-sax; near-tied discords can move on arm64, and on x86-64 builds with
-  FMA enabled `cosine_sim()` can change in the last bits (#58, #59).
+  letter vectors. It squared the table twice, returned 0 for `"a"` vs `"c"` at
+  alphabet 3, and read only the first letter of each string (#52, #65).
+* The C++ code no longer fuses multiply-adds, so arm64 builds matched x86-64
+  and jmotif-sax in every search tested; near-tied discords can move on arm64,
+  and on x86-64 builds with FMA enabled `cosine_sim()` can change in the last
+  bits (#58, #59).
 
 ## Other
 
-* gcc 13 with `-Wall -Wextra -pedantic` reports no warning (#66). CI also runs
-  R CMD check on R-devel; the README drops its out-of-date Codecov badge (#62).
+* gcc 13 with `-Wall -Wextra -pedantic` reports no warning in the package's own
+  code (#66). CI also runs R CMD check on R-devel; the README drops its
+  out-of-date Codecov badge (#62).
 * Tests pin the exclusion zones and the 1e-9 tolerance; the `sax_via_window()`
   example no longer warns; the README and man pages describe RRA's candidates
   and where its results differ from GrammarViz's (#65, #66, #69).
