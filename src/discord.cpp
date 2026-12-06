@@ -81,8 +81,8 @@ discord_record find_best_discord_brute_force(const NumericVector& series, int w_
 //' @param seed the random seed for the candidate visit order; a negative value
 //' (the default) leaves it non-reproducible, a non-negative value makes the
 //' search trajectory (and its distance-call count) reproducible. The order is a Fisher-Yates shuffle over
-//' the raw output of \code{std::mt19937}, which the C++ standard fixes, so one seed gives
-//' one trajectory and call count on every platform.
+//' the raw output of \code{std::mt19937}, whose values the C++ standard fixes; it does not
+//' use \code{std::shuffle} or hash-table iteration, which differ between C++ libraries.
 //' The reported discords are identical either way.
 //' @useDynLib jmotif
 //' @export

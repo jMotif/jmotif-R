@@ -31,9 +31,9 @@ error.}
 
 \item{seed}{the random seed for the candidate visit order; a negative value
 (the default) leaves it non-reproducible, a non-negative value makes the
-search trajectory (and its distance-call count) reproducible on one platform. The order comes from the C++ standard library's
-\code{std::shuffle}, whose algorithm differs between libraries, so the
-trajectory and call count differ between, e.g., Linux and macOS.
+search trajectory (and its distance-call count) reproducible. The order is a Fisher-Yates shuffle over
+the raw output of \code{std::mt19937}, whose values the C++ standard fixes; it does not
+use \code{std::shuffle} or hash-table iteration, which differ between C++ libraries.
 The reported discords are identical either way.}
 }
 \description{

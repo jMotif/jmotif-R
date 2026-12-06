@@ -445,8 +445,8 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
       if (cIndex >= 0) {
         // seed < 0 keeps a default-constructed engine (a fixed default seed --
         // deterministic but not caller-controllable); seed >= 0 makes the phase-2
-        // visit order caller-reproducible. std::mt19937 and _fisher_yates give the
-        // same order on every platform; up to 1.3.3 std::default_random_engine
+        // visit order caller-reproducible. std::mt19937 and _fisher_yates depend on no
+        // implementation-defined algorithm; up to 1.3.3 std::default_random_engine
         // (minstd_rand0 in libstdc++, minstd_rand in libc++) and std::shuffle were
         // implementation-defined. Either way the discord result is
         // order-independent; only the distance-call count and search trajectory
@@ -583,8 +583,9 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 //' but not caller-controllable; a non-negative value lets the caller choose the
 //' shuffle, so a different reproducible search trajectory (and distance-call count)
 //' can be obtained. The order is a Fisher-Yates shuffle over the raw output of
-//' \code{std::mt19937}, which the C++ standard fixes, so one seed gives one
-//' trajectory and call count on every platform. The reported discords are
+//' \code{std::mt19937}, whose values the C++ standard fixes, and equally frequent
+//' candidates go in ascending rule id; neither uses \code{std::shuffle} or hash-table
+//' iteration, which differ between C++ libraries. The reported discords are
 //' identical either way -- only the search trajectory depends on it.
 //' @param span_cache_mb the memory budget, in MiB, for caching z-normalized
 //' grammar spans during the search (default 256). RRA compares the same spans
@@ -690,7 +691,17 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   //
   std::vector<rule_interval> intervals;
   std::vector<int> coverage_array(ts.size(), 0);
-  for(auto it = grammar.begin(); it != grammar.end(); ++it) {
+  // rules in ascending id, as Java GrammarViz iterates them: grammar is a
+  // std::unordered_map, whose iteration order differs between standard libraries and
+  // used to set the order of equally frequent candidates (and of exactly tied discords)
+  std::vector<int> grammar_ids;
+  grammar_ids.reserve(grammar.size());
+  for (const auto& kv : grammar) {
+    grammar_ids.push_back(kv.first);
+  }
+  std::sort(grammar_ids.begin(), grammar_ids.end());
+  for (int grammar_id : grammar_ids) {
+    auto it = grammar.find(grammar_id);
     if(0 == it->first){
       continue; // skip R0
     }
@@ -846,10 +857,8 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   // single Double.compare key, NO secondary key) and saxpy's list.sort (also
   // stable). stable_sort preserves construction order within a tie-group and
   // removes the run-to-run / STL-version reordering that the previous std::sort
-  // could introduce. Note FULL byte-for-byte tie order still cannot match Java:
-  // the construction order itself differs because `grammar` is a
-  // std::unordered_map (implementation-defined iteration order) whereas Java
-  // iterates rules in deterministic id order. We deliberately keep the single
+  // could introduce. The construction order is ascending rule id (see above), as
+  // in Java, then the zero-coverage runs in series order. We deliberately keep the single
   // frequency key with no secondary tie-break, mirroring all three sibling
   // implementations rather than inventing one here.
 

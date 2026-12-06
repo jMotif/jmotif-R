@@ -310,6 +310,31 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// fisher_yates_order
+IntegerVector fisher_yates_order(int seed, int n);
+RcppExport SEXP _jmotif_fisher_yates_order(SEXP seedSEXP, SEXP nSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type seed(seedSEXP);
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    rcpp_result_gen = Rcpp::wrap(fisher_yates_order(seed, n));
+    return rcpp_result_gen;
+END_RCPP
+}
+// uniform_below_draws
+NumericVector uniform_below_draws(int seed, double range, int k);
+RcppExport SEXP _jmotif_uniform_below_draws(SEXP seedSEXP, SEXP rangeSEXP, SEXP kSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type seed(seedSEXP);
+    Rcpp::traits::input_parameter< double >::type range(rangeSEXP);
+    Rcpp::traits::input_parameter< int >::type k(kSEXP);
+    rcpp_result_gen = Rcpp::wrap(uniform_below_draws(seed, range, k));
+    return rcpp_result_gen;
+END_RCPP
+}
 // znorm
 NumericVector znorm(NumericVector ts, double threshold);
 RcppExport SEXP _jmotif_znorm(SEXP tsSEXP, SEXP thresholdSEXP) {
@@ -347,6 +372,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_jmotif_is_equal_mindist", (DL_FUNC) &_jmotif_is_equal_mindist, 2},
     {"_jmotif_subseries", (DL_FUNC) &_jmotif_subseries, 3},
     {"_jmotif_interpolate_nan", (DL_FUNC) &_jmotif_interpolate_nan, 1},
+    {"_jmotif_fisher_yates_order", (DL_FUNC) &_jmotif_fisher_yates_order, 2},
+    {"_jmotif_uniform_below_draws", (DL_FUNC) &_jmotif_uniform_below_draws, 3},
     {"_jmotif_znorm", (DL_FUNC) &_jmotif_znorm, 2},
     {NULL, NULL, 0}
 };

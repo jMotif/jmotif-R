@@ -139,8 +139,8 @@ discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size,
 //' @param seed the random seed for the random-search visit order; a negative
 //' value (the default) leaves it non-reproducible, a non-negative value makes
 //' the search trajectory (and its distance-call count) reproducible. The order is a Fisher-Yates shuffle over
-//' the raw output of \code{std::mt19937}, which the C++ standard fixes, so one seed gives
-//' one trajectory and call count on every platform.
+//' the raw output of \code{std::mt19937}, whose values the C++ standard fixes; it does not
+//' use \code{std::shuffle} or hash-table iteration, which differ between C++ libraries.
 //' The reported discords are identical either way.
 //' @useDynLib jmotif
 //' @export
@@ -192,10 +192,16 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
 
   // this is a magic array map that is ordered by the words frequency
   //
+  // Words of equal frequency keep the order of their first occurrence: idx2word is a
+  // std::map, so this loop visits positions in order. It used to iterate word2indexes,
+  // whose order depends on the standard library's hash table (libstdc++ and libc++
+  // differ), and that order fed the outer loop and the distance-call count.
   std::multimap<int, std::string> ordered_words;
-  for(std::unordered_map<std::string, std::vector<int> >::iterator it = word2indexes.begin();
-      it != word2indexes.end(); ++it) {
-    ordered_words.insert(std::make_pair( (it->second).size(), it->first));
+  for (std::map<int, std::string>::iterator it = idx2word.begin(); it != idx2word.end(); ++it) {
+    const std::vector<int>& occ = word2indexes.at(it->second);
+    if (occ.front() == it->first) {
+      ordered_words.insert(std::make_pair((int) occ.size(), it->second));
+    }
   }
 
   // ------------- discords finding -------------------------------------------------------
