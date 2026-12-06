@@ -8,7 +8,8 @@ sax_by_chunking(ts, paa_size, a_size, n_threshold)
 }
 \arguments{
 \item{ts}{the input time series.
-\code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.}
+An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
+\code{\link{interpolate_nan}}.}
 
 \item{paa_size}{the PAA size.}
 

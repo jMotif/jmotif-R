@@ -4,12 +4,14 @@
 #' Finds a discord using brute force algorithm.
 #'
 #' @param ts the input timeseries.
-#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
+#' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
+#' \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
 #' @param discords_num the number of discords to report. The search returns fewer when
 #' it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
 #' repeats up to floating-point round-off and is no anomaly, so it and every later
-#' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance.
+#' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance. When no
+#' discord is left, the result is an empty data frame and a warning says so.
 #' @param n_threshold the z-normalization threshold, a finite number > 0; see
 #' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 #' error.
@@ -61,7 +63,8 @@ early_abandoned_dist <- function(seq1, seq2, upper_limit) {
 #' Usually works the best with lower sizes of discretization parameters: PAA and Alphabet.
 #'
 #' @param ts the input timeseries.
-#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
+#' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
+#' \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
@@ -71,7 +74,8 @@ early_abandoned_dist <- function(seq1, seq2, upper_limit) {
 #' @param discords_num the number of discords to report. The search returns fewer when
 #' it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
 #' repeats up to floating-point round-off and is no anomaly, so it and every later
-#' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance.
+#' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance. When no
+#' discord is left, the result is an empty data frame and a warning says so.
 #' @param seed the random seed for the random-search visit order; a negative
 #' value (the default) leaves it non-reproducible, a non-negative value makes
 #' the search trajectory (and its distance-call count) reproducible on one platform. The order comes from the C++ standard library's
@@ -135,7 +139,8 @@ str_to_repair_grammar <- function(str) {
 #' (i.e., PAA and Alphabet sizes).
 #'
 #' @param series the input timeseries.
-#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
+#' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
+#' \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
@@ -146,7 +151,8 @@ str_to_repair_grammar <- function(str) {
 #' @param discords_num the number of discords to report. The search returns fewer when
 #' it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
 #' repeats up to floating-point round-off and is no anomaly, so it and every later
-#' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance.
+#' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance. When no
+#' discord is left, the result is an empty data frame and a warning says so.
 #' @param seed the random seed for the phase-2 search-order shuffle. The default
 #' (a negative value) keeps the historical fixed-default engine, which is itself
 #' deterministic but not caller-controllable; a non-negative value lets the
@@ -181,7 +187,8 @@ find_discords_rra <- function(series, w_size, paa_size, a_size, nr_strategy, n_t
 #' Converts a single time series into a bag of words.
 #'
 #' @param ts the timeseries.
-#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
+#' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
+#' \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
@@ -206,8 +213,8 @@ series_to_wordbag <- function(ts, w_size, paa_size, a_size, nr_strategy, n_thres
 
 #' Converts a set of time-series into a single bag of words.
 #'
-#' @param data the timeseries data, row-wise. \code{NaN} and \code{NA} in each row are imputed
-#' first; see \code{\link{interpolate_nan}}.
+#' @param data the timeseries data, row-wise. An infinite value is an error; \code{NaN} and
+#' \code{NA} in each row are imputed first; see \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
@@ -284,6 +291,11 @@ cosine_sim <- function(data) {
 
 #' Translates an alphabet size into the array of corresponding SAX cut-lines built using the Normal distribution.
 #'
+#' The cuts for alphabet size \code{a} are \code{-Inf} and the normal quantiles of
+#' \code{k / a} for \code{k} from 1 to \code{a - 1}, the doubles Python's
+#' \code{scipy.stats.norm.ppf} gives. jmotif-sax (Java) and saxpy use the same doubles.
+#' They can differ from \code{qnorm((1:(a - 1)) / a)} in the last bits.
+#'
 #' @param a_size the alphabet size, a value between 2 and 20 (inclusive).
 #' @useDynLib jmotif
 #' @export
@@ -298,7 +310,8 @@ alphabet_to_cuts <- function(a_size) {
 
 #' Transforms a time series into the char array using SAX and the normal alphabet.
 #'
-#' @param ts the timeseries.
+#' @param ts the timeseries, usually a PAA vector. An infinite value is an error;
+#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param a_size the alphabet size.
 #' @useDynLib jmotif
 #' @export
@@ -315,7 +328,8 @@ series_to_chars <- function(ts, a_size) {
 
 #' Transforms a time series into the string.
 #'
-#' @param ts the timeseries.
+#' @param ts the timeseries, usually a PAA vector. An infinite value is an error;
+#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param a_size the alphabet size.
 #' @useDynLib jmotif
 #' @export
@@ -333,7 +347,8 @@ series_to_string <- function(ts, a_size) {
 #' Discretizes a time series with SAX via sliding window.
 #'
 #' @param ts the input timeseries.
-#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
+#' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
+#' \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
@@ -348,7 +363,6 @@ series_to_string <- function(ts, a_size) {
 #' Finding motifs in time series.
 #' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 #' @examples
-#' data(ecg0606)
 #' head(sax_via_window(ecg0606, 100, 4, 4, "exact", 0.01))
 sax_via_window <- function(ts, w_size, paa_size, a_size, nr_strategy, n_threshold) {
     .Call('_jmotif_sax_via_window', PACKAGE = 'jmotif', ts, w_size, paa_size, a_size, nr_strategy, n_threshold)
@@ -357,7 +371,8 @@ sax_via_window <- function(ts, w_size, paa_size, a_size, nr_strategy, n_threshol
 #' Discretize a time series with SAX using chunking (no sliding window).
 #'
 #' @param ts the input time series.
-#' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
+#' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
+#' \code{\link{interpolate_nan}}.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
 #' @param n_threshold the z-normalization threshold, a finite number > 0; see
@@ -451,19 +466,26 @@ subseries <- function(ts, start, end) {
 #'
 #' Every function that takes a raw series (\code{sax_via_window}, \code{sax_by_chunking},
 #' \code{series_to_wordbag}, \code{manyseries_to_wordbag}, \code{find_discords_brute_force},
-#' \code{find_discords_hotsax} and \code{find_discords_rra}) applies this to its input
-#' before any other work. jmotif-sax (Java) and saxpy apply the same rule and give the same
-#' values, bit for bit.
+#' \code{find_discords_hotsax}, \code{find_discords_rra}, \code{series_to_string} and
+#' \code{series_to_chars}) applies this to its input before any other work. jmotif-sax
+#' (Java) and saxpy apply the same rule and give the same values, bit for bit.
 #'
 #' A run of \code{NaN} or \code{NA} between valid values at positions \code{i0} and
 #' \code{i1} is filled with \code{x[k] = x[i0] + (x[i1] - x[i0]) * (k - i0) / (i1 - i0)}.
 #' Values before the first valid value take that value; values after the last valid value
-#' take that value. \code{Inf} and \code{-Inf} are valid values and are kept. The input
-#' vector is not modified.
+#' take that value. The input vector is not modified.
+#'
+#' An infinite value is an error, raised before any imputation: \code{c(1, Inf, NA)} stops
+#' with \code{series must be finite, got Inf at index 2} (\code{-Inf} for a negative one;
+#' the index counts from 1 and names the first infinite value). Every function above
+#' raises the same error; jmotif-sax and saxpy give the same message with the index
+#' counted from 0. Finite values near the largest double can still give an infinite
+#' result: in \code{c(-1e308, NA, 1e308)} the difference \code{x[i1] - x[i0]} overflows and
+#' the gap is filled with \code{Inf}.
 #'
 #' @param ts the input time series.
 #' @return the series with \code{NaN} and \code{NA} replaced. A series that holds only
-#' \code{NaN} or \code{NA} is an error.
+#' \code{NaN} or \code{NA} is an error, and so is a series with an infinite value.
 #' @useDynLib jmotif
 #' @export
 #' @examples

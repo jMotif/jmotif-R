@@ -86,12 +86,27 @@ void _check_window_sax(int series_length, int w_size, int paa_size, int a_size) 
   }
 }
 
+// An infinite value in a raw series is an error, in jmotif-sax (Java) and saxpy too, with
+// the same message; the index counts from 1 here and from 0 there. where is appended to
+// the message (" in row 2 of 'data'"). NaN and NA pass.
+void _check_finite(const std::vector<double>& ts, const std::string& where) {
+  for (size_t i = 0; i < ts.size(); i++) {
+    if (std::isinf(ts[i])) {
+      stop("series must be finite, got " + std::string(ts[i] > 0 ? "Inf" : "-Inf") +
+           " at index " + std::to_string(i + 1) + where);
+    }
+  }
+}
+
 // Linear interpolation of NaN and NA, the rule jmotif-sax (Java) and saxpy share, so
-// that the three agree bit for bit. Each run of NaN between valid values at i0 and i1
-// gets x[k] = x[i0] + (x[i1] - x[i0]) * (k - i0) / (i1 - i0), evaluated in that order
-// in double precision; leading NaN take the first valid value and trailing NaN the
-// last. Inf is a valid value. An empty series is returned as it is.
-std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::string& label) {
+// that the three agree bit for bit. An infinite value is rejected first (_check_finite).
+// Each run of NaN between valid values at i0 and i1 gets
+// x[k] = x[i0] + (x[i1] - x[i0]) * (k - i0) / (i1 - i0), evaluated in that order in
+// double precision; leading NaN take the first valid value and trailing NaN the last.
+// An empty series is returned as it is.
+std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::string& label,
+                                     const std::string& where) {
+  _check_finite(ts, where);
   std::vector<double> x(ts);
   int n = x.size();
   int first = 0;
@@ -141,19 +156,26 @@ std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::s
 //'
 //' Every function that takes a raw series (\code{sax_via_window}, \code{sax_by_chunking},
 //' \code{series_to_wordbag}, \code{manyseries_to_wordbag}, \code{find_discords_brute_force},
-//' \code{find_discords_hotsax} and \code{find_discords_rra}) applies this to its input
-//' before any other work. jmotif-sax (Java) and saxpy apply the same rule and give the same
-//' values, bit for bit.
+//' \code{find_discords_hotsax}, \code{find_discords_rra}, \code{series_to_string} and
+//' \code{series_to_chars}) applies this to its input before any other work. jmotif-sax
+//' (Java) and saxpy apply the same rule and give the same values, bit for bit.
 //'
 //' A run of \code{NaN} or \code{NA} between valid values at positions \code{i0} and
 //' \code{i1} is filled with \code{x[k] = x[i0] + (x[i1] - x[i0]) * (k - i0) / (i1 - i0)}.
 //' Values before the first valid value take that value; values after the last valid value
-//' take that value. \code{Inf} and \code{-Inf} are valid values and are kept. The input
-//' vector is not modified.
+//' take that value. The input vector is not modified.
+//'
+//' An infinite value is an error, raised before any imputation: \code{c(1, Inf, NA)} stops
+//' with \code{series must be finite, got Inf at index 2} (\code{-Inf} for a negative one;
+//' the index counts from 1 and names the first infinite value). Every function above
+//' raises the same error; jmotif-sax and saxpy give the same message with the index
+//' counted from 0. Finite values near the largest double can still give an infinite
+//' result: in \code{c(-1e308, NA, 1e308)} the difference \code{x[i1] - x[i0]} overflows and
+//' the gap is filled with \code{Inf}.
 //'
 //' @param ts the input time series.
 //' @return the series with \code{NaN} and \code{NA} replaced. A series that holds only
-//' \code{NaN} or \code{NA} is an error.
+//' \code{NaN} or \code{NA} is an error, and so is a series with an infinite value.
 //' @useDynLib jmotif
 //' @export
 //' @examples

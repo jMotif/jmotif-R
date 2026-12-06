@@ -8,8 +8,13 @@ bump <- sine
 bump[301:310] <- bump[301:310] + 1.5
 
 test_that("a repeated sine has no discord in brute force and HOT-SAX", {
-  bf <- find_discords_brute_force(sine, 50, 3, 0.01, seed = 1)
-  hs <- find_discords_hotsax(sine, 50, 4, 4, 0.01, 3, seed = 1)
+  # both give RRA's warning; they used to return the empty data frame silently
+  expect_warning(bf <- find_discords_brute_force(sine, 50, 3, 0.01, seed = 1),
+                 "find_discords_brute_force() found no discord: no candidate has a distance of at least 1e-9 to a neighbour outside its exclusion band",
+                 fixed = TRUE)
+  expect_warning(hs <- find_discords_hotsax(sine, 50, 4, 4, 0.01, 3, seed = 1),
+                 "find_discords_hotsax() found no discord: no candidate has a distance of at least 1e-9 to a neighbour outside its exclusion band",
+                 fixed = TRUE)
   expect_equal(nrow(bf), 0L)
   expect_equal(nrow(hs), 0L)
   expect_named(bf, c("nn_distance", "position", "distance_calls"))

@@ -15,10 +15,15 @@ test_that("window size outside 1..length(ts) is an error", {
     expect_error(manyseries_to_wordbag(m, w, 4, 4, "none", 0.01), "'w_size'")
     expect_error(find_discords_brute_force(ts, w, 1), "'w_size'")
   }
-  for (w in c(0L, -5L)) {
-    expect_error(sax_via_window(ts, w, 4, 4, "none", 0.01), "'w_size'")
+  # sax_via_window() gave "sliding window is longer than timeseries" for a window longer
+  # than the series up to 1.3.3; it now gives the message the other functions give
+  for (w in c(150L, 101L, 0L, -5L)) {
+    expect_error(sax_via_window(ts, w, 4, 4, "none", 0.01),
+                 paste0("'w_size' must be between 1 and the series length (100), got ", w),
+                 fixed = TRUE)
   }
-  expect_error(sax_via_window(ts, 101L, 4, 4, "none", 0.01), "longer than timeseries")
+  expect_error(sax_via_window(numeric(0), 1L, 1, 3, "none", 0.01),
+               "'w_size' must be between 1 and the series length (0), got 1", fixed = TRUE)
 })
 
 test_that("PAA and alphabet sizes are checked", {

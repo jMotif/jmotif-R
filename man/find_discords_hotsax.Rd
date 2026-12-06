@@ -17,7 +17,8 @@ find_discords_hotsax(
 }
 \arguments{
 \item{ts}{the input timeseries.
-\code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.}
+An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
+\code{\link{interpolate_nan}}.}
 
 \item{w_size}{the sliding window size.}
 
@@ -32,7 +33,8 @@ error.}
 \item{discords_num}{the number of discords to report. The search returns fewer when
 it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
 repeats up to floating-point round-off and is no anomaly, so it and every later
-discord are left out. jmotif-sax (Java) and saxpy use the same tolerance.}
+discord are left out. jmotif-sax (Java) and saxpy use the same tolerance. When no
+discord is left, the result is an empty data frame and a warning says so.}
 
 \item{seed}{the random seed for the random-search visit order; a negative
 value (the default) leaves it non-reproducible, a non-negative value makes

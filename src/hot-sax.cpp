@@ -122,7 +122,8 @@ discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size, dou
 //' Usually works the best with lower sizes of discretization parameters: PAA and Alphabet.
 //'
 //' @param ts the input timeseries.
-//' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
+//' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
+//' \code{\link{interpolate_nan}}.
 //' @param w_size the sliding window size.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
@@ -132,7 +133,8 @@ discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size, dou
 //' @param discords_num the number of discords to report. The search returns fewer when
 //' it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
 //' repeats up to floating-point round-off and is no anomaly, so it and every later
-//' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance.
+//' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance. When no
+//' discord is left, the result is an empty data frame and a warning says so.
 //' @param seed the random seed for the random-search visit order; a negative
 //' value (the default) leaves it non-reproducible, a non-negative value makes
 //' the search trajectory (and its distance-call count) reproducible on one platform. The order comes from the C++ standard library's
@@ -241,6 +243,12 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
 
     registry.markVisited(start, end);
     discord_counter = discord_counter + 1;
+  }
+
+  // the warning find_discords_rra() gives, word for word
+  if (positions.empty()) {
+    Rcpp::warning("find_discords_hotsax() found no discord: no candidate has a "
+                  "distance of at least 1e-9 to a neighbour outside its exclusion band");
   }
 
   // make results

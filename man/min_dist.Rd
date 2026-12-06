@@ -7,9 +7,10 @@
 min_dist(str1, str2, alphabet_size, compression_ratio = 1)
 }
 \arguments{
-\item{str1}{the first string}
+\item{str1}{the first string: one string such as \code{"abc"}, or a vector of letters such
+as \code{c("a", "b", "c")}}
 
-\item{str2}{the second string}
+\item{str2}{the second string, in either form}
 
 \item{alphabet_size}{the used alphabet size}
 
@@ -26,6 +27,7 @@ Computes the mindist value for two strings
 str1 <- c('a', 'b', 'c')
 str2 <- c('c', 'b', 'a')
 min_dist(str1, str2, 3)
+min_dist("abc", "cba", 3)
 }
 \references{
 Lonardi, S., Lin, J., Keogh, E., Patel, P.,

@@ -34,9 +34,12 @@ test_that("NaN, NA and infinite windows z-normalize to zeros", {
   expect_identical(znorm(c(1, NA, 3), 0.01), rep(0, 3))
   expect_identical(znorm(c(1, Inf, 3), 0.01), rep(0, 3))
   expect_identical(znorm(c(-Inf, 2, 3, 4), 0.01), rep(0, 4))
-  # sax_via_window imputes NaN and NA (see test_interpolate_nan.R) but keeps Inf: the
-  # windows holding Inf get the middle letters
+  # sax_via_window imputes NaN and NA (see test_interpolate_nan.R) and rejects Inf (see
+  # test_finite.R); until then the windows holding Inf got the middle letters
   x <- c(sin(1:20), NaN, sin(1:20), Inf, sin(1:20))
+  expect_error(sax_via_window(x, 5, 5, 3, "none", 0.01), "got Inf at index 42", fixed = TRUE)
+  # a value whose square overflows gives a NaN SD, and its windows the middle letters
+  x[42] <- 1.7e308
   sax <- sax_via_window(x, 5, 5, 3, "none", 0.01)
   expect_true(all(unlist(sax[as.character(37:41)]) == "bbbbb"))
   expect_false(any(unlist(sax[as.character(0:36)]) == "bbbbb"))
@@ -100,17 +103,19 @@ test_that("RRA z-normalizes flat, NaN and large-offset spans to zeros", {
   expect_equal(d$nn_distance, c(0.15230985646975212, 0.14706381534445098, 0.14504542497747513),
                tolerance = 1e-9)
 
-  # NaN are imputed first; Inf is kept, and every span holding it has a NaN SD and maps
-  # to zeros, which lie 1 / sqrt(31) from any z-normalized span of 31 points, so the
-  # three discords tie at that distance. Several
-  # spans tie, up to the last bit, so which three are reported depends on the search order
-  # and the arithmetic; the test checks only that they are finite spans at that distance.
+  # NaN are imputed first. The square of 1.7e308 overflows, so every span holding it has
+  # a NaN SD and maps to zeros, which lie 1 / sqrt(31) from any z-normalized span of 31
+  # points, so the three discords tie at that distance. (The test used Inf until an
+  # infinite value became an error.) Several spans tie, up to the last bit, so which three
+  # are reported depends on the search order and the arithmetic; the test checks only that
+  # they are spans without the huge value, at that distance.
   set.seed(1)
   y <- cumsum(rnorm(300))
-  y[c(50, 51, 200)] <- c(NaN, NaN, Inf)
+  y[c(50, 51, 200)] <- c(NaN, NaN, 1.7e308)
   d <- rra_top3(y, 30)
   expect_equal(d$nn_distance, rep(1 / sqrt(31), 3), tolerance = 1e-9)
-  expect_true(all(mapply(function(s, e) all(is.finite(y[(s + 1):e])), d$start, d$end)))
+  expect_true(all(mapply(function(s, e) all(abs(y[(s + 1):e]) < 1e300, na.rm = TRUE),
+                         d$start, d$end)))
 
   # a stretch of 1e13 + 0.1 has SD 0 only with the corrected formula
   set.seed(1)

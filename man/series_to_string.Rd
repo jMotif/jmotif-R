@@ -7,7 +7,8 @@
 series_to_string(ts, a_size)
 }
 \arguments{
-\item{ts}{the timeseries.}
+\item{ts}{the timeseries, usually a PAA vector. An infinite value is an error;
+\code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.}
 
 \item{a_size}{the alphabet size.}
 }

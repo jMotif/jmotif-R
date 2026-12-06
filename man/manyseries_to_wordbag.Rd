@@ -7,8 +7,8 @@
 manyseries_to_wordbag(data, w_size, paa_size, a_size, nr_strategy, n_threshold)
 }
 \arguments{
-\item{data}{the timeseries data, row-wise. \code{NaN} and \code{NA} in each row are imputed
-first; see \code{\link{interpolate_nan}}.}
+\item{data}{the timeseries data, row-wise. An infinite value is an error; \code{NaN} and
+\code{NA} in each row are imputed first; see \code{\link{interpolate_nan}}.}
 
 \item{w_size}{the sliding window size.}
 

@@ -1,6 +1,6 @@
 # RRA candidates include the zero-coverage runs: stretches of the series that no
 # grammar rule covers. These tests compare the top discord with the exhaustive
-# search in helper-rra-oracle.R, on seeds where the two must agree (see there).
+# search in helper-rra-oracle.R.
 
 rra_matches_reference <- function(ts, w, p, a, nr) {
   ref <- rra_top_reference(ts, w, p, a, nr)
