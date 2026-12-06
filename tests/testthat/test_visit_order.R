@@ -37,14 +37,15 @@ test_that("an index above 2^31 uses rejection, as the reference does", {
 })
 
 test_that("a range outside 1 to 2^32 - 1 is an error, not a division by zero", {
+  draws <- getFromNamespace(".uniform_below_draws", "jmotif")
   msg <- "'range' must be a whole number from 1 to 4294967295, got "
-  expect_error(jmotif:::.uniform_below_draws(0L, 0, 1L), paste0(msg, "0"), fixed = TRUE)
-  expect_error(jmotif:::.uniform_below_draws(0L, 2^32, 1L), paste0(msg, "4.29497e+09"),
+  expect_error(draws(0L, 0, 1L), paste0(msg, "0"), fixed = TRUE)
+  expect_error(draws(0L, 2^32, 1L), paste0(msg, "4.29497e+09"),
                fixed = TRUE)
-  expect_error(jmotif:::.uniform_below_draws(0L, -1, 1L), paste0(msg, "-1"), fixed = TRUE)
-  expect_error(jmotif:::.uniform_below_draws(0L, 2.5, 1L), paste0(msg, "2.5"), fixed = TRUE)
-  expect_error(jmotif:::.uniform_below_draws(0L, NaN, 1L), paste0(msg, "NaN"), fixed = TRUE)
-  expect_identical(jmotif:::.uniform_below_draws(0L, 1, 3L), c(0, 0, 0))
+  expect_error(draws(0L, -1, 1L), paste0(msg, "-1"), fixed = TRUE)
+  expect_error(draws(0L, 2.5, 1L), paste0(msg, "2.5"), fixed = TRUE)
+  expect_error(draws(0L, NaN, 1L), paste0(msg, "NaN"), fixed = TRUE)
+  expect_identical(draws(0L, 1, 3L), c(0, 0, 0))
 })
 
 test_that("a seeded HOT-SAX search makes the pinned distance calls", {
