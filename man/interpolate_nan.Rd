@@ -11,21 +11,28 @@ interpolate_nan(ts)
 }
 \value{
 the series with \code{NaN} and \code{NA} replaced. A series that holds only
-\code{NaN} or \code{NA} is an error.
+\code{NaN} or \code{NA} is an error, and so is a series with an infinite value.
 }
 \description{
 Every function that takes a raw series (\code{sax_via_window}, \code{sax_by_chunking},
 \code{series_to_wordbag}, \code{manyseries_to_wordbag}, \code{find_discords_brute_force},
-\code{find_discords_hotsax} and \code{find_discords_rra}) applies this to its input
-before any other work. jmotif-sax (Java) and saxpy apply the same rule and give the same
-values, bit for bit.
+\code{find_discords_hotsax}, \code{find_discords_rra}, \code{series_to_string} and
+\code{series_to_chars}) applies this to its input before any other work. jmotif-sax
+(Java) and saxpy apply the same rule and give the same values, bit for bit.
 }
 \details{
 A run of \code{NaN} or \code{NA} between valid values at positions \code{i0} and
 \code{i1} is filled with \code{x[k] = x[i0] + (x[i1] - x[i0]) * (k - i0) / (i1 - i0)}.
 Values before the first valid value take that value; values after the last valid value
-take that value. \code{Inf} and \code{-Inf} are valid values and are kept. The input
-vector is not modified.
+take that value. The input vector is not modified.
+
+An infinite value is an error, raised before any imputation: \code{c(1, Inf, NA)} stops
+with \code{series must be finite, got Inf at index 2} (\code{-Inf} for a negative one;
+the index counts from 1 and names the first infinite value). Every function above
+raises the same error; jmotif-sax and saxpy give the same message with the index
+counted from 0. Finite values near the largest double can still give an infinite
+result: in \code{c(-1e308, NA, 1e308)} the difference \code{x[i1] - x[i0]} overflows and
+the gap is filled with \code{Inf}.
 }
 \examples{
 interpolate_nan(c(NA, 1, NA, NA, 4, NaN))

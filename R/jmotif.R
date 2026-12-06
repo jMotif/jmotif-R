@@ -37,8 +37,9 @@ sax_distance_matrix <- function(a_size) {
 
 #' Computes the mindist value for two strings
 #'
-#' @param str1 the first string
-#' @param str2 the second string
+#' @param str1 the first string: one string such as \code{"abc"}, or a vector of letters such
+#'   as \code{c("a", "b", "c")}
+#' @param str2 the second string, in either form
 #' @param alphabet_size the used alphabet size
 #' @param compression_ratio the distance compression ratio, n / w (the series length divided
 #'   by the PAA size)
@@ -51,7 +52,11 @@ sax_distance_matrix <- function(a_size) {
 #' str1 <- c('a', 'b', 'c')
 #' str2 <- c('c', 'b', 'a')
 #' min_dist(str1, str2, 3)
+#' min_dist("abc", "cba", 3)
 min_dist <- function(str1, str2, alphabet_size, compression_ratio = 1) {
+  # one letter per element: "abc" and c("a", "b", "c") are the same string
+  str1 <- unlist(strsplit(str1, "", fixed = TRUE))
+  str2 <- unlist(strsplit(str2, "", fixed = TRUE))
   if (length(str1) != length(str2)) {
     stop("error: the strings must have equal length")
   } else {

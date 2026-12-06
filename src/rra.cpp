@@ -341,10 +341,8 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
       continue;
     }
 
-    // mark the interval location
-    std::unordered_set<int> visited_locations;
-    visited_locations.reserve(ts->size());
-
+    // the exclusion zone: a candidate that starts in [markStart, markEnd) overlaps the
+    // interval or lies too close to it, and is not compared
     int markStart = c_interval.start - (c_interval.end - c_interval.start);
     if (markStart < 0) {
       markStart = 0;
@@ -353,9 +351,11 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
     if (markEnd > (int) ts->size()) {
       markEnd = ts->size();
     }
-    for(int j=markStart;j<markEnd;j++){
-      visited_locations.emplace(j);
-    }
+    // the same-rule occurrences compared below, so the random phase does not compare
+    // them again. Up to 1.3.3 the random phase skipped every interval that shared a
+    // start with one of them, including intervals of other rules and lengths, and could
+    // miss the true nearest neighbour.
+    std::set<std::pair<int, int>> compared;
 
     // initialize the distance
     double nn_distance = std::numeric_limits<double>::max();
@@ -381,10 +381,8 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
       // Rcout << "0.0\n";
       int start = indexes->at(it->first);
       // Rcout << "0.1" << start << "\n";
-      auto found = visited_locations.find(start);
-      if (found == visited_locations.end()) {
-        visited_locations.emplace(start);
-        int end = indexes->at(it->second) + w_size;
+      int end = indexes->at(it->second) + w_size;
+      if ((start < markStart || start >= markEnd) && compared.emplace(start, end).second) {
         // Rcout << "    examining a candidate at " << start << "-" <<
          // end << std::endl;
         distance_calls_counter++;
@@ -426,8 +424,8 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
       int cIndex = 0;
       for (unsigned j = 0; j < intervals->size(); j++) {
         rule_interval interval = intervals->at(j);
-        auto found = visited_locations.find(interval.start);
-        if (found == visited_locations.end()) {
+        if ((interval.start < markStart || interval.start >= markEnd) &&
+            compared.find(std::make_pair(interval.start, interval.end)) == compared.end()) {
           visit_array[cIndex] = j;
           cIndex++;
           //} else {
@@ -552,7 +550,8 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 //' (i.e., PAA and Alphabet sizes).
 //'
 //' @param series the input timeseries.
-//' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
+//' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
+//' \code{\link{interpolate_nan}}.
 //' @param w_size the sliding window size.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
@@ -563,7 +562,8 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 //' @param discords_num the number of discords to report. The search returns fewer when
 //' it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
 //' repeats up to floating-point round-off and is no anomaly, so it and every later
-//' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance.
+//' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance. When no
+//' discord is left, the result is an empty data frame and a warning says so.
 //' @param seed the random seed for the phase-2 search-order shuffle. The default
 //' (a negative value) keeps the historical fixed-default engine, which is itself
 //' deterministic but not caller-controllable; a non-negative value lets the

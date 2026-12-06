@@ -351,9 +351,12 @@ double _euclidean_dist(std::vector<double>* seq1, std::vector<double>* seq2);
 double _early_abandoned_dist(std::vector<double>* seq1, std::vector<double>* seq2,
                              double upper_limit);
 std::vector<double> _subseries(std::vector<double>* ts, int start, int end);
-// a copy of ts with NaN and NA imputed (see interpolate_nan); label names the series in
-// the error raised when it holds no other value
-std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::string& label);
+// stop() at the first infinite value: "series must be finite, got Inf at index N" + where
+void _check_finite(const std::vector<double>& ts, const std::string& where = "");
+// a copy of ts with NaN and NA imputed (see interpolate_nan), after _check_finite(ts, where);
+// label names the series in the error raised when it holds no other value
+std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::string& label,
+                                     const std::string& where = "");
 //
 std::string _series_to_string(std::vector<double> ts, int a_size);
 bool _is_equal_mindist(std::string a, std::string b);

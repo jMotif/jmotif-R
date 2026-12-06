@@ -17,7 +17,7 @@ released under GPL-2 and implements:
  * **[SAX-VSM](https://github.com/jMotif/jmotif-R#50-sax-vsm-classifier)**, interpretable time series classification, and its parameter optimization
  * **[RePair](https://github.com/jMotif/jmotif-R#71-grammatical-inference-with-repair)**, grammatical inference
  * **[Rule density curve](https://github.com/jMotif/jmotif-R#80-rule-density-curve)**, approximate variable-length anomaly discovery based on grammatical compression (an approximation of [Kolmogorov complexity](https://en.wikipedia.org/wiki/Kolmogorov_complexity))
- * **[RRA](https://github.com/jMotif/jmotif-R#90-rare-rule-anomaly-algorithm)** (Rare Rule Anomaly), exact variable-length anomaly discovery based on grammatical compression
+ * **[RRA](https://github.com/jMotif/jmotif-R#90-rare-rule-anomaly-algorithm)** (Rare Rule Anomaly), variable-length anomaly discovery based on grammatical compression, exact over the subsequences the grammar yields
 
 **Also in:** Java ([SAX](https://github.com/jMotif/SAX)) · Python ([saxpy](https://pypi.org/project/saxpy/)) — related: [GI](https://github.com/jMotif/GI), [SAX-VSM](https://github.com/jMotif/sax-vsm_classic), [GrammarViz](https://github.com/GrammarViz2/grammarviz2_src), [conformance tests](https://github.com/jMotif/jmotif-conformance)
 
@@ -713,7 +713,7 @@ RRA (Rare Rule Anomaly) [8] extends HOT-SAX with grammatical compression (i.e., 
 
 A grammar rule consists of terminal and non-terminal tokens, so the subsequences that correspond to rules vary in length. The grammatical inference algorithm compresses digrams (pairs of sliding-window subsequences), so RRA usually gets far fewer input subsequences than HOT-SAX. This reduces the number of distance calls in the outer and inner loops of the search.
 
-RRA also orders the outer loop differently: instead of ordering subsequences by their occurrence frequency, it orders the rule subsequences by the "rule coverage" value described above, which reflects how compressible a subsequence is. Incompressible subsequences are the likely anomalies.
+RRA also orders the outer loop differently: it visits the rule subsequences in order of their rule's frequency, the number of times the rule occurs in the grammar, least frequent first. A rule that occurs rarely marks a pattern that compresses poorly, the likely anomaly. The subsequences that no rule covers (zero-coverage runs) are candidates too.
 
 ```r
 discords <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 4)
@@ -725,7 +725,9 @@ discords
 # 4       9  1197 1298    101  0.02336558          23262
 ```
 
-RRA compares **z-normalized** subsequences (it keys on shape, like HOT-SAX and the GrammarViz RRA), so on `ecg0606` it reports the same primary anomaly region as HOT-SAX (whose discord starts at 430) and the saxpy and Java implementations: its top discord spans 431-532. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance. The value is also an approximation that depends on the search order: the rule-coverage-ordered search stops early once it finds a close enough neighbor, so the distance (not the discord position) can differ by a few percent between implementations whose visit orders differ.
+RRA compares **z-normalized** subsequences (it keys on shape, like HOT-SAX and the GrammarViz RRA), so on `ecg0606` it reports the same primary anomaly region as HOT-SAX (whose discord starts at 430) and the saxpy and Java implementations: its top discord spans 431-532. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance.
+
+The search is exact over its candidates: the discords and their `nn_distance` equal those of an exhaustive search over the same rule subsequences and zero-coverage runs, and do not depend on the visit order (`seed`) or on `span_cache_mb`; only `distance_calls` does. Up to 1.3.3 (from 1.0.3, the first release with RRA) the search skipped every subsequence that shared a start with an occurrence of the candidate's own rule, so it could miss the nearest neighbour and overstate `nn_distance`; on 100 random walks it reported another top discord in 5 (see [NEWS.md](NEWS.md)). Results differ between implementations through their candidates: GrammarViz builds its grammar with Java GI, whose RePair breaks ties between equally frequent digrams in another order, so its rules, and with them its discords and distances, can differ from R's.
 
 **Memory vs speed.** The search compares the same grammar spans many times, so it caches each z-normalized span for the whole search. `span_cache_mb` caps the cache (default 256 MiB). The cap is a ceiling, not an allocation: the cache grows only to what the search needs, about 2 KiB per series point. When the cap is reached, new spans are computed on every call. `0` disables the cache and `Inf` removes the cap. The results are identical for every setting; only time and memory change. On `dutch_power_demand` (n = 35,040):
 
@@ -754,7 +756,7 @@ The R/C++ code, [saxpy](https://github.com/seninp/saxpy), and the Java [SAX](htt
   * a discord whose nearest-neighbour distance is below `1e-9` is round-off between copies of one pattern, so HOT-SAX, brute force, and RRA do not report it and stop the search there;
   * `NaN` and `NA` are imputed by linear interpolation before any other work (`interpolate_nan()`), with the same arithmetic, so the imputed values agree bit for bit.
 
-RRA agrees with the other implementations on the discord region but not always on the exact distance (see [9.0](#90-rare-rule-anomaly-algorithm)). SAX-VSM uses `log(1 + tf)` term frequency and natural-log IDF, `log(N / df)`, in R, saxpy, and the Java `sax-vsm_classic`; all three classify 900 of 900 Cylinder-Bell-Funnel test series correctly at w=60, p=8, a=6 (`"exact"` numerosity reduction). RePair rule numbering can differ between implementations (see [7.1](#71-grammatical-inference-with-repair)).
+RRA agrees with the other implementations on the discord region but not always on the exact distance (see [9.0](#90-rare-rule-anomaly-algorithm)). SAX-VSM uses `log(1 + tf)` term frequency and natural-log IDF, `log(N / df)`, in R, saxpy, and the Java `sax-vsm_classic`; all three classify 900 of 900 Cylinder-Bell-Funnel test series correctly at w=60, p=8, a=6 (`"exact"` numerosity reduction). RePair rule numbering, and on inputs with ties the rules themselves, can differ between implementations (see [7.1](#71-grammatical-inference-with-repair)), and RRA's candidates with them.
 
 Release 1.3.0 introduced these conventions and changed several outputs relative to 1.2.x, so SAX words and discord positions near a breakpoint may differ from earlier releases; see [NEWS.md](NEWS.md). The shared test cases live in [jmotif-conformance](https://github.com/jMotif/jmotif-conformance).
 

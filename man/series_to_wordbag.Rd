@@ -8,7 +8,8 @@ series_to_wordbag(ts, w_size, paa_size, a_size, nr_strategy, n_threshold)
 }
 \arguments{
 \item{ts}{the timeseries.
-\code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.}
+An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
+\code{\link{interpolate_nan}}.}
 
 \item{w_size}{the sliding window size.}
 

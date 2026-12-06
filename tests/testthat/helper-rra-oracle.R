@@ -4,14 +4,12 @@
 # GrammarViz. The nearest neighbour of a candidate is the closest interval whose
 # start lies outside [start - length, end).
 #
-# RRA's early abandoning never cuts the search for the winning candidate, but
-# RRA, like GrammarViz, marks the start of each same-rule occurrence as visited
-# and then skips any other interval that starts there. When two candidates share
-# a start, RRA can miss a closer neighbour and its top discord can differ from
-# this one: set.seed(3); cumsum(rnorm(200)) with w 20, paa 3, alphabet 3, "none"
-# gives 164-185 (nn 0.2042) from RRA and 179-200 (nn 0.1990) here, on master as
-# well. The test seeds were chosen where the two agree: some have candidates
-# that share a start, but the skip does not change the top discord there.
+# RRA's early abandoning never cuts the search for the winning candidate, so RRA's top
+# discord equals this one whenever there is no tie (test_rra_exclusion.R checks 100
+# random walks). Up to 1.3.3 RRA, like GrammarViz, skipped every interval that shared a
+# start with a same-rule occurrence it had compared, and could miss a closer neighbour:
+# set.seed(3); cumsum(rnorm(200)) with w 20, paa 3, alphabet 3, "none" gave 164-185
+# (nn 0.205913) from RRA and 116-137 (nn 0.200157) here.
 rra_candidates <- function(ts, w, p, a, nr, thr = 0.01) {
   sax <- sax_via_window(ts, w, p, a, nr, thr)
   pos <- as.integer(names(sax))
@@ -59,4 +57,32 @@ rra_top_reference <- function(ts, w, p, a, nr, thr = 0.01) {
   best <- which.max(nn)
   list(start = iv$start[best], end = iv$end[best], nn_distance = nn[best],
        ties = sum(abs(nn - nn[best]) < 1e-12))
+}
+
+# The first k RRA discords by exhaustive search. Once a discord is reported, a candidate
+# whose start lies in [start - length, end) of that discord is no longer a candidate; it
+# remains a neighbour. A discord below 1e-9 ends the search.
+rra_reference_k <- function(ts, w, p, a, nr, k, thr = 0.01) {
+  iv <- rra_candidates(ts, w, p, a, nr, thr)
+  nn <- vapply(seq_len(nrow(iv)), function(i) {
+    len <- iv$end[i] - iv$start[i]
+    others <- which(iv$start < max(0, iv$start[i] - len) | iv$start >= iv$end[i])
+    d <- vapply(others, function(j) rra_span_dist(ts, iv$start[i], iv$end[i],
+                                                   iv$start[j], iv$end[j], thr), 0)
+    if (length(d) == 0) NA_real_ else min(d)
+  }, 0)
+  free <- !is.na(nn)
+  res <- data.frame(start = integer(), end = integer(), nn_distance = numeric(),
+                    ties = integer())
+  for (r in seq_len(k)) {
+    if (!any(free)) break
+    best <- which(free)[which.max(nn[free])]
+    if (nn[best] < 1e-9) break
+    res <- rbind(res, data.frame(start = iv$start[best], end = iv$end[best],
+                                 nn_distance = nn[best],
+                                 ties = sum(free & abs(nn - nn[best]) < 1e-12)))
+    zone <- max(0, iv$start[best] - (iv$end[best] - iv$start[best]))
+    free <- free & !(iv$start >= zone & iv$start < iv$end[best])
+  }
+  res
 }

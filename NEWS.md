@@ -1,12 +1,89 @@
 # jmotif (development version)
 
+* **Changed:** an infinite value in a series is an error. Every function that
+  imputes `NaN` and `NA` (`sax_via_window()`, `sax_by_chunking()`,
+  `series_to_wordbag()`, `manyseries_to_wordbag()`,
+  `find_discords_brute_force()`, `find_discords_hotsax()`,
+  `find_discords_rra()` and `interpolate_nan()` itself) checks the series
+  first and stops at the first `Inf` or `-Inf` with
+  `series must be finite, got Inf at index 51` (counted from 1;
+  `manyseries_to_wordbag()` adds `in row 2 of 'data'`). jmotif-sax and saxpy
+  give the same message, with the index counted from 0. On the development
+  version the windows holding `Inf` z-normalized to zeros:
+  `sax_via_window(c(sin(1:50), Inf, sin(1:50)), 10, 4, 4, "none", 0.01)`
+  returned 92 words; 1.3.3 stopped with `'idx' is out of range [1, 26]`.
+  `interpolate_nan(c(Inf, NA, 1))` returned `c(Inf, NaN, 1)` and is now an
+  error. Finite values can still overflow: `interpolate_nan(c(-1e308, NA,
+  1e308))` fills the gap with `Inf`, because the difference of the two values
+  exceeds the largest double.
+* **Changed:** `series_to_string()` and `series_to_chars()` also reject
+  infinite values with the message above, and impute `NaN` and `NA` as the
+  other functions do. In 1.3.3 both mapped `Inf` to the top letter and stopped
+  on `-Inf`, `NaN` and `NA` with `'idx' is out of range [1, 26]`;
+  `series_to_string(c(-1, NaN, 1), 3)` now gives `"abc"`. A series of `NaN`
+  and `NA` only is an error, as elsewhere.
+* **Changed, results change in rare windows:** the SAX breakpoints are the
+  exact normal quantiles, the doubles `scipy.stats.norm.ppf(k / a)` gives,
+  written as 17-digit literals by `tools/normal_cuts.py`; jmotif-sax and saxpy
+  use the same doubles. Since 1.0.3 the cuts for alphabets 3 and 4 had 7
+  digits (`-0.4307273`, `-0.6744898`) and the others 15; 1.0.1 and 1.0.2 had
+  two (`0.43`, `0.67`). A value that falls between an old and a new cut changes
+  its letter. With `set.seed(1); x <- cumsum(rnorm(1e6))`,
+  `sax_via_window(x, 32, 8, 4, "none", 0.01)` gave `"aabccddb"` at window
+  76296 in 1.3.3 and gives `"aabcdddb"`: the fifth PAA value, 0.67448976, lies
+  between the old cut 0.6744898 and the new 0.67448975019608171. In 12 such
+  walks 4 of 12 million words changed. On `ecg0606`, `CBF` and `Gun_Point`
+  (2.9 million windows: w 30 and 60, PAA 4 and 6, alphabets 3 to 20; `ecg0606`
+  also at w 100 and 150) no word changed; the new cuts alone leave the
+  HOT-SAX, brute-force and RRA discords on `ecg0606` and the 900 of 900 `CBF`
+  classifications unchanged. `alphabet_to_cuts()`, `sax_distance_matrix()` and `min_dist()`
+  return the new values: `min_dist("a", "d", 4)` gave 1.3489796 and gives
+  1.3489795003921634. R's `qnorm()` differs from `norm.ppf` in the last bits
+  in 120 of the 190 cuts, so the package does not compute them with it.
+* **Fixed, results change:** `find_discords_rra()` compares a candidate with
+  every interval that starts outside its exclusion zone. It skipped every
+  interval that shared a start with an occurrence of the candidate's own rule,
+  intervals of other rules and lengths included, so it could miss the nearest
+  neighbour, overstate `nn_distance` and report another discord. With
+  `set.seed(3); x <- cumsum(rnorm(200))`,
+  `find_discords_rra(x, 20, 3, 3, "none", 0.01, 1)` gave 164-185 in 1.0.3 (the
+  first release with RRA) and in 1.3.3 (nn 0.2041668), and gives 116-137 (nn
+  0.200157), the top discord of an exhaustive search over the same candidates.
+  On 100 random walks (n 200, w 20, PAA 3, alphabet 3, `"none"`) the top
+  discord differed from the exhaustive search in 5 and now in none; the first
+  three discords differed in 16 of 58 walks without ties and now in none. On
+  `ecg0606` (PAA 4, alphabet 4, `"none"`, four discords) windows 100 and 150
+  give the same discords with other `distance_calls`; at window 120 the third
+  and fourth discords change from 602-737 and 1629-1750 to 1629-1750 and
+  1914-2040.
+* **Changed:** `find_discords_brute_force()` and `find_discords_hotsax()` warn
+  when they find no discord, with the warning `find_discords_rra()` gives:
+  `find_discords_hotsax() found no discord: no candidate has a distance of at
+  least 1e-9 to a neighbour outside its exclusion band`. They returned the
+  empty data frame silently.
+* **Fixed:** `min_dist()` read only the first letter of each element, so on
+  two single strings it compared their first letters: `min_dist("abc", "cba",
+  3)` returned 0.8614546 on the development version and 0 in 1.3.3 (and in
+  1.0.1). It now splits strings into letters, so `"abc"` and
+  `c("a", "b", "c")` give the same result, 1.2182808.
+* **Changed:** `sax_via_window()` with a window longer than the series stops
+  with `'w_size' must be between 1 and the series length (10), got 11`, the
+  message the other sliding-window functions give. Since 1.0.3 it said
+  `sliding window is longer than timeseries`.
+* **Checks and docs:** tests pin the exclusion zones of brute force, HOT-SAX
+  and RRA, the non-overlap bound `|i - j| >= w_size` and the 1e-9 tolerance
+  against exhaustive searches; before, no test noticed a change to them. The `sax_via_window()`
+  example no longer calls `data(ecg0606)`, which warned (the data file is
+  `ECG0606.rda`; lazy loading provides `ecg0606`). The README describes RRA's
+  candidate order and where its results differ from GrammarViz's.
 * **Changed, results change:** `NaN` and `NA` in the input series are imputed
   by linear interpolation before any other work, by the rule jmotif-sax (Java)
   and saxpy apply, with the same values bit for bit. A run of them between
   valid values at positions `i0` and `i1` gets
   `x[i0] + (x[i1] - x[i0]) * (k - i0) / (i1 - i0)`; leading ones take the
   first valid value and trailing ones the last. `Inf` is a valid value and is
-  kept. This applies to `sax_via_window()`, `sax_by_chunking()`,
+  kept (superseded, 2026-12-06, by the first entry above: an infinite value is
+  now an error). This applies to `sax_via_window()`, `sax_by_chunking()`,
   `series_to_wordbag()`, `manyseries_to_wordbag()` (each row),
   `find_discords_brute_force()`, `find_discords_hotsax()` and
   `find_discords_rra()`; `znorm()` and `paa()` do not impute. The new function
@@ -34,14 +111,17 @@
   below 1e-9 is not reported: a distance that small is round-off between two
   copies of one pattern. `find_discords_brute_force()`,
   `find_discords_hotsax()` and `find_discords_rra()` stop at the first such
-  discord and return the ones found before it, with no message.
+  discord and return the ones found before it, with no message (corrected,
+  2026-12-06: brute force and HOT-SAX now warn when they return no discord,
+  as RRA does; see above).
   jmotif-sax and saxpy use the same tolerance. In 1.3.3 brute force and
   HOT-SAX stopped only at a distance of exactly 0 and RRA never stopped on
   distance (the development version stopped RRA at 0). On a repeated sine,
   `sin(2 * pi * (0:599) / 50)` with window 50, brute force and HOT-SAX gave
   three discords at about 3e-14 and now give none; RRA (PAA 4, alphabet 4)
   gave one discord at 0.14 and two below 1e-15, and now gives one. With a
-  bump added at points 301 to 310, brute force and HOT-SAX keep their two
+  bump of 1.5 added at points 301 to 310 (the entry did not give the size;
+  with 1 the distances are 2.46 and 2.13), brute force and HOT-SAX keep their two
   discords (3.33 and 2.89) and drop the third (3.2e-14). RRA's warning when it
   finds no discord now reads `no candidate has a distance of at least 1e-9 to a
   neighbour outside its exclusion band`. Searches whose discords all lie at
@@ -139,7 +219,9 @@
   through `diag()` of a scalar, which builds an identity matrix, and returned
   0 for "a" vs "c" at alphabet 3. Both bugs date from at least 1.1.0. It now
   returns 0.8614546 for "a" vs "c" and 1.2182808 for "abc" vs "cba" at
-  alphabet 3, as Java's `saxMinDist` does; the tests that pinned the old values
+  alphabet 3, as Java's `saxMinDist` does (corrected, 2026-12-06: for "abc"
+  vs "cba" given as letter vectors; given as two strings it returned
+  0.8614546 until the `min_dist()` fix above); the tests that pinned the old values
   are corrected. Nothing else in the package calls `min_dist()`.
 * **Fixed, results change:** `find_discords_rra()` read the series positions of
   zero-coverage runs (spans no grammar rule covers, reported as `rule_id` -1)

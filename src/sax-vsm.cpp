@@ -3,7 +3,8 @@
 //' Converts a single time series into a bag of words.
 //'
 //' @param ts the timeseries.
-//' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
+//' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
+//' \code{\link{interpolate_nan}}.
 //' @param w_size the sliding window size.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
@@ -63,8 +64,8 @@ Rcpp::DataFrame series_to_wordbag(
 
 //' Converts a set of time-series into a single bag of words.
 //'
-//' @param data the timeseries data, row-wise. \code{NaN} and \code{NA} in each row are imputed
-//' first; see \code{\link{interpolate_nan}}.
+//' @param data the timeseries data, row-wise. An infinite value is an error; \code{NaN} and
+//' \code{NA} in each row are imputed first; see \code{\link{interpolate_nan}}.
 //' @param w_size the sliding window size.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
@@ -100,7 +101,8 @@ Rcpp::DataFrame manyseries_to_wordbag(
 
     std::string label = "row " + std::to_string(s + 1) + " of 'data'";
     std::unordered_map<int, std::string> sax_map = _sax_via_window(
-      _interpolate_nan(Rcpp::as<std::vector<double>>(ts), label), w_size, paa_size, a_size,
+      _interpolate_nan(Rcpp::as<std::vector<double>>(ts), label, " in " + label), w_size,
+      paa_size, a_size,
       Rcpp::as<std::string>(nr_strategy), n_threshold);
 
     for(std::unordered_map<int, std::string>::iterator it = sax_map.begin();

@@ -50,7 +50,8 @@ test_that("a series of NaN and NA only is an error", {
 })
 
 test_that("values that are not NaN or NA are kept, and the input is not modified", {
-  x <- c(1, Inf, -Inf, 3)
+  # an infinite value is an error (test_finite.R); it used to be kept
+  x <- c(1, -1e308, 1e308, 3)
   expect_identical(interpolate_nan(x), x)
   x <- c(1, NA, 3)
   y <- interpolate_nan(x)

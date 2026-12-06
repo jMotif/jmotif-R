@@ -8,7 +8,8 @@ sax_via_window(ts, w_size, paa_size, a_size, nr_strategy, n_threshold)
 }
 \arguments{
 \item{ts}{the input timeseries.
-\code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.}
+An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
+\code{\link{interpolate_nan}}.}
 
 \item{w_size}{the sliding window size.}
 
@@ -27,7 +28,6 @@ error.}
 Discretizes a time series with SAX via sliding window.
 }
 \examples{
-data(ecg0606)
 head(sax_via_window(ecg0606, 100, 4, 4, "exact", 0.01))
 }
 \references{
