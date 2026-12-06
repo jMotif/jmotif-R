@@ -26,23 +26,30 @@
   makes the same change; GrammarViz has not made it (corrected, 2026-12-06:
   this entry said both make it). The man page of `find_discords_rra()` now
   describes the rule. On `sin(2 * pi * (0:599) / 50)` (w 50, PAA 4, alphabet 4,
-  `"none"`) RRA reported 203-452, the longest rule interval, at 0.1417725; it
-  now reports 0-51 at 0.0179222, whose closest interval of length 51 outside
-  its zone, 301-352, is one sample out of phase. On 60 random walks (n 300,
+  `"none"`) 1.3.3 reported 251-500, an interval of the longest rule, at
+  0.1417218; RRA now reports 0-51 at 0.0179222, whose closest interval of
+  length 51 outside its zone, 301-352, is one sample out of phase (corrected,
+  2026-12-06: this entry gave 203-452 at 0.1417725, the development version's
+  result before the rule). On 60 random walks (n 300,
   w 30, PAA 4, alphabet 4) the top discord is unchanged with `"none"` and
   `"exact"` and changes in 5 with `"mindist"` (one of them now has no
   discord), where the occurrences of one rule differ in length. When no
-  candidate is eligible, the warning now says so: `find_discords_rra() found
-  no discord: no candidate is eligible, or none has a distance of at least
-  1e-9 to a neighbour outside its exclusion band`. On `set.seed(51);
+  candidate is eligible, RRA returns no discord and warns `find_discords_rra()
+  found no discord: no candidate is eligible, or none has a distance of at
+  least 1e-9 to a neighbour outside its exclusion band`. On `set.seed(51);
   cumsum(rnorm(300))` (w 30, PAA 4, alphabet 4, `"mindist"`), where no
-  candidate is eligible, the warning named only the distance.
+  candidate is eligible, 1.3.3 reported 33-71 with `nn_distance`
+  1.797693e+308 (the largest double) after 0 distance calls; RRA now returns
+  no discord, with that warning (corrected, 2026-12-06: this entry said the
+  warning used to name only the distance, which no release did).
 * **Changed:** an unknown `nr_strategy` is an error:
   `'nr_strategy' must be one of "none", "exact" or "mindist", got "EXACT"`,
   in `sax_via_window()`, `series_to_wordbag()`, `manyseries_to_wordbag()` and
   `find_discords_rra()`. Since at least 1.0.3 any other value, upper case
-  included, meant `"none"`: `"EXACT"` gave 271 words on a 300-point walk at
-  w 30, where `"exact"` gives 144.
+  included, meant `"none"`: on `set.seed(42); cumsum(rnorm(300))` at w 30,
+  PAA 4 and alphabet 4, `"EXACT"` gave 271 words, one per window as with
+  `"none"`, where `"exact"` gives 144 (corrected, 2026-12-06: this entry did
+  not name the walk).
 * **Changed:** `str_to_repair_grammar()` returns each rule's right-hand side
   as `rule_string`, as the README table shows: `"abc abc"` for R1 and
   `"R1 cba"` for R2. Since at least 1.0.3 it repeated the rule name (`"R1"`).
@@ -213,9 +220,10 @@
   distance (the development version stopped RRA at 0). On a repeated sine,
   `sin(2 * pi * (0:599) / 50)` with window 50, brute force and HOT-SAX gave
   three discords at about 3e-14 and now give none; RRA (PAA 4, alphabet 4)
-  gave one discord at 0.14 and two below 1e-15, and now gives one (that one,
-  203-452, is no longer a candidate since the same-length rule in the first
-  entry; RRA now gives 0-51 at 0.018). With a
+  gave 251-500 at 0.14 and two discords below 1e-15, and now gives one, 0-51
+  at 0.018, under the same-length rule of the first entry (corrected,
+  2026-12-06: this entry gave 1.3.3's discord as 203-452, a development-version
+  result). With a
   bump of 1.5 added at points 301 to 310 (the entry did not give the size;
   with 1 the distances are 2.46 and 2.13), brute force and HOT-SAX keep their two
   discords (3.33 and 2.89) and drop the third (3.2e-14). RRA's warning when it

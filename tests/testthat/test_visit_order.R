@@ -36,6 +36,17 @@ test_that("an index above 2^31 uses rejection, as the reference does", {
   expect_identical(jmotif:::.uniform_below_draws(0L, 3, 8L), c(2, 0, 2, 0, 1, 0, 1, 1))
 })
 
+test_that("a range outside 1 to 2^32 - 1 is an error, not a division by zero", {
+  msg <- "'range' must be a whole number from 1 to 4294967295, got "
+  expect_error(jmotif:::.uniform_below_draws(0L, 0, 1L), paste0(msg, "0"), fixed = TRUE)
+  expect_error(jmotif:::.uniform_below_draws(0L, 2^32, 1L), paste0(msg, "4.29497e+09"),
+               fixed = TRUE)
+  expect_error(jmotif:::.uniform_below_draws(0L, -1, 1L), paste0(msg, "-1"), fixed = TRUE)
+  expect_error(jmotif:::.uniform_below_draws(0L, 2.5, 1L), paste0(msg, "2.5"), fixed = TRUE)
+  expect_error(jmotif:::.uniform_below_draws(0L, NaN, 1L), paste0(msg, "NaN"), fixed = TRUE)
+  expect_identical(jmotif:::.uniform_below_draws(0L, 1, 3L), c(0, 0, 0))
+})
+
 test_that("a seeded HOT-SAX search makes the pinned distance calls", {
   d <- find_discords_hotsax(ecg0606, 100, 4, 4, 0.01, 5, seed = 42)
   expect_identical(d$position, c(430L, 318L, 2080L, 25L, 1198L))

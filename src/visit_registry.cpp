@@ -1,5 +1,6 @@
 #include <jmotif.h>
 #include <cstdint>
+#include <cmath>
 
 // An index below range (1 <= range < 2^32), uniform: raw draws at or above the largest
 // multiple of range that fits in 2^32 are rejected, so every residue is equally likely.
@@ -39,6 +40,10 @@ IntegerVector fisher_yates_order(int seed, int n) {
 
 // [[Rcpp::export(".uniform_below_draws")]]
 NumericVector uniform_below_draws(int seed, double range, int k) {
+  // _uniform_below needs 1 <= range <= 2^32 - 1: 0, and 2^32 cast to uint32_t, divide by zero
+  if (!(range >= 1 && range <= 4294967295.0 && range == std::floor(range))) {
+    stop("'range' must be a whole number from 1 to 4294967295, got " + _format_double(range));
+  }
   std::mt19937 g((unsigned) seed);
   NumericVector res(k);
   for (int i = 0; i < k; i++) {
