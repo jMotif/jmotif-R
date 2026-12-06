@@ -12,6 +12,7 @@ test_that("the longest rule interval of a sine is not a discord", {
   expect_equal(nrow(d), 1L)
   expect_false(203L %in% d$start)
   expect_identical(c(d$start, d$end), c(0L, 51L))
+  # the literal is rounded to 6 significant digits
   expect_equal(d$nn_distance, 0.0179222, tolerance = 1e-6)
 })
 
@@ -26,6 +27,7 @@ test_that("RRA equals the exhaustive search when numerosity reduction varies len
     expect_equal(ref$ties, 1L, info = paste("seed", s))
     expect_identical(c(d$start, d$end), as.integer(c(ref$start, ref$end)),
                      info = paste("seed", s))
+    # the reference adds the squares with R's sum(), not the search's C++ loop, so the last bits may differ
     expect_equal(d$nn_distance, ref$nn_distance, tolerance = 1e-9, info = paste("seed", s))
   }
 })
@@ -36,4 +38,34 @@ test_that("a zero-coverage run without a twin of its length is still a candidate
   ts <- cumsum(rnorm(300))
   d <- find_discords_rra(ts, 30, 4, 4, "none", 0.01, 1L, seed = 1L)
   expect_identical(c(d$rule_id, d$start, d$end), c(-1L, 294L, 300L))
+})
+
+test_that("a same-length interval that starts at the candidate's end makes it eligible", {
+  # The zone of R1's 122-161 is [83, 161), half-open. The only other interval of length 39,
+  # the uncovered run 161-200, starts exactly at 161, outside the zone, so 122-161 is a
+  # candidate, and the top discord. Read as closed, the zone would exclude it, and RRA
+  # would report 0-104.
+  set.seed(361)
+  x <- cumsum(rnorm(200))
+  iv <- rra_candidates(x, 20, 4, 4, "mindist")
+  len <- iv$end - iv$start
+  expect_identical(iv$start[len == 39], c(122L, 161L))
+  ref <- rra_top_reference(x, 20, 4, 4, "mindist")
+  expect_equal(ref$ties, 1L)
+  d <- find_discords_rra(x, 20, 4, 4, "mindist", 0.01, 1L, seed = 1L)
+  expect_identical(c(d$rule_id, d$start, d$end), c(1L, 122L, 161L))
+  # the reference adds the squares with R's sum(), not the search's C++ loop, so the last bits may differ
+  expect_equal(d$nn_distance, ref$nn_distance, tolerance = 1e-9)
+})
+
+test_that("the warning for an empty result names both reasons", {
+  # R1's two intervals (0-34 and 33-71) differ in length, and no interval starts outside
+  # the zone [0, 300) of the uncovered run 71-300: no candidate is eligible
+  set.seed(51)
+  x <- cumsum(rnorm(300))
+  expect_warning(d <- find_discords_rra(x, 30, 4, 4, "mindist", 0.01, 3L, seed = 1L),
+                 paste("find_discords_rra() found no discord: no candidate is eligible, or",
+                       "none has a distance of at least 1e-9 to a neighbour outside its",
+                       "exclusion band"), fixed = TRUE)
+  expect_equal(nrow(d), 0L)
 })

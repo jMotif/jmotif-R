@@ -10,7 +10,7 @@
 # random walks). Up to 1.3.3 RRA, like GrammarViz, skipped every interval that shared a
 # start with a same-rule occurrence it had compared, and could miss a closer neighbour:
 # set.seed(3); cumsum(rnorm(200)) with w 20, paa 3, alphabet 3, "none" gave 164-185
-# (nn 0.205913) from RRA and 116-137 (nn 0.200157) here.
+# (nn 0.2041668) from RRA and 116-137 (nn 0.200157) here.
 rra_candidates <- function(ts, w, p, a, nr, thr = 0.01) {
   sax <- sax_via_window(ts, w, p, a, nr, thr)
   pos <- as.integer(names(sax))

@@ -632,7 +632,7 @@ str(grammar[[2]])
 #  $ rule_interval_ends  : num [1:2] 1 7
 ```
 
-RePair is lossless: decompressing R0 reproduces the input, and R0 has no repeated digram. The occurrences of a digram are replaced left to right, as in Java GI, so in a run such as `a a a` the first pair becomes the rule. When several digrams tie for the most frequent, the one whose leftmost occurrence comes first is replaced first; saxpy does the same, and on the same input the two build the same grammar. Java GI breaks such ties in hash-table order, so on inputs with ties its rule numbering, and even its rule count, can differ from R's and saxpy's; treat `rule_name` as local to one implementation.
+RePair is lossless: decompressing R0 reproduces the input, and R0 has no repeated digram. The occurrences of a digram are replaced left to right, as in Java GI, so in a run such as `a a a` the first pair becomes the rule. When several digrams tie for the most frequent, the one whose leftmost occurrence comes first is replaced first; saxpy does the same, and on the same input the two build the same grammar. Java GI 2.1.1 (jmotif-gi, the release GrammarViz uses) breaks such ties in hash-table order, so on inputs with ties its rule numbering, and even its rule count, can differ from R's and saxpy's; treat `rule_name` as local to one implementation.
 
 ## 8.0 Rule density curve
 
@@ -719,15 +719,15 @@ RRA also orders the outer loop differently: it visits the rule subsequences in o
 discords <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 4)
 discords
 #   rule_id start  end length nn_distance distance_calls
-# 1      96   431  532    101  0.05273715          19529
-# 2      31   318  419    101  0.03580604          22929
-# 3      21    18  119    101  0.02553050          25143
-# 4       9  1197 1298    101  0.02336558          23262
+# 1      96   431  532    101  0.05273715          19489
+# 2      31   318  419    101  0.03580604          24381
+# 3      21    18  119    101  0.02553050          28584
+# 4       9  1197 1298    101  0.02336558          27232
 ```
 
 RRA compares **z-normalized** subsequences (it keys on shape, like HOT-SAX and the GrammarViz RRA), so on `ecg0606` it reports the same primary anomaly region as HOT-SAX (whose discord starts at 430) and the saxpy and Java implementations: its top discord spans 431-532. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance.
 
-The search is exact over its candidates: the discords and their `nn_distance` equal those of an exhaustive search over the same rule subsequences and zero-coverage runs, and do not depend on the visit order (`seed`) or on `span_cache_mb`; only `distance_calls` does. Up to 1.3.3 (from 1.0.3, the first release with RRA) the search skipped every subsequence that shared a start with an occurrence of the candidate's own rule, so it could miss the nearest neighbour and overstate `nn_distance`; on 100 random walks it reported another top discord in 5 (see [NEWS.md](NEWS.md)). Results differ between implementations through their candidates: GrammarViz builds its grammar with Java GI, whose RePair breaks ties between equally frequent digrams in another order, so its rules, and with them its discords and distances, can differ from R's.
+The search is exact over its candidates: the discords and their `nn_distance` equal those of an exhaustive search over the same rule subsequences and zero-coverage runs, and do not depend on the visit order (`seed`) or on `span_cache_mb`; only `distance_calls` does. Up to 1.3.3 (from 1.0.2.900, the first release with RRA) the search skipped every subsequence that shared a start with an occurrence of the candidate's own rule, so it could miss the nearest neighbour and overstate `nn_distance`; on 100 random walks 1.3.3 reported another top discord than an exhaustive search over its own candidates in 3 of the 99 without a tie (see [NEWS.md](NEWS.md)). Results differ between implementations through their candidates: GrammarViz builds its grammar with Java GI 2.1.1, whose RePair breaks ties between equally frequent digrams in another order, so its rules, and with them its discords and distances, can differ from R's.
 
 **Memory vs speed.** The search compares the same grammar spans many times, so it caches each z-normalized span for the whole search. `span_cache_mb` caps the cache (default 256 MiB). The cap is a ceiling, not an allocation: the cache grows only to what the search needs, about 2 KiB per series point. When the cap is reached, new spans are computed on every call. `0` disables the cache and `Inf` removes the cap. The results are identical for every setting; only time and memory change. On `dutch_power_demand` (n = 35,040):
 

@@ -1,6 +1,8 @@
 #include <jmotif.h>
 //
 
+static void _check_not_na(int value, const char* name);
+
 //' Extracts a subseries.
 //'
 //' @param ts the input timeseries (0-based, left inclusive).
@@ -13,6 +15,8 @@
 //' subseries(y, 0, 3)
 // [[Rcpp::export]]
 NumericVector subseries(NumericVector ts, int start, int end) {
+  _check_not_na(start, "start");
+  _check_not_na(end, "end");
   if (start < 0 || start > end || end > ts.length()) {
     stop("'start' and 'end' must satisfy 0 <= start <= end <= length(ts) (" +
          std::to_string(ts.length()) + "), got start " + std::to_string(start) + ", end " +
@@ -52,19 +56,22 @@ void _check_threshold(double threshold, const char* name) {
   if (threshold > 0 && std::isfinite(threshold)) {  // false for NaN, NA and Inf
     return;
   }
-  std::string got;
-  if (R_IsNA(threshold)) {
-    got = "NA";
-  } else if (std::isnan(threshold)) {
-    got = "NaN";
-  } else if (std::isinf(threshold)) {
-    got = threshold > 0 ? "Inf" : "-Inf";  // as R prints them
-  } else {
-    char buf[32];
-    std::snprintf(buf, sizeof(buf), "%g", threshold);
-    got = buf;
+  stop("'" + std::string(name) + "' must be finite and > 0, got " + _format_double(threshold));
+}
+
+std::string _format_double(double value) {
+  if (R_IsNA(value)) {
+    return "NA";
   }
-  stop("'" + std::string(name) + "' must be finite and > 0, got " + got);
+  if (std::isnan(value)) {
+    return "NaN";
+  }
+  if (std::isinf(value)) {
+    return value > 0 ? "Inf" : "-Inf";  // %g gives "inf"
+  }
+  char buf[32];
+  std::snprintf(buf, sizeof(buf), "%g", value);
+  return buf;
 }
 
 // Every exported function that takes a numerosity reduction strategy calls this once,
@@ -107,11 +114,15 @@ void _check_window_sax(int series_length, int w_size, int paa_size, int a_size) 
 // An infinite value in a raw series is an error, in jmotif-sax (Java) and saxpy too, with
 // the same message; the index counts from 1 here and from 0 there. where is appended to
 // the message (" in row 2 of 'data'"). NaN and NA pass.
+static void _stop_infinite(double value, size_t i, const std::string& where) {
+  stop("series must be finite, got " + std::string(value > 0 ? "Inf" : "-Inf") +
+       " at index " + std::to_string(i + 1) + where);
+}
+
 void _check_finite(const std::vector<double>& ts, const std::string& where) {
   for (size_t i = 0; i < ts.size(); i++) {
     if (std::isinf(ts[i])) {
-      stop("series must be finite, got " + std::string(ts[i] > 0 ? "Inf" : "-Inf") +
-           " at index " + std::to_string(i + 1) + where);
+      _stop_infinite(ts[i], i, where);
     }
   }
 }
@@ -139,7 +150,11 @@ void _check_alphabet_size(int a_size) {
 // Each run of NaN between valid values at i0 and i1 gets
 // x[k] = x[i0] + (x[i1] - x[i0]) * (k - i0) / (i1 - i0), evaluated in that order in
 // double precision; leading NaN take the first valid value and trailing NaN the last.
-// An empty series is returned as it is.
+// When the difference x[i1] - x[i0] or the product with (k - i0) overflows, the filled
+// value is infinite and raises the _check_finite message with that position; each filled
+// value is checked, and the order of operations stays as above even where the exact value
+// is finite (c(0, NA, NA, NA, 1.5e308): 1.5e308 * 2 overflows at index 3; the same
+// vector as in jmotif-sax#55). An empty series is returned as it is.
 std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::string& label,
                                      const std::string& where) {
   _check_finite(ts, where);
@@ -181,6 +196,9 @@ std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::s
       double prod = diff * (double) (j - i0);
       double step = prod / span;
       x[j] = x[i0] + step;
+      if (std::isinf(x[j])) {
+        _stop_infinite(x[j], j, where);
+      }
     }
     i0 = i1;
     k = i1;
@@ -205,13 +223,17 @@ std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::s
 //' with \code{series must be finite, got Inf at index 2} (\code{-Inf} for a negative one;
 //' the index counts from 1 and names the first infinite value). Every function above
 //' raises the same error; jmotif-sax and saxpy give the same message with the index
-//' counted from 0. Finite values near the largest double can still give an infinite
-//' result: in \code{c(-1e308, NA, 1e308)} the difference \code{x[i1] - x[i0]} overflows and
-//' the gap is filled with \code{Inf}.
+//' counted from 0. A gap whose interpolation overflows raises the same error, with the
+//' index of the first filled value that is infinite: in \code{c(1.7e308, NA, -1.7e308)} the
+//' difference \code{x[i1] - x[i0]} overflows, and the call stops with
+//' \code{series must be finite, got -Inf at index 2}. The product with \code{k - i0} can
+//' overflow too, before the division: \code{c(0, NA, NA, NA, 1.5e308)} stops with
+//' \code{got Inf at index 3}, though the exact value there is 7.5e307.
 //'
 //' @param ts the input time series.
 //' @return the series with \code{NaN} and \code{NA} replaced. A series that holds only
-//' \code{NaN} or \code{NA} is an error, and so is a series with an infinite value.
+//' \code{NaN} or \code{NA} is an error, and so is a series with an infinite value or a
+//' gap whose filled values overflow.
 //' @useDynLib jmotif
 //' @export
 //' @examples

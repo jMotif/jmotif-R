@@ -373,5 +373,7 @@ void _check_threshold(double threshold, const char* name);
 void _check_nr_strategy(CharacterVector nr_strategy);
 void _check_chunking(int series_length, int paa_size, int a_size);
 void _check_alphabet_size(int a_size);
+// a double as R prints it in an error message: NA, NaN, Inf, -Inf, or printf's %g
+std::string _format_double(double value);
 
 #endif

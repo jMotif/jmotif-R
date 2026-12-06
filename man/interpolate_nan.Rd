@@ -11,7 +11,8 @@ interpolate_nan(ts)
 }
 \value{
 the series with \code{NaN} and \code{NA} replaced. A series that holds only
-\code{NaN} or \code{NA} is an error, and so is a series with an infinite value.
+\code{NaN} or \code{NA} is an error, and so is a series with an infinite value or a
+gap whose filled values overflow.
 }
 \description{
 Every function that takes a raw series (\code{sax_via_window}, \code{sax_by_chunking},
@@ -30,9 +31,12 @@ An infinite value is an error, raised before any imputation: \code{c(1, Inf, NA)
 with \code{series must be finite, got Inf at index 2} (\code{-Inf} for a negative one;
 the index counts from 1 and names the first infinite value). Every function above
 raises the same error; jmotif-sax and saxpy give the same message with the index
-counted from 0. Finite values near the largest double can still give an infinite
-result: in \code{c(-1e308, NA, 1e308)} the difference \code{x[i1] - x[i0]} overflows and
-the gap is filled with \code{Inf}.
+counted from 0. A gap whose interpolation overflows raises the same error, with the
+index of the first filled value that is infinite: in \code{c(1.7e308, NA, -1.7e308)} the
+difference \code{x[i1] - x[i0]} overflows, and the call stops with
+\code{series must be finite, got -Inf at index 2}. The product with \code{k - i0} can
+overflow too, before the division: \code{c(0, NA, NA, NA, 1.5e308)} stops with
+\code{got Inf at index 3}, though the exact value there is 7.5e307.
 }
 \examples{
 interpolate_nan(c(NA, 1, NA, NA, 4, NaN))

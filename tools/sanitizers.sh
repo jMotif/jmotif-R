@@ -6,13 +6,24 @@
 #   tools/sanitizers.sh /tmp/rlib-san
 #
 # The argument is an empty or scratch library to install the instrumented build into; testthat
-# and Rcpp must be on R's library path (R_LIBS_USER or R_LIBS).
+# and Rcpp must be on R's library path (R_LIBS_USER or R_LIBS). The build runs in a copy of the
+# package in a temporary folder, so no instrumented object is left in src/; the folder is
+# removed on exit.
 set -euo pipefail
 
 lib=${1:?usage: tools/sanitizers.sh <library-dir>}
 pkg=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$lib"
 work=$(mktemp -d)
+cleanup() {
+  echo "removing $work"
+  rm -rf "${work:?}"
+}
+trap cleanup EXIT
+# a copy of the package without its compiled objects
+mkdir "$work/jmotif"
+(cd "$pkg" && tar --exclude=.git --exclude='src/*.o' --exclude='src/*.so' --exclude='src/*.dll' -cf - .) |
+  (cd "$work/jmotif" && tar -xf -)
 
 # R_MAKEVARS_USER replaces ~/.R/Makevars for this build only. -fno-sanitize-recover makes UBSan
 # stop at its first report instead of printing and continuing.
@@ -26,7 +37,7 @@ CXX20FLAGS = $san
 CFLAGS = $san
 LDFLAGS = -fsanitize=address,undefined
 EOF
-R_MAKEVARS_USER="$work/Makevars" R CMD INSTALL --preclean --no-test-load -l "$lib" "$pkg"
+R_MAKEVARS_USER="$work/Makevars" R CMD INSTALL --preclean --no-test-load -l "$lib" "$work/jmotif"
 
 # An uninstrumented build would pass silently; make sure the flags reached the compiler.
 nm -D "$lib/jmotif/libs/jmotif.so" > "$work/symbols"

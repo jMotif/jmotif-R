@@ -26,6 +26,7 @@ test_that("the search stops at the first round-off discord and keeps the earlier
   hs <- find_discords_hotsax(bump, 50, 4, 4, 0.01, 3, seed = 1)
   expect_equal(bf$position, c(256L, 306L))
   expect_equal(hs$position, c(256L, 306L))
+  # the literal is rounded to 7 significant digits
   expect_equal(bf$nn_distance, c(3.326142, 2.891207), tolerance = 1e-6)
   expect_identical(hs$nn_distance, bf$nn_distance)
 })

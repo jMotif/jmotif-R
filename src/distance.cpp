@@ -74,10 +74,7 @@ double _early_abandoned_dist(std::vector<double>* seq1, std::vector<double>* seq
 double early_abandoned_dist(NumericVector seq1, NumericVector seq2, double upper_limit) {
   // a negative limit was squared and worked as a positive one
   if (!(upper_limit >= 0)) {  // also false for NaN and NA
-    char buf[32];
-    std::snprintf(buf, sizeof(buf), "%g", upper_limit);
-    stop("'upper_limit' must be >= 0, got " +
-         std::string(std::isnan(upper_limit) ? (R_IsNA(upper_limit) ? "NA" : "NaN") : buf));
+    stop("'upper_limit' must be >= 0, got " + _format_double(upper_limit));
   }
   if(seq1.length() == seq2.length()){
 
