@@ -72,9 +72,12 @@
   error. A gap whose interpolation overflows is an error too, at the first
   filled position: `interpolate_nan(c(1.7e308, NA, -1.7e308))` stops with
   `series must be finite, got -Inf at index 2`, because the difference of the
-  two values exceeds the largest double (corrected, 2026-12-06: this entry
-  said such a gap is filled with `Inf` or `-Inf`, as the development version
-  did). Other inputs give the same values as before.
+  two values exceeds the largest double. The product with `k - i0` can
+  overflow before the division: `interpolate_nan(c(0, NA, NA, NA, 1.5e308))`
+  stops with `got Inf at index 3`, though the exact value there is 7.5e307
+  (corrected, 2026-12-06: this entry said such a gap is filled with `Inf` or
+  `-Inf`, as the development version did). Other inputs give the same values
+  as before.
 * **Changed:** `series_to_string()` and `series_to_chars()` also reject
   infinite values with the message above, and impute `NaN` and `NA` as the
   other functions do. In 1.3.3 both mapped `Inf` to the top letter and stopped

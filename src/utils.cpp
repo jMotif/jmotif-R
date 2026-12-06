@@ -150,9 +150,11 @@ void _check_alphabet_size(int a_size) {
 // Each run of NaN between valid values at i0 and i1 gets
 // x[k] = x[i0] + (x[i1] - x[i0]) * (k - i0) / (i1 - i0), evaluated in that order in
 // double precision; leading NaN take the first valid value and trailing NaN the last.
-// When x[i1] - x[i0] overflows (1.7e308 and -1.7e308 around a gap) the filled value is
-// infinite and raises the _check_finite message with the filled position. An empty
-// series is returned as it is.
+// When the difference x[i1] - x[i0] or the product with (k - i0) overflows, the filled
+// value is infinite and raises the _check_finite message with that position; each filled
+// value is checked, and the order of operations stays as above even where the exact value
+// is finite (c(0, NA, NA, NA, 1.5e308): 1.5e308 * 2 overflows at index 3; the same
+// vector as in jmotif-sax#55). An empty series is returned as it is.
 std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::string& label,
                                      const std::string& where) {
   _check_finite(ts, where);
@@ -224,7 +226,9 @@ std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::s
 //' counted from 0. A gap whose interpolation overflows raises the same error, with the
 //' index of the first filled value that is infinite: in \code{c(1.7e308, NA, -1.7e308)} the
 //' difference \code{x[i1] - x[i0]} overflows, and the call stops with
-//' \code{series must be finite, got -Inf at index 2}.
+//' \code{series must be finite, got -Inf at index 2}. The product with \code{k - i0} can
+//' overflow too, before the division: \code{c(0, NA, NA, NA, 1.5e308)} stops with
+//' \code{got Inf at index 3}, though the exact value there is 7.5e307.
 //'
 //' @param ts the input time series.
 //' @return the series with \code{NaN} and \code{NA} replaced. A series that holds only

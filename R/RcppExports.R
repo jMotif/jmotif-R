@@ -509,7 +509,9 @@ subseries <- function(ts, start, end) {
 #' counted from 0. A gap whose interpolation overflows raises the same error, with the
 #' index of the first filled value that is infinite: in \code{c(1.7e308, NA, -1.7e308)} the
 #' difference \code{x[i1] - x[i0]} overflows, and the call stops with
-#' \code{series must be finite, got -Inf at index 2}.
+#' \code{series must be finite, got -Inf at index 2}. The product with \code{k - i0} can
+#' overflow too, before the division: \code{c(0, NA, NA, NA, 1.5e308)} stops with
+#' \code{got Inf at index 3}, though the exact value there is 7.5e307.
 #'
 #' @param ts the input time series.
 #' @return the series with \code{NaN} and \code{NA} replaced. A series that holds only

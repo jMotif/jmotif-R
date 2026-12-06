@@ -29,6 +29,10 @@ test_that("a gap whose interpolation overflows is an error at the filled positio
                "series must be finite, got -Inf at index 2", fixed = TRUE)
   expect_error(interpolate_nan(c(-1e308, NA, 1e308)),
                "series must be finite, got Inf at index 2", fixed = TRUE)
+  # the product (1.5e308 - 0) * 2 overflows before the division, though the exact value at
+  # index 3 is 7.5e307; jmotif-sax#55 gives the same error at index 2 (counted from 0)
+  expect_error(interpolate_nan(c(0, NA, NA, NA, 1.5e308)),
+               "series must be finite, got Inf at index 3", fixed = TRUE)
   # the first gap is ordinary; the first value of the second gap overflows
   expect_error(interpolate_nan(c(1, NA, 2, -1.7e308, NaN, NA, 1.7e308)),
                "series must be finite, got Inf at index 5", fixed = TRUE)
