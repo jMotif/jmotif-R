@@ -443,19 +443,16 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
       // shuffle the visit array
       // only shuffle the filled portion of visit_array
       if (cIndex >= 0) {
-        // seed < 0 keeps the historical default-constructed engine (a fixed
-        // default seed -- deterministic but not caller-controllable); seed >= 0
-        // makes the phase-2 visit order caller-reproducible. Both hold on one
-        // platform only: std::shuffle's algorithm and default_random_engine
-        // (minstd_rand0 in libstdc++, minstd_rand in libc++) are
-        // implementation-defined. Either way the
-        // discord result is order-independent; only the distance-call count and
-        // search trajectory depend on the order.
-        std::default_random_engine rng = (seed < 0)
-            ? std::default_random_engine{}
-            : std::default_random_engine{(unsigned) seed};
-        // std::shuffle(std::begin(visit_array), std::end(visit_array), rng); # old bad code, throws us into -1 zone
-        std::shuffle(visit_array.begin(), visit_array.begin() + cIndex + 1, rng);
+        // seed < 0 keeps a default-constructed engine (a fixed default seed --
+        // deterministic but not caller-controllable); seed >= 0 makes the phase-2
+        // visit order caller-reproducible. std::mt19937 and _fisher_yates give the
+        // same order on every platform; up to 1.3.3 std::default_random_engine
+        // (minstd_rand0 in libstdc++, minstd_rand in libc++) and std::shuffle were
+        // implementation-defined. Either way the discord result is
+        // order-independent; only the distance-call count and search trajectory
+        // depend on the order.
+        std::mt19937 rng = (seed < 0) ? std::mt19937{} : std::mt19937{(unsigned) seed};
+        _fisher_yates(visit_array.data(), (size_t) cIndex + 1, rng);
       }
 //      for (int j = cIndex; j > 0; j--) {
 //        int index = armaRand() % (j + 1);
@@ -582,14 +579,13 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 //' discord is found, because no candidate is eligible or none is at 1e-9 or more from its
 //' neighbour, the result is an empty data frame and a warning says so.
 //' @param seed the random seed for the phase-2 search-order shuffle. The default
-//' (a negative value) keeps the historical fixed-default engine, which is itself
-//' deterministic but not caller-controllable; a non-negative value lets the
-//' caller choose the shuffle, so a different reproducible search trajectory (and
-//' distance-call count) can be obtained. Either is reproducible on one platform. The order comes from the C++ standard library's
-//' \code{std::shuffle}, whose algorithm differs between libraries, so the
-//' trajectory and call count differ between, e.g., Linux and macOS.
-//' The reported discords are identical either way -- only the search trajectory
-//' depends on it.
+//' (a negative value) uses the engine's fixed default seed, which is deterministic
+//' but not caller-controllable; a non-negative value lets the caller choose the
+//' shuffle, so a different reproducible search trajectory (and distance-call count)
+//' can be obtained. The order is a Fisher-Yates shuffle over the raw output of
+//' \code{std::mt19937}, which the C++ standard fixes, so one seed gives one
+//' trajectory and call count on every platform. The reported discords are
+//' identical either way -- only the search trajectory depends on it.
 //' @param span_cache_mb the memory budget, in MiB, for caching z-normalized
 //' grammar spans during the search (default 256). RRA compares the same spans
 //' many times; caching them makes the search 1.5--3.4x faster on the test series

@@ -1,16 +1,36 @@
 #include <jmotif.h>
+#include <cstdint>
+
+// An index below range, uniform: raw draws at or above the largest multiple of range that
+// fits in 2^32 are rejected, so every residue is equally likely. Integer arithmetic only.
+static uint32_t _uniform_below(std::mt19937& g, uint32_t range) {
+  const uint64_t span = UINT64_C(1) << 32;
+  const uint64_t limit = span - span % range;
+  uint64_t u;
+  do {
+    u = (uint64_t) g();
+  } while (u >= limit);
+  return (uint32_t) (u % range);
+}
+
+// Fisher-Yates from the back: position i - 1 swaps with a uniform index in [0, i)
+void _fisher_yates(int* first, size_t n, std::mt19937& g) {
+  for (size_t i = n; i > 1; i--) {
+    size_t j = _uniform_below(g, (uint32_t) i);
+    std::swap(first[i - 1], first[j]);
+  }
+}
 
 // constructor
 //
 // ``seed`` makes the shuffled visit order -- and hence the early-abandoning
 // search trajectory and its distance-call count -- reproducible. A negative
 // seed (the default) keeps the historical std::random_device behavior (a fresh,
-// nondeterministic order each run); seed >= 0 seeds the std::mt19937 engine so
-// repeated runs on one platform are byte-identical. mt19937's output is fixed by
-// the standard, but std::shuffle's algorithm is not: libstdc++ (Linux) and
-// libc++ (macOS) shuffle the same draws into different orders, so the
-// trajectory and call count differ across platforms. The discord *result* is
-// order-independent either way.
+// nondeterministic order each run); seed >= 0 seeds the std::mt19937 engine.
+// The shuffle is _fisher_yates over the engine's raw output, which the standard
+// fixes, so one seed gives one order on every platform. Up to 1.3.3 it was
+// std::shuffle, whose algorithm libstdc++ (Linux) and libc++ (macOS) implement
+// differently. The discord *result* is order-independent either way.
 //
 VisitRegistry::VisitRegistry( int capacity, int seed ) {
 
@@ -28,7 +48,7 @@ VisitRegistry::VisitRegistry( int capacity, int seed ) {
   } else {
     g.seed((unsigned) seed);
   }
-  std::shuffle(std::begin(indexes), std::end(indexes), g);
+  _fisher_yates(indexes.data(), indexes.size(), g);
 
   unvisited_count = capacity;
   size = capacity;

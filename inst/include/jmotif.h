@@ -111,6 +111,11 @@ struct discord_record {
   int dist_calls;
 };
 //
+// Shuffles [first, first + n) with Fisher-Yates over raw std::mt19937 output, whose values
+// the C++ standard fixes; std::shuffle's algorithm is not fixed, so libstdc++ and libc++ gave
+// different orders for one seed. Used by VisitRegistry and by RRA's random phase.
+void _fisher_yates(int* first, size_t n, std::mt19937& g);
+//
 class VisitRegistry {
 public:
   int size;

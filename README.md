@@ -565,14 +565,14 @@ find_discords_brute_force(ecg0606, 100, 5)
 discords = find_discords_hotsax(ecg0606, 100, 4, 4, 0.01, 5, seed = 42)
 discords
 #   nn_distance position distance_calls
-# 1    5.279080      430          22603
-# 2    4.175756      318          35318
-# 3    2.392998     2080          43282
-# 4    2.375541       25          37534
-# 5    2.064930     1198          48876
+# 1    5.279080      430          22431
+# 2    4.175756      318          33677
+# 3    2.392998     2080          39440
+# 4    2.375541       25          35434
+# 5    2.064930     1198          47808
 ```
 
-The `nn_distance` and `position` values are deterministic. The HOT-SAX `distance_calls` counts depend on its randomized search order: without `seed` they vary from run to run, and `seed = 42` makes them repeat on one platform. The order comes from the C++ standard library's `std::shuffle`, which differs between libraries, so the seeded counts differ between platforms; the counts above are from Linux. On a desktop machine the brute-force search takes about 0.6 s and HOT-SAX about 0.08 s:
+The `nn_distance` and `position` values are deterministic. The HOT-SAX `distance_calls` counts depend on its randomized search order: without `seed` they vary from run to run, and `seed = 42` makes them repeat. The order is a Fisher-Yates shuffle over the raw output of `std::mt19937`, which the C++ standard fixes, so the seeded counts are the same on every platform (up to 1.3.3 the order came from `std::shuffle`, and the counts differed between Linux and macOS). On a desktop machine the brute-force search takes about 0.6 s and HOT-SAX about 0.08 s:
 
 ```r
 system.time(find_discords_brute_force(ecg0606, 100, 5))
@@ -719,10 +719,10 @@ RRA also orders the outer loop differently: it visits the rule subsequences in o
 discords <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 4)
 discords
 #   rule_id start  end length nn_distance distance_calls
-# 1      96   431  532    101  0.05273715          19489
-# 2      31   318  419    101  0.03580604          24381
-# 3      21    18  119    101  0.02553050          28584
-# 4       9  1197 1298    101  0.02336558          27232
+# 1      96   431  532    101  0.05273715          19269
+# 2      31   318  419    101  0.03580604          23670
+# 3      21    18  119    101  0.02553050          26394
+# 4       9  1197 1298    101  0.02336558          24852
 ```
 
 RRA compares **z-normalized** subsequences (it keys on shape, like HOT-SAX and the GrammarViz RRA), so on `ecg0606` it reports the same primary anomaly region as HOT-SAX (whose discord starts at 430) and the saxpy and Java implementations: its top discord spans 431-532. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance.
