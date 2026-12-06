@@ -17,6 +17,7 @@ test_that("brute force and HOT-SAX equal the exhaustive search", {
     hs <- find_discords_hotsax(x, 20, 3, 3, 0.01, 3, seed = 1)
     expect_identical(bf$position, ref$position, info = paste("seed", s))
     expect_identical(hs$position, ref$position, info = paste("seed", s))
+    # the reference adds the squares with R's sum(), not the search's C++ loop, so the last bits may differ
     expect_equal(bf$nn_distance, ref$nn_distance, tolerance = 1e-9, info = paste("seed", s))
     expect_identical(hs$nn_distance, bf$nn_distance, info = paste("seed", s))
   }
@@ -30,6 +31,7 @@ test_that("RRA's later discords equal the exhaustive search", {
     expect_true(all(ref$ties == 1L), info = paste("seed", s))
     expect_identical(d$start, as.integer(ref$start), info = paste("seed", s))
     expect_identical(d$end, as.integer(ref$end), info = paste("seed", s))
+    # the reference adds the squares with R's sum(), not the search's C++ loop, so the last bits may differ
     expect_equal(d$nn_distance, ref$nn_distance, tolerance = 1e-9, info = paste("seed", s))
   }
 })
@@ -50,7 +52,9 @@ test_that("the tolerance is 1e-9", {
                  "found no discord")
   expect_equal(nrow(d), 0L)
   d <- find_discords_brute_force(large, 50, 1, 0.01)
+  # the literal is rounded to 7 significant digits
   expect_equal(d$nn_distance, 3.739954e-08, tolerance = 1e-6)
   d <- find_discords_hotsax(large, 50, 4, 4, 0.01, 1, seed = 1)
+  # the literal is rounded to 7 significant digits
   expect_equal(d$nn_distance, 3.739954e-08, tolerance = 1e-6)
 })

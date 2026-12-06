@@ -23,7 +23,9 @@ test_that("flat windows give the middle letters", {
 test_that("a window just above the threshold is z-normalized as usual", {
   x <- rep(c(-0.0101, 0.0101), 4)
   expect_gt(pop_sd(x), 0.01)
+  # znorm() and the R expression divide in another order, so the last bits may differ
   expect_equal(znorm(x, 0.01), (x - mean(x)) / pop_sd(x), tolerance = 1e-12)
+  # (x - mean) / sd is -1 and 1 only up to round-off
   expect_equal(znorm(x, 0.01), rep(c(-1, 1), 4), tolerance = 1e-12)
   y <- rep(c(-0.0099, 0.0099), 4)
   expect_identical(znorm(y, 0.01), rep(0, 8))
@@ -100,6 +102,7 @@ test_that("RRA z-normalizes flat, NaN and large-offset spans to zeros", {
   x[451:490] <- 1 + rnorm(40) * 0.004
   d <- rra_top3(x, 40)
   expect_equal(d$start, c(253L, 136L, 61L))
+  # the 17-digit literal is this build's value; another compiler may differ in the last bits
   expect_equal(d$nn_distance, c(0.15230985646975212, 0.14706381534445098, 0.14504542497747513),
                tolerance = 1e-9)
 
@@ -113,6 +116,7 @@ test_that("RRA z-normalizes flat, NaN and large-offset spans to zeros", {
   y <- cumsum(rnorm(300))
   y[c(50, 51, 200)] <- c(NaN, NaN, 1.7e308)
   d <- rra_top3(y, 30)
+  # the search's sum of squares rounds differently from 1 / sqrt(31) computed directly
   expect_equal(d$nn_distance, rep(1 / sqrt(31), 3), tolerance = 1e-9)
   expect_true(all(mapply(function(s, e) all(abs(y[(s + 1):e]) < 1e300, na.rm = TRUE),
                          d$start, d$end)))
@@ -123,6 +127,7 @@ test_that("RRA z-normalizes flat, NaN and large-offset spans to zeros", {
   z[100:180] <- 1e13 + 0.1
   d <- rra_top3(z, 30)
   expect_equal(d$start, c(259L, 59L, 16L))
+  # the 17-digit literal is this build's value; another compiler may differ in the last bits
   expect_equal(d$nn_distance, c(0.17960640276028914, 0.17960536621768397, 0.17960531482965811),
                tolerance = 1e-9)
 })

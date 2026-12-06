@@ -8,6 +8,7 @@ rra_matches_reference <- function(ts, w, p, a, nr) {
   expect_equal(ref$ties, 1L)
   expect_equal(got$start[1], ref$start)
   expect_equal(got$end[1], ref$end)
+  # the reference adds the squares with R's sum(), not the search's C++ loop, so the last bits may differ
   expect_equal(got$nn_distance[1], ref$nn_distance, tolerance = 1e-9)
 }
 

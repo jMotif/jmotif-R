@@ -46,7 +46,6 @@
   `the counts in bag "b" must be whole numbers >= 0, got -1`; since at least
   1.0.1 a count of -1 gave the word a weight of `-Inf`. `subseries()` with an
   `NA` bound stops with `'start' must not be NA` (`'end'` for the other bound);
-  on the development version the message gave the bound as -2147483648, and
   1.3.3 said `provided start and stop indexes are invalid.` The messages of
   `bags_to_tfidf()` and `early_abandoned_dist()` spell infinities as R does,
   `Inf` and `-Inf`; on the development version they read `inf` and `-inf`.
@@ -63,8 +62,9 @@
   `find_discords_rra()` and `interpolate_nan()` itself) checks the series
   first and stops at the first `Inf` or `-Inf` with
   `series must be finite, got Inf at index 51` (counted from 1;
-  `manyseries_to_wordbag()` adds `in row 2 of 'data'`). jmotif-sax and saxpy
-  give the same message, with the index counted from 0. On the development
+  `manyseries_to_wordbag()` adds `in row 2 of 'data'`). jmotif-sax gives the
+  same message, with the index counted from 0; saxpy adds it in its pull
+  request #41. On the development
   version the windows holding `Inf` z-normalized to zeros:
   `sax_via_window(c(sin(1:50), Inf, sin(1:50)), 10, 4, 4, "none", 0.01)`
   returned 92 words; 1.3.3 stopped with `'idx' is out of range [1, 26]`.
@@ -93,20 +93,22 @@
   0. Between the two, no word changes on the package datasets listed below,
   nor do the discords and classifications, nor any of the 84 million words of
   12 walks of a million points (w 32, PAA 8, alphabets 3, 4, 5, 6, 7, 10 and
-  20).) Since 1.0.3 the cuts for alphabets 3 and 4 had 7 digits (`-0.4307273`,
+  20).) Since 1.0.2.900 the cuts for alphabets 3 and 4 had 7 digits (`-0.4307273`,
   `-0.6744898`) and the others 15; 1.0.1 and 1.0.2 had two (`0.43`, `0.67`). A
   value that falls between an old and a new cut changes its letter. With
   `set.seed(1); x <- cumsum(rnorm(1e6))`, `sax_via_window(x, 32, 8, 4, "none",
   0.01)` gave `"aabccddb"` at window 76296 in 1.3.3 and gives `"aabcdddb"`:
   the fifth PAA value, 0.67448976, lies between the old cut 0.6744898 and the
   new 0.67448975019608171. In 12 such walks 4 of 12 million words changed. On
-  `ecg0606`, `CBF` and `Gun_Point` (2.9 million windows: w 30 and 60, PAA 4
-  and 6, alphabets 3 to 20; `ecg0606` also at w 100 and 150) no word changed;
+  `ecg0606`, `CBF` and `Gun_Point` (2.9 million windows: every training and
+  test series at w 30 and 60, PAA 4 and 6, alphabets 3, 4, 5, 6, 8, 10 and 20;
+  `ecg0606` also at w 100 and 150, PAA 3, 4 and 8, alphabets 3, 4, 6 and 10) no word changed;
   the new cuts alone leave the HOT-SAX, brute-force and RRA discords on
   `ecg0606` and the 900 of 900 `CBF` classifications unchanged.
   `alphabet_to_cuts()`, `sax_distance_matrix()` and `min_dist()` return the
-  new values: `min_dist("a", "d", 4)` gave 1.3489796 and gives
-  1.3489795003921634. R's `qnorm()` differs from the correctly rounded
+  new values: `min_dist("a", "d", 4)` gives 1.3489795003921634, the distance
+  between the cuts -0.67448975019608171 and 0.67448975019608171 (1.3.3
+  returned 1, through the `min_dist()` faults fixed below). R's `qnorm()` differs from the correctly rounded
   quantiles in the last bits in 123 of the 190 cuts, so the package does not
   compute them with it.
 * **Fixed, results change:** `find_discords_rra()` compares a candidate with
@@ -115,16 +117,18 @@
   intervals of other rules and lengths included, so it could miss the nearest
   neighbour, overstate `nn_distance` and report another discord. With
   `set.seed(3); x <- cumsum(rnorm(200))`,
-  `find_discords_rra(x, 20, 3, 3, "none", 0.01, 1)` gave 164-185 in 1.0.3 (the
-  first release with RRA) and in 1.3.3 (nn 0.2041668), and gives 116-137 (nn
-  0.200157), the top discord of an exhaustive search over the same candidates.
-  On 100 random walks (n 200, w 20, PAA 3, alphabet 3, `"none"`) the top
-  discord differed from the exhaustive search in 5 and now in none; the first
-  three discords differed in 16 of 58 walks without ties and now in none. On
-  `ecg0606` (PAA 4, alphabet 4, `"none"`, four discords) windows 100 and 150
-  give the same discords with other `distance_calls`; at window 120 the third
-  and fourth discords change from 602-737 and 1629-1750 to 1629-1750 and
-  1914-2040.
+  `find_discords_rra(x, 20, 3, 3, "none", 0.01, 1)` gave 164-185 in 1.0.2.900
+  (the first release with RRA) and in 1.3.3 (nn 0.2041668), and gives 116-137
+  (nn 0.200157), the top discord of an exhaustive search over the same
+  candidates. On 100 random walks (n 200, w 20, PAA 3, alphabet 3, `"none"`)
+  1.3.3's top discord differed from an exhaustive search over 1.3.3's own
+  candidates in 4 of the 99 walks without a tie, and its `nn_distance` in 5;
+  its first three discords differed in 21 of 98. Now none differs, in 100 and
+  98 walks without a tie. On `ecg0606` (PAA 4, alphabet 4, `"none"`, four
+  discords, seed 0) 1.3.3 gave 430-531, 316-417, 2077-2180 and 14-117 at
+  window 100, and the development version gives 431-532, 318-419, 18-119 and
+  1197-1298; at windows 120 and 150 the discords differ too. This fix and the
+  RePair change below both contribute.
 * **Changed:** `find_discords_brute_force()` and `find_discords_hotsax()` warn
   when they find no discord, as `find_discords_rra()` does:
   `find_discords_hotsax() found no discord: no candidate has a distance of at
@@ -141,8 +145,7 @@
   `sliding window is longer than timeseries`.
 * **Checks and docs:** tests pin the exclusion zones of brute force, HOT-SAX
   and RRA, the non-overlap bound `|i - j| >= w_size` and the 1e-9 tolerance
-  against exhaustive searches; before, no test noticed a change to them. The `sax_via_window()`
-  example no longer calls `data(ecg0606)`, which warned (the data file is
+  against exhaustive searches. The `sax_via_window()` example no longer calls `data(ecg0606)`, which warned (the data file is
   `ECG0606.rda`; lazy loading provides `ecg0606`). The README describes RRA's
   candidate order and where its results differ from GrammarViz's.
 * **Changed, results change:** `NaN` and `NA` in the input series are imputed
@@ -314,16 +317,16 @@
   case without a tie; before these three fixes it differed or failed in 3 of 59
   walks with `"none"`, 28 of 57 with `"exact"` and 36 of 38 with `"mindist"`.
   The `ecg0606` results (`"none"`, windows 100 and 120) are unchanged.
-* **Changed:** with `"mindist"`, `find_discords_rra()` now often returns an
-  empty data frame where 1.3.3 stopped with an error or reported
-  `nn_distance` 1.797693e+308: numerosity reduction leaves so few words that
-  the only candidate has no neighbour (18 of 60 random walks at n = 300, w =
-  30, paa 4, alphabet 4; 53 of 60 at n = 600, w = 50, paa 6, alphabet 5).
-  `find_discords_rra()` now warns whenever it finds no discord.
-* **Fixed:** `find_discords_rra()` returns an empty data frame, with the
-  warning from SAX, when the first window holds an `NA`; it used to erase a
-  character from an empty string (undefined behaviour; `std::bad_alloc` on
-  Linux).
+* **Changed:** with `"mindist"`, numerosity reduction can leave so few words
+  that no candidate has a neighbour, and `find_discords_rra()` returns an
+  empty data frame, as 1.3.3 did; it now warns when it finds no discord. On
+  60 random walks (n = 300, w = 30, paa 4, alphabet 4, seed 0) 1.3.3 stopped
+  with an error in 35 and returned an empty frame in 18; the development
+  version returns a discord in 41 and an empty frame in 19, those 18 and one
+  that the same-length rule in the first entry empties. At n = 600, w = 50,
+  paa 6, alphabet 5, 1.3.3 stopped with an error in 7 and returned an empty
+  frame in 53; it now returns a discord in those 7 and the same 53 empty
+  frames.
 * **Fixed:** `find_discords_hotsax()`, `find_discords_rra()`,
   `find_discords_brute_force()`, `sax_via_window()`, `series_to_wordbag()` and
   `manyseries_to_wordbag()` now check that `w_size` is between 1 and the series
@@ -331,8 +334,9 @@
   stop with an error that names the argument. A window longer than the series
   used to read past the end of the buffer and fail with an unrelated error;
   `find_discords_brute_force()` returned an empty data frame for `w_size` 0 or
-  `length(ts) + 1`. An `NA` argument now gives "must not be NA" instead of
-  "got -2147483648", and `discords_num` below 1 or `NA` is an error in the
+  `length(ts) + 1`. An `NA` argument now gives "must not be NA"; 1.3.3 stopped
+  with unrelated errors such as `cannot create std::vector larger than
+  max_size()` or `'a_size' is invalid`, or returned an empty data frame; and `discords_num` below 1 or `NA` is an error in the
   three discord functions instead of an empty data frame. Non-integer values
   are still truncated (10.7 runs as 10), because Rcpp converts them before the
   check.

@@ -17,6 +17,7 @@ expect_ecg_rra_top <- function(w, start, end, nn_distance) {
   discords <- find_discords_rra(ecg0606, w, 4, 4, "none", 0.01, 1, seed = 0L)
   expect_equal(discords[1, ]$start, start)
   expect_equal(discords[1, ]$end, end)
+  # the literal is this build's value; another compiler may differ in the last bits
   expect_equal(discords[1, ]$nn_distance, nn_distance, tolerance = 1e-12)
 }
 
