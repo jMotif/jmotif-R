@@ -44,14 +44,14 @@ discord is found, because no candidate is eligible or none is at 1e-9 or more fr
 neighbour, the result is an empty data frame and a warning says so.}
 
 \item{seed}{the random seed for the phase-2 search-order shuffle. The default
-(a negative value) keeps the historical fixed-default engine, which is itself
-deterministic but not caller-controllable; a non-negative value lets the
-caller choose the shuffle, so a different reproducible search trajectory (and
-distance-call count) can be obtained. Either is reproducible on one platform. The order comes from the C++ standard library's
-\code{std::shuffle}, whose algorithm differs between libraries, so the
-trajectory and call count differ between, e.g., Linux and macOS.
-The reported discords are identical either way -- only the search trajectory
-depends on it.}
+(a negative value) uses the engine's fixed default seed, which is deterministic
+but not caller-controllable; a non-negative value lets the caller choose the
+shuffle, so a different reproducible search trajectory (and distance-call count)
+can be obtained. The order is a Fisher-Yates shuffle over the raw output of
+\code{std::mt19937}, whose values the C++ standard fixes, and equally frequent
+candidates go in ascending rule id; neither uses \code{std::shuffle} or hash-table
+iteration, which differ between C++ libraries. The reported discords are
+identical either way -- only the search trajectory depends on it.}
 
 \item{span_cache_mb}{the memory budget, in MiB, for caching z-normalized
 grammar spans during the search (default 256). RRA compares the same spans

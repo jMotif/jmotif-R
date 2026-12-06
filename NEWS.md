@@ -1,5 +1,23 @@
 # jmotif (development version)
 
+* **Changed, distance calls change:** `find_discords_hotsax()`,
+  `find_discords_brute_force()` and `find_discords_rra()` visit candidates in
+  the order of a Fisher-Yates shuffle over the raw output of `std::mt19937`,
+  whose values the C++ standard fixes. HOT-SAX visits equally frequent words in
+  the order of their first occurrence, and RRA visits equally frequent rules in
+  ascending rule id, as GrammarViz does. Up to 1.3.3 the order came from
+  `std::shuffle` (in RRA with `std::default_random_engine`) and, for ties, from
+  `std::unordered_map` iteration; libstdc++ (Linux) and libc++ (macOS)
+  implement both differently, so the seeded `distance_calls` counts differed
+  between the two. Which of two exactly tied RRA discords is reported first
+  no longer depends on hash-table iteration either. Discords and `nn_distance` do not change: on
+  120 seeded random walks the three searches report the same discords as
+  before. `distance_calls` change once, with this release:
+  `find_discords_hotsax(ecg0606, 100, 4, 4, 0.01, 5, seed = 42)` gave 22603,
+  35318, 43282, 37534 and 48876 calls on Linux and gives 22412, 28527, 34290,
+  28379 and 44096; RRA's counts change with and without a seed. Brute force's
+  counts do not change. Without a seed, HOT-SAX and brute force still draw a
+  new order on each run.
 * **Changed, results change:** `find_discords_rra()` reports a grammar-rule
   interval only if an interval of the same length starts outside its
   exclusion zone. Without one, its nearest neighbour was a shorter or longer

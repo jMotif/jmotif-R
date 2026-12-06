@@ -17,9 +17,9 @@
 #' error.
 #' @param seed the random seed for the candidate visit order; a negative value
 #' (the default) leaves it non-reproducible, a non-negative value makes the
-#' search trajectory (and its distance-call count) reproducible on one platform. The order comes from the C++ standard library's
-#' \code{std::shuffle}, whose algorithm differs between libraries, so the
-#' trajectory and call count differ between, e.g., Linux and macOS.
+#' search trajectory (and its distance-call count) reproducible. The order is a Fisher-Yates shuffle over
+#' the raw output of \code{std::mt19937}, whose values the C++ standard fixes; it does not
+#' use \code{std::shuffle} or hash-table iteration, which differ between C++ libraries.
 #' The reported discords are identical either way.
 #' @useDynLib jmotif
 #' @export
@@ -79,9 +79,9 @@ early_abandoned_dist <- function(seq1, seq2, upper_limit) {
 #' discord is left, the result is an empty data frame and a warning says so.
 #' @param seed the random seed for the random-search visit order; a negative
 #' value (the default) leaves it non-reproducible, a non-negative value makes
-#' the search trajectory (and its distance-call count) reproducible on one platform. The order comes from the C++ standard library's
-#' \code{std::shuffle}, whose algorithm differs between libraries, so the
-#' trajectory and call count differ between, e.g., Linux and macOS.
+#' the search trajectory (and its distance-call count) reproducible. The order is a Fisher-Yates shuffle over
+#' the raw output of \code{std::mt19937}, whose values the C++ standard fixes; it does not
+#' use \code{std::shuffle} or hash-table iteration, which differ between C++ libraries.
 #' The reported discords are identical either way.
 #' @useDynLib jmotif
 #' @export
@@ -178,14 +178,14 @@ str_to_repair_grammar <- function(str) {
 #' discord is found, because no candidate is eligible or none is at 1e-9 or more from its
 #' neighbour, the result is an empty data frame and a warning says so.
 #' @param seed the random seed for the phase-2 search-order shuffle. The default
-#' (a negative value) keeps the historical fixed-default engine, which is itself
-#' deterministic but not caller-controllable; a non-negative value lets the
-#' caller choose the shuffle, so a different reproducible search trajectory (and
-#' distance-call count) can be obtained. Either is reproducible on one platform. The order comes from the C++ standard library's
-#' \code{std::shuffle}, whose algorithm differs between libraries, so the
-#' trajectory and call count differ between, e.g., Linux and macOS.
-#' The reported discords are identical either way -- only the search trajectory
-#' depends on it.
+#' (a negative value) uses the engine's fixed default seed, which is deterministic
+#' but not caller-controllable; a non-negative value lets the caller choose the
+#' shuffle, so a different reproducible search trajectory (and distance-call count)
+#' can be obtained. The order is a Fisher-Yates shuffle over the raw output of
+#' \code{std::mt19937}, whose values the C++ standard fixes, and equally frequent
+#' candidates go in ascending rule id; neither uses \code{std::shuffle} or hash-table
+#' iteration, which differ between C++ libraries. The reported discords are
+#' identical either way -- only the search trajectory depends on it.
 #' @param span_cache_mb the memory budget, in MiB, for caching z-normalized
 #' grammar spans during the search (default 256). RRA compares the same spans
 #' many times; caching them makes the search 1.5--3.4x faster on the test series
@@ -523,6 +523,14 @@ subseries <- function(ts, start, end) {
 #' interpolate_nan(c(NA, 1, NA, NA, 4, NaN))
 interpolate_nan <- function(ts) {
     .Call('_jmotif_interpolate_nan', PACKAGE = 'jmotif', ts)
+}
+
+.fisher_yates_order <- function(seed, n) {
+    .Call('_jmotif_fisher_yates_order', PACKAGE = 'jmotif', seed, n)
+}
+
+.uniform_below_draws <- function(seed, range, k) {
+    .Call('_jmotif_uniform_below_draws', PACKAGE = 'jmotif', seed, range, k)
 }
 
 #' Z-normalizes a time series by subtracting its mean and dividing by the standard deviation.
