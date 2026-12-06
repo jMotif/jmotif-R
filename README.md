@@ -758,7 +758,7 @@ The R/C++ code, [saxpy](https://github.com/seninp/saxpy) 2.2.0 and the Java [SAX
 
 RRA agrees with the other implementations on the discord region but not always on the exact distance (see [9.0](#90-rare-rule-anomaly-algorithm)). SAX-VSM uses `log(1 + tf)` term frequency and natural-log IDF, `log(N / df)`, in R, saxpy, and the Java `sax-vsm_classic`; all three classify 900 of 900 Cylinder-Bell-Funnel test series correctly at w=60, p=8, a=6 (`"exact"` numerosity reduction). RePair rule numbering, and on inputs with ties the rules themselves, can differ between implementations (see [7.1](#71-grammatical-inference-with-repair)), and RRA's candidates with them.
 
-Release 1.3.0 introduced the population standard deviation, the fractional PAA, the breakpoint rule and the z-normalized HOT-SAX and brute-force search; 1.4.0 added the 1e-9 tolerance and the imputation. Both releases changed some outputs, so SAX words and discord positions can differ from earlier releases; see [NEWS.md](NEWS.md). The shared test cases live in [jmotif-conformance](https://github.com/jMotif/jmotif-conformance).
+Release 1.3.0 introduced the population standard deviation, the breakpoint rule and the z-normalized HOT-SAX and brute-force search, and fixed the last segment of the fractional PAA; 1.4.0 added the 1e-9 tolerance and the imputation. Both releases changed some outputs, so SAX words and discord positions can differ from earlier releases; see [NEWS.md](NEWS.md). The shared test cases live in [jmotif-conformance](https://github.com/jMotif/jmotif-conformance).
 
 ## What's new
 
