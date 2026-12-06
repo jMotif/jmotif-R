@@ -212,7 +212,7 @@ std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::s
 //' \code{series_to_wordbag}, \code{manyseries_to_wordbag}, \code{find_discords_brute_force},
 //' \code{find_discords_hotsax}, \code{find_discords_rra}, \code{series_to_string} and
 //' \code{series_to_chars}) applies this to its input before any other work. jmotif-sax
-//' (Java) and saxpy apply the same rule and give the same values, bit for bit.
+//' 2.1.0 (Java) and saxpy 2.2.0 apply the same rule and give the same values, bit for bit.
 //'
 //' A run of \code{NaN} or \code{NA} between valid values at positions \code{i0} and
 //' \code{i1} is filled with \code{x[k] = x[i0] + (x[i1] - x[i0]) * (k - i0) / (i1 - i0)}.

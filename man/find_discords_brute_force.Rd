@@ -20,9 +20,9 @@ An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 \item{w_size}{the sliding window size.}
 
 \item{discords_num}{the number of discords to report. The search returns fewer when
-it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
+it reaches a discord whose nearest-neighbor distance is below 1e-9: such a pattern
 repeats up to floating-point round-off and is no anomaly, so it and every later
-discord are left out. jmotif-sax (Java) and saxpy use the same tolerance. When no
+discord are left out. jmotif-sax 2.1.0 (Java) and saxpy 2.2.0 use the same tolerance. When no
 discord is left, the result is an empty data frame and a warning says so.}
 
 \item{n_threshold}{the z-normalization threshold, a finite number > 0; see
