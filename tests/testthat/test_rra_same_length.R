@@ -12,6 +12,7 @@ test_that("the longest rule interval of a sine is not a discord", {
   expect_equal(nrow(d), 1L)
   expect_false(203L %in% d$start)
   expect_identical(c(d$start, d$end), c(0L, 51L))
+  # the literal is rounded to 6 significant digits
   expect_equal(d$nn_distance, 0.0179222, tolerance = 1e-6)
 })
 
@@ -26,6 +27,7 @@ test_that("RRA equals the exhaustive search when numerosity reduction varies len
     expect_equal(ref$ties, 1L, info = paste("seed", s))
     expect_identical(c(d$start, d$end), as.integer(c(ref$start, ref$end)),
                      info = paste("seed", s))
+    # the reference adds the squares with R's sum(), not the search's C++ loop, so the last bits may differ
     expect_equal(d$nn_distance, ref$nn_distance, tolerance = 1e-9, info = paste("seed", s))
   }
 })
@@ -52,6 +54,7 @@ test_that("a same-length interval that starts at the candidate's end makes it el
   expect_equal(ref$ties, 1L)
   d <- find_discords_rra(x, 20, 4, 4, "mindist", 0.01, 1L, seed = 1L)
   expect_identical(c(d$rule_id, d$start, d$end), c(1L, 122L, 161L))
+  # the reference adds the squares with R's sum(), not the search's C++ loop, so the last bits may differ
   expect_equal(d$nn_distance, ref$nn_distance, tolerance = 1e-9)
 })
 
