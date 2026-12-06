@@ -28,14 +28,26 @@ test_that("bags_to_tfidf() rejects two bags with one name and counts that are no
   b3 <- b2
   b3$counts <- c(1.9, 3)
   expect_error(bags_to_tfidf(list(a = b1, b = b3)),
-               "the counts in bag \"b\" must be whole numbers, got 1.9", fixed = TRUE)
+               "the counts in bag \"b\" must be whole numbers >= 0, got 1.9", fixed = TRUE)
   b3$counts <- c(NA, 3)
-  expect_error(bags_to_tfidf(list(a = b1, b = b3)), "must be whole numbers, got NA",
+  expect_error(bags_to_tfidf(list(a = b1, b = b3)), "must be whole numbers >= 0, got NA",
+               fixed = TRUE)
+  b3$counts <- c(Inf, 3)
+  expect_error(bags_to_tfidf(list(a = b1, b = b3)), "must be whole numbers >= 0, got Inf",
                fixed = TRUE)
   # whole numbers stored as doubles or integers give the same table
   b4 <- b2
   b4$counts <- as.integer(b4$counts)
   expect_identical(bags_to_tfidf(list(a = b1, b = b2)), bags_to_tfidf(list(a = b1, b = b4)))
+})
+
+test_that("bags_to_tfidf() rejects a negative count", {
+  b1 <- data.frame(words = c("aa", "bb"), counts = c(2, 1), stringsAsFactors = FALSE)
+  b2 <- data.frame(words = c("aa", "cc"), counts = c(-1, 3), stringsAsFactors = FALSE)
+  expect_error(bags_to_tfidf(list(a = b1, b = b2)),
+               "the counts in bag \"b\" must be whole numbers >= 0, got -1", fixed = TRUE)
+  b2$counts <- c(0, 3)
+  expect_silent(bags_to_tfidf(list(a = b1, b = b2)))
 })
 
 test_that("early_abandoned_dist() rejects a negative limit", {
@@ -44,6 +56,9 @@ test_that("early_abandoned_dist() rejects a negative limit", {
                fixed = TRUE)
   expect_error(early_abandoned_dist(c(0, 0), c(1, 1), NaN), "'upper_limit' must be >= 0, got NaN",
                fixed = TRUE)
+  # %g printed -Inf as "-inf"
+  expect_error(early_abandoned_dist(c(0, 0), c(1, 1), -Inf),
+               "'upper_limit' must be >= 0, got -Inf", fixed = TRUE)
   expect_equal(early_abandoned_dist(c(0, 0), c(1, 1), Inf), sqrt(2))
   expect_equal(early_abandoned_dist(c(0, 0), c(0, 0), 0), 0)
 })
@@ -56,4 +71,7 @@ test_that("subseries() says which bounds are wrong", {
                fixed = TRUE)
   expect_error(subseries(x, -1, 2), "got start -1, end 2", fixed = TRUE)
   expect_identical(subseries(x, 2, 2), numeric(0))
+  # an NA bound arrived as -2147483648 and was reported as that number
+  expect_error(subseries(x, NA, 2), "'start' must not be NA", fixed = TRUE)
+  expect_error(subseries(x, 0, NA), "'end' must not be NA", fixed = TRUE)
 })

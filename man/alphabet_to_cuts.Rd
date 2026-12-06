@@ -11,9 +11,8 @@ alphabet_to_cuts(a_size)
 }
 \description{
 The cuts for alphabet size \code{a} are \code{-Inf} and the normal quantiles of
-\code{k / a} for \code{k} from 1 to \code{a - 1}, the doubles Python's
-\code{scipy.stats.norm.ppf} gives. jmotif-sax (Java) and saxpy use the same doubles.
-They can differ from \code{qnorm((1:(a - 1)) / a)} in the last bits.
+\code{k / a} for \code{k} from 1 to \code{a - 1}, correctly rounded to the
+nearest double. They can differ from \code{qnorm((1:(a - 1)) / a)} in the last bits.
 }
 \examples{
 alphabet_to_cuts(5)

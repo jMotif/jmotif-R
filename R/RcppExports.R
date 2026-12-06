@@ -150,6 +150,16 @@ str_to_repair_grammar <- function(str) {
 #' Usually works the best with higher than that for HOT-SAX sizes of discretization parameters
 #' (i.e., PAA and Alphabet sizes).
 #'
+#' The candidates are the intervals of the grammar rules and the runs of points that no
+#' rule covers (\code{rule_id} -1). The exclusion zone of a candidate from \code{start}
+#' to \code{end} (\code{end} not included) is \code{[start - (end - start), end)}; its
+#' nearest neighbour is the closest interval, of any length, that starts outside that
+#' zone, with the longer of the two resampled to the shorter length. A rule interval is
+#' eligible, and can be reported, only if an interval of its own length starts outside
+#' its zone; without one its distance would come from resampling alone. An uncovered run
+#' is always eligible. Every interval remains a neighbour of the others, eligible or not.
+#' After a discord is reported, no candidate that starts in its zone is reported.
+#'
 #' @param series the input timeseries.
 #' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 #' \code{\link{interpolate_nan}}.
@@ -165,7 +175,8 @@ str_to_repair_grammar <- function(str) {
 #' it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
 #' repeats up to floating-point round-off and is no anomaly, so it and every later
 #' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance. When no
-#' discord is left, the result is an empty data frame and a warning says so.
+#' discord is found, because no candidate is eligible or none is at 1e-9 or more from its
+#' neighbour, the result is an empty data frame and a warning says so.
 #' @param seed the random seed for the phase-2 search-order shuffle. The default
 #' (a negative value) keeps the historical fixed-default engine, which is itself
 #' deterministic but not caller-controllable; a non-negative value lets the
@@ -255,8 +266,8 @@ manyseries_to_wordbag <- function(data, w_size, paa_size, a_size, nr_strategy, n
 #' Computes a TF-IDF weight vectors for a set of word bags.
 #'
 #' @param data the list containing the input word bags, one per class, each named by its
-#' class. Two bags with the same name are an error, and so is a count that is not a whole
-#' number.
+#' class. Two bags with the same name are an error, and so is a count that is negative or
+#' not a whole number.
 #' @useDynLib jmotif
 #' @export
 #' @references Senin Pavel and Malinchik Sergey,
@@ -309,9 +320,8 @@ cosine_sim <- function(data) {
 #' Translates an alphabet size into the array of corresponding SAX cut-lines built using the Normal distribution.
 #'
 #' The cuts for alphabet size \code{a} are \code{-Inf} and the normal quantiles of
-#' \code{k / a} for \code{k} from 1 to \code{a - 1}, the doubles Python's
-#' \code{scipy.stats.norm.ppf} gives. jmotif-sax (Java) and saxpy use the same doubles.
-#' They can differ from \code{qnorm((1:(a - 1)) / a)} in the last bits.
+#' \code{k / a} for \code{k} from 1 to \code{a - 1}, correctly rounded to the
+#' nearest double. They can differ from \code{qnorm((1:(a - 1)) / a)} in the last bits.
 #'
 #' @param a_size the alphabet size, a value between 2 and 20 (inclusive).
 #' @useDynLib jmotif
@@ -496,13 +506,15 @@ subseries <- function(ts, start, end) {
 #' with \code{series must be finite, got Inf at index 2} (\code{-Inf} for a negative one;
 #' the index counts from 1 and names the first infinite value). Every function above
 #' raises the same error; jmotif-sax and saxpy give the same message with the index
-#' counted from 0. Finite values near the largest double can still give an infinite
-#' result: in \code{c(-1e308, NA, 1e308)} the difference \code{x[i1] - x[i0]} overflows and
-#' the gap is filled with \code{Inf}.
+#' counted from 0. A gap whose interpolation overflows raises the same error, with the
+#' index of the first filled value that is infinite: in \code{c(1.7e308, NA, -1.7e308)} the
+#' difference \code{x[i1] - x[i0]} overflows, and the call stops with
+#' \code{series must be finite, got -Inf at index 2}.
 #'
 #' @param ts the input time series.
 #' @return the series with \code{NaN} and \code{NA} replaced. A series that holds only
-#' \code{NaN} or \code{NA} is an error, and so is a series with an infinite value.
+#' \code{NaN} or \code{NA} is an error, and so is a series with an infinite value or a
+#' gap whose filled values overflow.
 #' @useDynLib jmotif
 #' @export
 #' @examples

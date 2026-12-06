@@ -136,8 +136,8 @@ Rcpp::DataFrame manyseries_to_wordbag(
 //' Computes a TF-IDF weight vectors for a set of word bags.
 //'
 //' @param data the list containing the input word bags, one per class, each named by its
-//' class. Two bags with the same name are an error, and so is a count that is not a whole
-//' number.
+//' class. Two bags with the same name are an error, and so is a count that is negative or
+//' not a whole number.
 //' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
@@ -181,17 +181,16 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
     std::string current_class_name = class_names[i];
     Rcpp::DataFrame df = (Rcpp::DataFrame) data[current_class_name];
 
-    // its words and counts; a count that is not a whole number used to be truncated
+    // its words and counts; a count that is not a whole number used to be truncated, and a
+    // negative one was added in
     std::vector<std::string> bag_words = Rcpp::as< std::vector<std::string> > (df["words"]);
     std::vector<double> raw_counts = Rcpp::as< std::vector<double> > (df["counts"]);
     std::vector<int> bag_counts(raw_counts.size());
     for (unsigned j = 0; j < raw_counts.size(); j++) {
       double c = raw_counts[j];
-      if (!(std::isfinite(c) && c == std::floor(c) && std::fabs(c) <= INT_MAX)) {
-        char buf[32];
-        std::snprintf(buf, sizeof(buf), "%g", c);
-        stop("the counts in bag \"" + current_class_name + "\" must be whole numbers, got " +
-             std::string(std::isnan(c) ? (R_IsNA(c) ? "NA" : "NaN") : buf));
+      if (!(std::isfinite(c) && c == std::floor(c) && c >= 0 && c <= INT_MAX)) {
+        stop("the counts in bag \"" + current_class_name + "\" must be whole numbers >= 0, got " +
+             _format_double(c));
       }
       bag_counts[j] = (int) c;
     }

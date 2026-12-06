@@ -21,8 +21,25 @@ test_that("interpolate_nan() rejects an infinite value before imputing", {
                fixed = TRUE)
   # finite values next to a gap are not affected
   expect_identical(interpolate_nan(c(-1e300, NA, 1e300)), c(-1e300, 0, 1e300))
-  # the difference of two values near the largest double overflows, as in Java and Python
-  expect_identical(interpolate_nan(c(-1e308, NA, 1e308)), c(-1e308, Inf, 1e308))
+})
+
+test_that("a gap whose interpolation overflows is an error at the filled position", {
+  # x[i1] - x[i0] exceeds the largest double; the filled value used to be Inf or -Inf
+  expect_error(interpolate_nan(c(1.7e308, NA, -1.7e308)),
+               "series must be finite, got -Inf at index 2", fixed = TRUE)
+  expect_error(interpolate_nan(c(-1e308, NA, 1e308)),
+               "series must be finite, got Inf at index 2", fixed = TRUE)
+  # the first gap is ordinary; the first value of the second gap overflows
+  expect_error(interpolate_nan(c(1, NA, 2, -1.7e308, NaN, NA, 1.7e308)),
+               "series must be finite, got Inf at index 5", fixed = TRUE)
+  expect_error(sax_via_window(c(sin(1:50), 1.7e308, NA, -1.7e308, sin(1:50)), 10, 4, 4,
+                              "none", 0.01),
+               "series must be finite, got -Inf at index 52", fixed = TRUE)
+  m <- rbind(sin(1:10), c(sin(1:4), 1.7e308, NA, NA, -1.7e308, sin(1:2)))
+  expect_error(manyseries_to_wordbag(m, 5, 2, 3, "none", 0.01),
+               "series must be finite, got -Inf at index 6 in row 2 of 'data'", fixed = TRUE)
+  # the same values with no gap between them are kept
+  expect_identical(interpolate_nan(c(1.7e308, -1.7e308)), c(1.7e308, -1.7e308))
 })
 
 test_that("every entry point that takes a raw series rejects Inf and -Inf", {
