@@ -46,7 +46,8 @@
   `the counts in bag "b" must be whole numbers >= 0, got -1`; since at least
   1.0.1 a count of -1 gave the word a weight of `-Inf`. `subseries()` with an
   `NA` bound stops with `'start' must not be NA` (`'end'` for the other bound);
-  1.3.3 said `provided start and stop indexes are invalid.` The messages of
+  1.3.3 said `provided start and stop indexes are invalid.` for an `NA` start
+  and `negative length vectors are not allowed` for an `NA` end. The messages of
   `bags_to_tfidf()` and `early_abandoned_dist()` spell infinities as R does,
   `Inf` and `-Inf`; on the development version they read `inf` and `-inf`.
 * **Changed:** Rcpp moves from Depends to Imports, so `library(jmotif)` no
@@ -62,9 +63,9 @@
   `find_discords_rra()` and `interpolate_nan()` itself) checks the series
   first and stops at the first `Inf` or `-Inf` with
   `series must be finite, got Inf at index 51` (counted from 1;
-  `manyseries_to_wordbag()` adds `in row 2 of 'data'`). jmotif-sax gives the
-  same message, with the index counted from 0; saxpy adds it in its pull
-  request #41. On the development
+  `manyseries_to_wordbag()` adds `in row 2 of 'data'`). jmotif-sax and saxpy
+  give the same message, with the index counted from 0 (saxpy since its pull
+  request #41). On the development
   version the windows holding `Inf` z-normalized to zeros:
   `sax_via_window(c(sin(1:50), Inf, sin(1:50)), 10, 4, 4, "none", 0.01)`
   returned 92 words; 1.3.3 stopped with `'idx' is out of range [1, 26]`.
@@ -121,10 +122,13 @@
   (the first release with RRA) and in 1.3.3 (nn 0.2041668), and gives 116-137
   (nn 0.200157), the top discord of an exhaustive search over the same
   candidates. On 100 random walks (n 200, w 20, PAA 3, alphabet 3, `"none"`)
-  1.3.3's top discord differed from an exhaustive search over 1.3.3's own
-  candidates in 4 of the 99 walks without a tie, and its `nn_distance` in 5;
-  its first three discords differed in 21 of 98. Now none differs, in 100 and
-  98 walks without a tie. On `ecg0606` (PAA 4, alphabet 4, `"none"`, four
+  1.3.3's top discord differed in position from an exhaustive search over
+  1.3.3's own candidates (its grammar intervals and the zero-coverage runs
+  that a covered point closes; 1.3.3 had no run that reaches the end) in 3 of
+  the 99 walks without a tie, and in `nn_distance` alone in 1 more; its first
+  three discords differed in position in 18 of 98. Now none differs, in 100
+  and 98 walks without a tie (corrected, 2026-12-06: this entry gave 4, 5 and
+  21, from a reference that added the run reaching the end). On `ecg0606` (PAA 4, alphabet 4, `"none"`, four
   discords, seed 0) 1.3.3 gave 430-531, 316-417, 2077-2180 and 14-117 at
   window 100, and the development version gives 431-532, 318-419, 18-119 and
   1197-1298; at windows 120 and 150 the discords differ too. This fix and the
