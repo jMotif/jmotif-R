@@ -18,3 +18,4 @@ inst/test_data
 ^CRAN-SUBMISSION$
 ^SECURITY\.md$
 ^tools$
+^notes$
