@@ -2,7 +2,7 @@
 
 [![R-CMD-check](https://github.com/jMotif/jmotif-R/actions/workflows/devcheck.yml/badge.svg)](https://github.com/jMotif/jmotif-R/actions/workflows/devcheck.yml)
 [![CRAN](https://www.r-pkg.org/badges/version/jmotif)](https://cran.r-project.org/package=jmotif)
-[![License: GPL v2](https://img.shields.io/badge/License-GPL_v2-blue.svg)](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
+[![License: GPL v2](https://img.shields.io/badge/License-GPL_v2-blue.svg)](https://cran.r-project.org/web/licenses/GPL-2)
 [![downloads](https://cranlogs.r-pkg.org/badges/jmotif?color=brightgreen)](https://www.r-pkg.org/pkg/jmotif)
 
 `jmotif` is an R package, with its core written in C++ through Rcpp, for time series
@@ -764,7 +764,7 @@ Release 1.3.0 introduced these conventions and changed several outputs relative 
 
 **1.4.0**:
 
-* z-normalization of flat windows, `NaN` imputation, the SAX breakpoints and the 1e-9 discord tolerance follow jmotif-sax 2.1.0 and saxpy 2.2.0 (to be released). RePair grammars and RRA results change; RRA reports a rule interval only if an interval of its length starts outside its exclusion zone.
+* `NaN` imputation, the SAX breakpoints and the 1e-9 discord tolerance follow jmotif-sax 2.1.0 and saxpy 2.2.0 (to be released), and flat windows z-normalize to zeros, as in jmotif-sax. RePair grammars and RRA results change; RRA reports a rule interval only if an interval of its length starts outside its exclusion zone.
 * Invalid arguments are errors that name the argument, and the discord searches warn when they find no discord.
 * Rcpp moves from Depends to Imports.
 
