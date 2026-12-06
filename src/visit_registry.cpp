@@ -60,7 +60,7 @@ int VisitRegistry::getNextUnvisited(){
 // marks a position visited, takes care about the counter
 //
 void VisitRegistry::markVisited(int idx){
-  if(idx>=0 && idx<registry.size()){
+  if(idx>=0 && idx<(int) registry.size()){
     if(registry[idx]){
       return;
     }else{
@@ -74,7 +74,7 @@ void VisitRegistry::markVisited(int idx){
 //
 void VisitRegistry::markVisited(int start, int end){
   for(int i=start; i<end; i++){
-    if(i>=0 && i<registry.size()){
+    if(i>=0 && i<(int) registry.size()){
       if(registry[i]){
         continue;
       }else{
@@ -88,7 +88,7 @@ void VisitRegistry::markVisited(int start, int end){
 // check if the position has been marked as visited
 //
 bool VisitRegistry::isVisited(int idx){
-  if(idx>=0 && idx<registry.size()){
+  if(idx>=0 && idx<(int) registry.size()){
     return(registry[idx]);
   }
   return false;

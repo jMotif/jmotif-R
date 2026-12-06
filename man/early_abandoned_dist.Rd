@@ -13,7 +13,8 @@ early_abandoned_dist(seq1, seq2, upper_limit)
 \item{seq2}{the array 2.}
 
 \item{upper_limit}{the max value after reaching which the distance computation
-stops and the NAN is returned.}
+stops and the NAN is returned; a number >= 0 (\code{Inf} allowed). A negative value,
+\code{NaN} or \code{NA} is an error.}
 }
 \description{
 Finds the Euclidean distance between points, if distance is above the threshold, abandons the computation

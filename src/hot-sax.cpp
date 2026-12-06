@@ -1,7 +1,8 @@
 #include <jmotif.h>
 //
 
-discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size, double n_threshold,
+// the windows come z-normalized in znorms, so no threshold is needed here
+discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size,
           std::vector<std::vector<double>>* znorms,
           std::unordered_map<std::string, std::vector<int>>* word2indexes,
           std::multimap<int, std::string>* ordered_words, VisitRegistry* globalRegistry,
@@ -221,7 +222,7 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
   while(discord_counter < discords_num){
 
     discord_record rec = find_best_discord_hotsax(&series,
-                            w_size, n_threshold, &znorms, &word2indexes, &ordered_words, &registry, seed);
+                            w_size, &znorms, &word2indexes, &ordered_words, &registry, seed);
 
     // no candidate left, or the best one repeats up to round-off (DISCORD_TOLERANCE)
     if(rec.index == -1 || rec.nn_distance < DISCORD_TOLERANCE){ break; }

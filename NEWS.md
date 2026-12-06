@@ -1,5 +1,46 @@
 # jmotif (development version)
 
+* **Changed, results change:** `find_discords_rra()` reports a grammar-rule
+  interval only if an interval of the same length starts outside its
+  exclusion zone. Without one, its nearest neighbour was a shorter or longer
+  interval resampled to its length, at a distance the resampling made up.
+  Zero-coverage runs (`rule_id` -1) stay candidates; saxpy and GrammarViz make
+  the same change. On `sin(2 * pi * (0:599) / 50)` (w 50, PAA 4, alphabet 4,
+  `"none"`) RRA reported 203-452, the longest rule interval, at 0.1417725; it
+  now reports 0-51 at 0.0179222, whose closest interval of length 51 outside
+  its zone, 301-352, is one sample out of phase. On 60 random walks (n 300,
+  w 30, PAA 4, alphabet 4) the top discord is unchanged with `"none"` and
+  `"exact"` and changes in 5 with `"mindist"` (one of them now has no
+  discord), where the occurrences of one rule differ in length.
+* **Changed:** an unknown `nr_strategy` is an error:
+  `'nr_strategy' must be one of "none", "exact" or "mindist", got "EXACT"`,
+  in `sax_via_window()`, `series_to_wordbag()`, `manyseries_to_wordbag()` and
+  `find_discords_rra()`. Since at least 1.0.3 any other value, upper case
+  included, meant `"none"`: `"EXACT"` gave 271 words on a 300-point walk at
+  w 30, where `"exact"` gives 144.
+* **Changed:** `str_to_repair_grammar()` returns each rule's right-hand side
+  as `rule_string`, as the README table shows: `"abc abc"` for R1 and
+  `"R1 cba"` for R2. Since at least 1.0.3 it repeated the rule name (`"R1"`).
+  The man page now describes the returned list.
+* **Changed:** `sax_by_chunking()` names the argument and the value in its
+  errors, as the sliding-window functions do: `'paa_size' must be between 1
+  and the series length (300), got 0` (1.3.3: `'paa_num' must be at least 1`;
+  1.0.3 returned an empty result) and `'a_size' must be between 2 and 20, got
+  21` (was `'a_size' is invalid`, also in `alphabet_to_cuts()`,
+  `series_to_string()` and `series_to_chars()`).
+* **Changed:** `bags_to_tfidf()` stops when two bags have the same name (the
+  second was read as the first, and the table came back empty) and when a
+  count is not a whole number (1.9 counted as 1). `early_abandoned_dist()`
+  stops on a negative, `NaN` or `NA` limit (a limit of -2 was squared and
+  worked as 2). `subseries()` with `start` after `end` says so instead of
+  failing with `negative length vectors are not allowed`. All four behaved so
+  since at least 1.0.3.
+* **Changed:** Rcpp moves from Depends to Imports, so `library(jmotif)` no
+  longer attaches Rcpp. A script that calls Rcpp functions after
+  `library(jmotif)` needs `library(Rcpp)`.
+* **Checks:** gcc 13 with `-Wall -Wextra -pedantic` reports no warning in the
+  package's own code (it reported an unused parameter and four signed and
+  unsigned comparisons).
 * **Changed:** an infinite value in a series is an error. Every function that
   imputes `NaN` and `NA` (`sax_via_window()`, `sax_by_chunking()`,
   `series_to_wordbag()`, `manyseries_to_wordbag()`,
@@ -119,7 +160,9 @@
   distance (the development version stopped RRA at 0). On a repeated sine,
   `sin(2 * pi * (0:599) / 50)` with window 50, brute force and HOT-SAX gave
   three discords at about 3e-14 and now give none; RRA (PAA 4, alphabet 4)
-  gave one discord at 0.14 and two below 1e-15, and now gives one. With a
+  gave one discord at 0.14 and two below 1e-15, and now gives one (that one,
+  203-452, is no longer a candidate since the same-length rule in the first
+  entry; RRA now gives 0-51 at 0.018). With a
   bump of 1.5 added at points 301 to 310 (the entry did not give the size;
   with 1 the distances are 2.46 and 2.13), brute force and HOT-SAX keep their two
   discords (3.33 and 2.89) and drop the third (3.2e-14). RRA's warning when it

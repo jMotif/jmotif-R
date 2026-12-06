@@ -86,12 +86,6 @@ static const double NORMAL_CUTS[19][19] = {
    1.2815515655446004, 1.6448536269514722},
 };
 
-static void _check_alphabet_size(int a_size) {
-  if (a_size < 2 || a_size > 20) {
-    stop("'a_size' is invalid");
-  }
-}
-
 //' Translates an alphabet size into the array of corresponding SAX cut-lines built using the Normal distribution.
 //'
 //' The cuts for alphabet size \code{a} are \code{-Inf} and the normal quantiles of
@@ -240,8 +234,8 @@ std::unordered_map<int, std::string> _sax_via_window(
 //' @param w_size the sliding window size.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
-//' @param nr_strategy the Numerosity Reduction strategy, acceptable values are "exact" and "mindist" --
-//' any other value triggers no numerosity reduction.
+//' @param nr_strategy the numerosity reduction strategy: "none", "exact" or "mindist", in
+//' lower case. Any other value is an error.
 //' @param n_threshold the z-normalization threshold, a finite number > 0; see
 //' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 //' error.
@@ -259,6 +253,7 @@ std::map<int, std::string> sax_via_window(
 
   _check_window_sax(ts.length(), w_size, paa_size, a_size);
   _check_threshold(n_threshold, "n_threshold");
+  _check_nr_strategy(nr_strategy);
 
   std::vector<double> series = _interpolate_nan(Rcpp::as<std::vector<double>>(ts), "'ts'");
   std::string nr = Rcpp::as<std::string>(nr_strategy);
@@ -285,6 +280,7 @@ std::map<int, std::string> sax_via_window(
 // [[Rcpp::export]]
 std::map<int, CharacterVector> sax_by_chunking(
     NumericVector ts, int paa_size, int a_size, double n_threshold) {
+  _check_chunking(ts.length(), paa_size, a_size);
   _check_threshold(n_threshold, "n_threshold");
   std::map<int, CharacterVector> idx2word;
 

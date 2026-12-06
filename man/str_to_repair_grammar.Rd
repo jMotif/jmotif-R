@@ -7,7 +7,20 @@
 str_to_repair_grammar(str)
 }
 \arguments{
-\item{str}{the input string.}
+\item{str}{the input string, tokens separated by single spaces.}
+}
+\value{
+A list with one element per grammar rule, R0 first. Each element is a list:
+\describe{
+  \item{rule_name}{the rule's name, "R0", "R1", ...}
+  \item{rule_string}{the right-hand side: for R0 the compressed input, for any other rule
+    two tokens, terminals or rule names, such as "abc abc" or "R1 cba"}
+  \item{expanded_rule_string}{the right-hand side with every rule name expanded to
+    terminals}
+  \item{rule_interval_starts}{the 0-based token positions in the input where the rule
+    occurs; -1 for R0}
+  \item{rule_interval_ends}{the positions of the last token of each occurrence}
+}
 }
 \description{
 Runs the repair on a string.

@@ -8,7 +8,8 @@
 //' @param w_size the sliding window size.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
-//' @param nr_strategy the NR strategy.
+//' @param nr_strategy the numerosity reduction strategy: "none", "exact" or "mindist", in
+//' lower case. Any other value is an error.
 //' @param n_threshold the z-normalization threshold, a finite number > 0; see
 //' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 //' error.
@@ -30,6 +31,7 @@ Rcpp::DataFrame series_to_wordbag(
 
   _check_window_sax(ts.length(), w_size, paa_size, a_size);
   _check_threshold(n_threshold, "n_threshold");
+  _check_nr_strategy(nr_strategy);
 
   std::unordered_map<int, std::string> sax_map = _sax_via_window(
     _interpolate_nan(Rcpp::as<std::vector<double>>(ts), "'ts'"), w_size, paa_size, a_size,
@@ -69,7 +71,8 @@ Rcpp::DataFrame series_to_wordbag(
 //' @param w_size the sliding window size.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
-//' @param nr_strategy the NR strategy.
+//' @param nr_strategy the numerosity reduction strategy: "none", "exact" or "mindist", in
+//' lower case. Any other value is an error.
 //' @param n_threshold the z-normalization threshold, a finite number > 0; see
 //' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 //' error.
@@ -92,6 +95,7 @@ Rcpp::DataFrame manyseries_to_wordbag(
   // every row has ncol points
   _check_window_sax(data.ncol(), w_size, paa_size, a_size);
   _check_threshold(n_threshold, "n_threshold");
+  _check_nr_strategy(nr_strategy);
 
   std::map<std::string, int> word_bag; // the result
 
@@ -131,7 +135,9 @@ Rcpp::DataFrame manyseries_to_wordbag(
 
 //' Computes a TF-IDF weight vectors for a set of word bags.
 //'
-//' @param data the list containing the input word bags.
+//' @param data the list containing the input word bags, one per class, each named by its
+//' class. Two bags with the same name are an error, and so is a count that is not a whole
+//' number.
 //' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
@@ -158,6 +164,13 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
   // the classes labels
   std::vector<std::string> class_names =
     Rcpp::as< std::vector<std::string> > (data.names());
+  // a second bag with the same name was read as the first one
+  std::set<std::string> seen;
+  for (unsigned i = 0; i < class_names.size(); i++) {
+    if (!seen.insert(class_names[i]).second) {
+      stop("'data' holds two bags named \"" + class_names[i] + "\"; bag names must differ");
+    }
+  }
 
   // iterate over the list elements building the global word entry count matrix
   //
@@ -168,9 +181,20 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
     std::string current_class_name = class_names[i];
     Rcpp::DataFrame df = (Rcpp::DataFrame) data[current_class_name];
 
-    // its words and counts
+    // its words and counts; a count that is not a whole number used to be truncated
     std::vector<std::string> bag_words = Rcpp::as< std::vector<std::string> > (df["words"]);
-    std::vector<int> bag_counts = Rcpp::as< std::vector<int> > (df["counts"]);
+    std::vector<double> raw_counts = Rcpp::as< std::vector<double> > (df["counts"]);
+    std::vector<int> bag_counts(raw_counts.size());
+    for (unsigned j = 0; j < raw_counts.size(); j++) {
+      double c = raw_counts[j];
+      if (!(std::isfinite(c) && c == std::floor(c) && std::fabs(c) <= INT_MAX)) {
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "%g", c);
+        stop("the counts in bag \"" + current_class_name + "\" must be whole numbers, got " +
+             std::string(std::isnan(c) ? (R_IsNA(c) ? "NA" : "NaN") : buf));
+      }
+      bag_counts[j] = (int) c;
+    }
 
     // iterate over words
     for(unsigned j=0; j<bag_words.size(); j++) {

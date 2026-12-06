@@ -141,7 +141,7 @@ series_to_chars(y_paa3, 3)
 
 ## 4.0 Time series SAX transform via sliding window
 
-SAX can also be applied to the subsequences extracted with a sliding window (`sax_via_window(ts, w_size, paa_size, a_size, nr_strategy, n_threshold)`). SAX-VSM uses this technique to convert a time series into a bag of words. The `nr_strategy` argument selects numerosity reduction: `"exact"` drops a word identical to the previous one, `"mindist"` drops a word whose MINDIST to the previous one is zero, and any other value keeps every word.
+SAX can also be applied to the subsequences extracted with a sliding window (`sax_via_window(ts, w_size, paa_size, a_size, nr_strategy, n_threshold)`). SAX-VSM uses this technique to convert a time series into a bag of words. The `nr_strategy` argument selects numerosity reduction: `"exact"` drops a word identical to the previous one, `"mindist"` drops a word whose MINDIST to the previous one is zero, and `"none"` keeps every word. Any other value is an error.
 
 Every function that takes a series imputes `NaN` and `NA` first, by the rule jmotif-sax (Java) and saxpy share (`interpolate_nan()`): a run of them is filled by a straight line between its neighbours, and leading or trailing ones take the nearest value. `znorm()` and `paa()` do not impute.
 
@@ -626,7 +626,7 @@ grammar <- str_to_repair_grammar("abc abc cba cba bac xxx abc abc cba cba bac")
 str(grammar[[2]])
 # List of 5
 #  $ rule_name           : chr "R1"
-#  $ rule_string         : chr "R1"
+#  $ rule_string         : chr "abc abc"
 #  $ expanded_rule_string: chr "abc abc"
 #  $ rule_interval_starts: num [1:2] 0 6
 #  $ rule_interval_ends  : num [1:2] 1 7

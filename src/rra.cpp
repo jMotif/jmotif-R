@@ -305,6 +305,7 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
       std::vector<rule_interval> *intervals,
       std::unordered_set<int> *global_visited_positions, double n_threshold,
       const std::vector<std::vector<double>>* znorm_windows,
+      const std::vector<char>* eligible,
       int seed = -1, rra_span_cache* span_cache = nullptr){
 
   // *****
@@ -338,6 +339,10 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 
     auto find = global_visited_positions->find(c_interval.start);
     if(find != global_visited_positions->end()){
+      continue;
+    }
+    // a rule interval with no interval of its length outside its exclusion zone
+    if (!(*eligible)[i]) {
       continue;
     }
 
@@ -465,7 +470,7 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
         cIndex--;
 
         // safety check (optional)
-        if (idx < 0 || idx >= intervals->size()) continue;
+        if (idx < 0 || idx >= (int) intervals->size()) continue;
 
         rule_interval randomInterval = intervals->at(idx);
 
@@ -555,7 +560,8 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 //' @param w_size the sliding window size.
 //' @param paa_size the PAA size.
 //' @param a_size the alphabet size.
-//' @param nr_strategy the numerosity reduction strategy ("none", "exact", "mindist").
+//' @param nr_strategy the numerosity reduction strategy: "none", "exact" or "mindist", in
+//' lower case. Any other value is an error.
 //' @param n_threshold the z-normalization threshold, a finite number > 0; see
 //' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 //' error.
@@ -602,6 +608,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   _check_window_sax(series.length(), w_size, paa_size, a_size);
   _check_discords_num(discords_num);
   _check_threshold(n_threshold, "n_threshold");
+  _check_nr_strategy(nr_strategy);
 
   // *****
   // std::chrono::time_point<std::chrono::system_clock> tstart0, tstart, tend;
@@ -857,6 +864,39 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   //       << " : " << intervals[last_idx].cover << std::endl;
   // tstart = std::chrono::system_clock::now();
 
+  // A rule interval is a candidate only if some interval of the same length starts
+  // outside its exclusion zone [start - length, end). Otherwise its nearest neighbour is
+  // a shorter or longer interval resampled to its length: on a periodic series the
+  // longest rule interval, whose zone leaves no interval of its length, was reported as
+  // a discord at a distance PAA had made up (sin(2 * pi * (0:599) / 50), w 50: 203-452
+  // at 0.1418). Zero-coverage runs (rule_id -1) stay candidates; such a run rarely has
+  // a twin of its length. It remains a neighbour of the other candidates either way.
+  std::vector<char> eligible(intervals.size(), 1);
+  {
+    // per length, the smallest and largest start
+    std::unordered_map<int, std::pair<int, int>> start_range;
+    for (const rule_interval& iv : intervals) {
+      int len = iv.end - iv.start;
+      auto it = start_range.find(len);
+      if (it == start_range.end()) {
+        start_range.emplace(len, std::make_pair(iv.start, iv.start));
+      } else {
+        it->second.first = std::min(it->second.first, iv.start);
+        it->second.second = std::max(it->second.second, iv.start);
+      }
+    }
+    for (unsigned i = 0; i < intervals.size(); i++) {
+      const rule_interval& iv = intervals[i];
+      if (iv.rule_id < 0) {
+        continue;
+      }
+      int len = iv.end - iv.start;
+      int zone_start = std::max(0, iv.start - len);
+      const std::pair<int, int>& r = start_range.at(len);
+      eligible[i] = (r.first < zone_start || r.second >= iv.end) ? 1 : 0;
+    }
+  }
+
   // from here on we'll be calling find best discord...
   std::unordered_set<int> global_visited_positions;
   // global_visited_positions.reserve(ts.size());
@@ -886,7 +926,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
 
     rra_discord_record d = find_best_rra_discord(&ts, w_size, &grammar,
                               &indexes, &intervals, &global_visited_positions, n_threshold,
-                              &znorm_windows, seed, span_cache_ptr);
+                              &znorm_windows, &eligible, seed, span_cache_ptr);
     // Rcout << d.nn_distance;
 
     // no candidate left (-1), or the best one has a copy elsewhere up to round-off

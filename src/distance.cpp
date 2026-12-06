@@ -66,11 +66,19 @@ double _early_abandoned_dist(std::vector<double>* seq1, std::vector<double>* seq
 //' @param seq1 the array 1.
 //' @param seq2 the array 2.
 //' @param upper_limit the max value after reaching which the distance computation
-//' stops and the NAN is returned.
+//' stops and the NAN is returned; a number >= 0 (\code{Inf} allowed). A negative value,
+//' \code{NaN} or \code{NA} is an error.
 //' @useDynLib jmotif
 //' @export
 // [[Rcpp::export]]
 double early_abandoned_dist(NumericVector seq1, NumericVector seq2, double upper_limit) {
+  // a negative limit was squared and worked as a positive one
+  if (!(upper_limit >= 0)) {  // also false for NaN and NA
+    char buf[32];
+    std::snprintf(buf, sizeof(buf), "%g", upper_limit);
+    stop("'upper_limit' must be >= 0, got " +
+         std::string(std::isnan(upper_limit) ? (R_IsNA(upper_limit) ? "NA" : "NaN") : buf));
+  }
   if(seq1.length() == seq2.length()){
 
     double limit = upper_limit;

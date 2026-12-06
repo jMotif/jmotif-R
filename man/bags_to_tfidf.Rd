@@ -7,7 +7,9 @@
 bags_to_tfidf(data)
 }
 \arguments{
-\item{data}{the list containing the input word bags.}
+\item{data}{the list containing the input word bags, one per class, each named by its
+class. Two bags with the same name are an error, and so is a count that is not a whole
+number.}
 }
 \description{
 Computes a TF-IDF weight vectors for a set of word bags.

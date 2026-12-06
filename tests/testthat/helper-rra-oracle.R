@@ -2,7 +2,8 @@
 # Candidates are the grammar rule intervals plus the zero-coverage runs (including
 # a run that reaches the end of the series), all in series coordinates, as in
 # GrammarViz. The nearest neighbour of a candidate is the closest interval whose
-# start lies outside [start - length, end).
+# start lies outside [start - length, end). A rule interval is a candidate only if an
+# interval of its length starts outside that zone; zero-coverage runs always are.
 #
 # RRA's early abandoning never cuts the search for the winning candidate, so RRA's top
 # discord equals this one whenever there is no tie (test_rra_exclusion.R checks 100
@@ -17,11 +18,11 @@ rra_candidates <- function(ts, w, p, a, nr, thr = 0.01) {
   pos <- pos[ord]
   words <- unlist(sax)[ord]
   g <- str_to_repair_grammar(paste(words, collapse = " "))
-  iv <- data.frame(start = integer(), end = integer())
+  iv <- data.frame(start = integer(), end = integer(), rule = logical())
   for (r in g[-1]) {
     s <- pos[r$rule_interval_starts + 1]
     e <- pos[r$rule_interval_ends + 1] + w
-    iv <- rbind(iv, data.frame(start = s, end = e))
+    iv <- rbind(iv, data.frame(start = s, end = e, rule = TRUE))
   }
   cover <- integer(length(ts))
   for (k in seq_len(nrow(iv))) {
@@ -31,7 +32,16 @@ rra_candidates <- function(ts, w, p, a, nr, thr = 0.01) {
   ends <- cumsum(runs$lengths)
   starts <- ends - runs$lengths
   zero <- runs$values & runs$lengths >= max(2, p)
-  rbind(iv, data.frame(start = starts[zero], end = ends[zero]))
+  rbind(iv, data.frame(start = starts[zero], end = ends[zero], rule = rep(FALSE, sum(zero))))
+}
+
+# TRUE for the candidates RRA may report (see the top of this file)
+rra_eligible <- function(iv) {
+  vapply(seq_len(nrow(iv)), function(i) {
+    len <- iv$end[i] - iv$start[i]
+    zone <- max(0, iv$start[i] - len)
+    !iv$rule[i] || any(iv$end - iv$start == len & (iv$start < zone | iv$start >= iv$end[i]))
+  }, TRUE)
 }
 
 rra_span_dist <- function(ts, s1, e1, s2, e2, thr = 0.01) {
@@ -52,6 +62,7 @@ rra_top_reference <- function(ts, w, p, a, nr, thr = 0.01) {
                                                    iv$start[j], iv$end[j], thr), 0)
     if (length(d) == 0) Inf else min(d)
   }, 0)
+  nn[!rra_eligible(iv)] <- Inf
   if (!any(is.finite(nn))) return(NULL)
   nn[!is.finite(nn)] <- -Inf
   best <- which.max(nn)
@@ -71,7 +82,7 @@ rra_reference_k <- function(ts, w, p, a, nr, k, thr = 0.01) {
                                                    iv$start[j], iv$end[j], thr), 0)
     if (length(d) == 0) NA_real_ else min(d)
   }, 0)
-  free <- !is.na(nn)
+  free <- !is.na(nn) & rra_eligible(iv)
   res <- data.frame(start = integer(), end = integer(), nn_distance = numeric(),
                     ties = integer())
   for (r in seq_len(k)) {
