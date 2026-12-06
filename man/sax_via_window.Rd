@@ -17,8 +17,8 @@ An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 
 \item{a_size}{the alphabet size.}
 
-\item{nr_strategy}{the Numerosity Reduction strategy, acceptable values are "exact" and "mindist" --
-any other value triggers no numerosity reduction.}
+\item{nr_strategy}{the numerosity reduction strategy: "none", "exact" or "mindist", in
+lower case. Any other value is an error.}
 
 \item{n_threshold}{the z-normalization threshold, a finite number > 0; see
 \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an

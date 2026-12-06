@@ -52,7 +52,8 @@ euclidean_dist <- function(seq1, seq2) {
 #' @param seq1 the array 1.
 #' @param seq2 the array 2.
 #' @param upper_limit the max value after reaching which the distance computation
-#' stops and the NAN is returned.
+#' stops and the NAN is returned; a number >= 0 (\code{Inf} allowed). A negative value,
+#' \code{NaN} or \code{NA} is an error.
 #' @useDynLib jmotif
 #' @export
 early_abandoned_dist <- function(seq1, seq2, upper_limit) {
@@ -123,7 +124,18 @@ paa <- function(ts, paa_num) {
 
 #' Runs the repair on a string.
 #'
-#' @param str the input string.
+#' @param str the input string, tokens separated by single spaces.
+#' @return A list with one element per grammar rule, R0 first. Each element is a list:
+#' \describe{
+#'   \item{rule_name}{the rule's name, "R0", "R1", ...}
+#'   \item{rule_string}{the right-hand side: for R0 the compressed input, for any other rule
+#'     two tokens, terminals or rule names, such as "abc abc" or "R1 cba"}
+#'   \item{expanded_rule_string}{the right-hand side with every rule name expanded to
+#'     terminals}
+#'   \item{rule_interval_starts}{the 0-based token positions in the input where the rule
+#'     occurs; -1 for R0}
+#'   \item{rule_interval_ends}{the positions of the last token of each occurrence}
+#' }
 #' @useDynLib jmotif
 #' @export
 #' @references  N.J. Larsson and A. Moffat. Offline dictionary-based compression.
@@ -144,7 +156,8 @@ str_to_repair_grammar <- function(str) {
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
-#' @param nr_strategy the numerosity reduction strategy ("none", "exact", "mindist").
+#' @param nr_strategy the numerosity reduction strategy: "none", "exact" or "mindist", in
+#' lower case. Any other value is an error.
 #' @param n_threshold the z-normalization threshold, a finite number > 0; see
 #' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 #' error.
@@ -192,7 +205,8 @@ find_discords_rra <- function(series, w_size, paa_size, a_size, nr_strategy, n_t
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
-#' @param nr_strategy the NR strategy.
+#' @param nr_strategy the numerosity reduction strategy: "none", "exact" or "mindist", in
+#' lower case. Any other value is an error.
 #' @param n_threshold the z-normalization threshold, a finite number > 0; see
 #' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 #' error.
@@ -218,7 +232,8 @@ series_to_wordbag <- function(ts, w_size, paa_size, a_size, nr_strategy, n_thres
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
-#' @param nr_strategy the NR strategy.
+#' @param nr_strategy the numerosity reduction strategy: "none", "exact" or "mindist", in
+#' lower case. Any other value is an error.
 #' @param n_threshold the z-normalization threshold, a finite number > 0; see
 #' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 #' error.
@@ -239,7 +254,9 @@ manyseries_to_wordbag <- function(data, w_size, paa_size, a_size, nr_strategy, n
 
 #' Computes a TF-IDF weight vectors for a set of word bags.
 #'
-#' @param data the list containing the input word bags.
+#' @param data the list containing the input word bags, one per class, each named by its
+#' class. Two bags with the same name are an error, and so is a count that is not a whole
+#' number.
 #' @useDynLib jmotif
 #' @export
 #' @references Senin Pavel and Malinchik Sergey,
@@ -352,8 +369,8 @@ series_to_string <- function(ts, a_size) {
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.
 #' @param a_size the alphabet size.
-#' @param nr_strategy the Numerosity Reduction strategy, acceptable values are "exact" and "mindist" --
-#' any other value triggers no numerosity reduction.
+#' @param nr_strategy the numerosity reduction strategy: "none", "exact" or "mindist", in
+#' lower case. Any other value is an error.
 #' @param n_threshold the z-normalization threshold, a finite number > 0; see
 #' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 #' error.

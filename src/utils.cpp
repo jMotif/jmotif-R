@@ -13,8 +13,10 @@
 //' subseries(y, 0, 3)
 // [[Rcpp::export]]
 NumericVector subseries(NumericVector ts, int start, int end) {
-  if(start<0 || end>ts.length()){
-    stop("provided start and stop indexes are invalid.");
+  if (start < 0 || start > end || end > ts.length()) {
+    stop("'start' and 'end' must satisfy 0 <= start <= end <= length(ts) (" +
+         std::to_string(ts.length()) + "), got start " + std::to_string(start) + ", end " +
+         std::to_string(end));
   }
 
   NumericVector res(end-start);
@@ -65,6 +67,24 @@ void _check_threshold(double threshold, const char* name) {
   stop("'" + std::string(name) + "' must be finite and > 0, got " + got);
 }
 
+// Every exported function that takes a numerosity reduction strategy calls this once,
+// before any work. Any other value used to mean "none" without a warning.
+void _check_nr_strategy(CharacterVector nr_strategy) {
+  std::string got;
+  if (nr_strategy.size() != 1) {
+    got = "a vector of length " + std::to_string(nr_strategy.size());
+  } else if (CharacterVector::is_na(nr_strategy[0])) {
+    got = "NA";
+  } else {
+    std::string s = Rcpp::as<std::string>(nr_strategy[0]);
+    if (s == "none" || s == "exact" || s == "mindist") {
+      return;
+    }
+    got = "\"" + s + "\"";
+  }
+  stop("'nr_strategy' must be one of \"none\", \"exact\" or \"mindist\", got " + got);
+}
+
 void _check_window(int series_length, int w_size) {
   _check_not_na(w_size, "w_size");
   if (w_size < 1 || w_size > series_length) {
@@ -81,9 +101,7 @@ void _check_window_sax(int series_length, int w_size, int paa_size, int a_size) 
     stop("'paa_size' must be between 1 and 'w_size' (" + std::to_string(w_size) +
          "), got " + std::to_string(paa_size));
   }
-  if (a_size < 2 || a_size > 20) {
-    stop("'a_size' must be between 2 and 20, got " + std::to_string(a_size));
-  }
+  _check_alphabet_size(a_size);
 }
 
 // An infinite value in a raw series is an error, in jmotif-sax (Java) and saxpy too, with
@@ -95,6 +113,24 @@ void _check_finite(const std::vector<double>& ts, const std::string& where) {
       stop("series must be finite, got " + std::string(ts[i] > 0 ? "Inf" : "-Inf") +
            " at index " + std::to_string(i + 1) + where);
     }
+  }
+}
+
+// argument checks for sax_by_chunking(), worded as in _check_window_sax()
+void _check_chunking(int series_length, int paa_size, int a_size) {
+  _check_not_na(paa_size, "paa_size");
+  _check_not_na(a_size, "a_size");
+  if (paa_size < 1 || paa_size > series_length) {
+    stop("'paa_size' must be between 1 and the series length (" +
+         std::to_string(series_length) + "), got " + std::to_string(paa_size));
+  }
+  _check_alphabet_size(a_size);
+}
+
+void _check_alphabet_size(int a_size) {
+  _check_not_na(a_size, "a_size");
+  if (a_size < 2 || a_size > 20) {
+    stop("'a_size' must be between 2 and 20, got " + std::to_string(a_size));
   }
 }
 

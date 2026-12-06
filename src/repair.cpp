@@ -505,7 +505,8 @@ std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s) {
       it != grammar.end(); ++it) {
     rule_record rr;
     rr.rule_id = it->first;
-    rr.rule_string = it->second->get_rule_string();
+    // the right-hand side: two terminals or rule names, such as "abc abc" or "R1 cba"
+    rr.rule_string = it->second->first->to_string() + " " + it->second->second->to_string();
     rr.expanded_rule_string = it->second->expanded_rule_string;
     rr.rule_occurrences = it->second->occurrences;
     for(std::vector<int>::iterator oi = rr.rule_occurrences.begin();
@@ -521,7 +522,18 @@ std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s) {
 
 //' Runs the repair on a string.
 //'
-//' @param str the input string.
+//' @param str the input string, tokens separated by single spaces.
+//' @return A list with one element per grammar rule, R0 first. Each element is a list:
+//' \describe{
+//'   \item{rule_name}{the rule's name, "R0", "R1", ...}
+//'   \item{rule_string}{the right-hand side: for R0 the compressed input, for any other rule
+//'     two tokens, terminals or rule names, such as "abc abc" or "R1 cba"}
+//'   \item{expanded_rule_string}{the right-hand side with every rule name expanded to
+//'     terminals}
+//'   \item{rule_interval_starts}{the 0-based token positions in the input where the rule
+//'     occurs; -1 for R0}
+//'   \item{rule_interval_ends}{the positions of the last token of each occurrence}
+//' }
 //' @useDynLib jmotif
 //' @export
 //' @references  N.J. Larsson and A. Moffat. Offline dictionary-based compression.

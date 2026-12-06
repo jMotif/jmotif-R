@@ -370,5 +370,8 @@ void _check_window(int series_length, int w_size);
 void _check_window_sax(int series_length, int w_size, int paa_size, int a_size);
 void _check_discords_num(int discords_num);
 void _check_threshold(double threshold, const char* name);
+void _check_nr_strategy(CharacterVector nr_strategy);
+void _check_chunking(int series_length, int paa_size, int a_size);
+void _check_alphabet_size(int a_size);
 
 #endif

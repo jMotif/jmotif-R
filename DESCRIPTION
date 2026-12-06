@@ -9,9 +9,9 @@ Authors@R: person("Pavel", "Senin", , "seninp@gmail.com", c("aut", "cre"))
 URL: https://github.com/jMotif/jmotif-R
 BugReports: https://github.com/jMotif/jmotif-R/issues
 Depends:
-    R (>= 4.0.0),
-    Rcpp
+    R (>= 4.0.0)
 Imports:
+    Rcpp,
     stats
 Suggests:
     testthat
