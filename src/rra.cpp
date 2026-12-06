@@ -551,8 +551,8 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 //' Usually works the best with higher than that for HOT-SAX sizes of discretization parameters
 //' (i.e., PAA and Alphabet sizes).
 //'
-//' The candidates are the intervals of the grammar rules and the runs of points that no
-//' rule covers (\code{rule_id} -1). The exclusion zone of a candidate from \code{start}
+//' The candidates are the intervals of the grammar rules and the runs of at least
+//' \code{max(2, paa_size)} points that no rule covers (\code{rule_id} -1). The exclusion zone of a candidate from \code{start}
 //' to \code{end} (\code{end} not included) is \code{[start - (end - start), end)}; its
 //' nearest neighbour is the closest interval, of any length, that starts outside that
 //' zone, with the longer of the two resampled to the shorter length. A rule interval is
@@ -575,7 +575,7 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 //' @param discords_num the number of discords to report. The search returns fewer when
 //' it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
 //' repeats up to floating-point round-off and is no anomaly, so it and every later
-//' discord are left out. jmotif-sax (Java) and saxpy use the same tolerance. When no
+//' discord are left out. jmotif-sax 2.1.0 (Java) and saxpy 2.2.0 use the same tolerance. When no
 //' discord is found, because no candidate is eligible or none is at 1e-9 or more from its
 //' neighbour, the result is an empty data frame and a warning says so.
 //' @param seed the random seed for the phase-2 search-order shuffle. The default
