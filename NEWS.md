@@ -1,7 +1,6 @@
 # jmotif 1.4.0
 
-"As in jmotif-sax" and "saxpy" below mean jmotif-sax 2.1.0 and saxpy 2.2.0
-(to be released).
+In this section, jmotif-sax and saxpy mean jmotif-sax 2.1.0 and saxpy 2.2.0.
 
 ## Results change
 
@@ -10,10 +9,12 @@
   `interpolate_nan()`. `NA` padding now adds words: bag each series without its
   padding and add the counts (#64, #65).
 * A window whose standard deviation is below `n_threshold`, or `NaN`, becomes
-  zeros (the middle letter), as in jmotif-sax; 1.3.3 left it unchanged (#53).
+  zeros, as in jmotif-sax: the middle letter of an odd alphabet, the one above
+  the middle breakpoint of an even one. 1.3.3 left a flat window unchanged and
+  gave `NaN` for a `NaN` deviation (#53).
 * SAX breakpoints, also in `alphabet_to_cuts()`, are the correctly rounded
   normal quantiles: 4 of 12 million random-walk words change (#65, #67).
-* The discord searches stop before a discord whose nearest-neighbour distance
+* The discord searches stop before a discord whose nearest-neighbor distance
   is below 1e-9, as in jmotif-sax and saxpy (#64).
 * `str_to_repair_grammar()` replaces digrams left to right and breaks ties by
   the leftmost occurrence, as saxpy does; most grammars change, and RRA results
@@ -26,8 +27,8 @@
 
 ## Now an error
 
-* A series with no valid value, an infinite value, or an interpolated value
-  that overflows (#64, #65, #67).
+* In every function that fills `NaN`: a series with no valid value, an
+  infinite value, or an interpolated value that overflows (#64, #65, #67).
 * A z-normalization threshold that is not finite and > 0 (#57, #64).
 * An `nr_strategy` other than `"none"`, `"exact"` or `"mindist"`; `"EXACT"`, for
   one, meant `"none"` (#66).
@@ -50,9 +51,10 @@
 
 ## Fixes
 
-* RRA compares a candidate with every interval outside its exclusion zone. It
-  no longer fails with `vector::_M_range_check` or reports `nn_distance`
-  1.797693e+308; results change (#52, #65).
+* RRA compares a candidate with every interval outside its exclusion zone,
+  places zero-coverage runs in series coordinates and keeps a run that reaches
+  the end. It no longer fails with `vector::_M_range_check` or reports
+  `nn_distance` 1.797693e+308; results change (#52, #65).
 * `min_dist()` returns jmotif-sax's MINDIST; it squared the table twice and read
   only the first letter of a string (#52, #65).
 * The C++ code no longer fuses multiply-adds: arm64 and x86-64 builds agree in
@@ -64,7 +66,7 @@ Audit evidence, with numbers and reproductions: <https://github.com/jMotif/jmoti
 
 * **Fixed:** `find_discords_hotsax()` and `find_discords_brute_force()` now consider
   the last window (start `n - w`), which was skipped both as a candidate and as a
-  nearest neighbour. Results now match saxpy's exact brute force on 300 random-walk
+  nearest neighbor. Results now match saxpy's exact brute force on 300 random-walk
   cases (was 13 mismatches for each).
 * **Faster:** `find_discords_rra()` z-normalizes each grammar span once per
   compared length for the whole search, instead of on every distance call; spans
@@ -139,7 +141,7 @@ Audit evidence, with numbers and reproductions: <https://github.com/jMotif/jmoti
     final break is now snapped to len, matching the saxpy / Java fractional PAA.
   NOTE: all three are behavioral changes -- SAX words for windows whose
   normalized PAA values fall near a breakpoint may differ from 1.2.x output.
-* HOT-SAX and brute-force discord discovery now measure the nearest-neighbour
+* HOT-SAX and brute-force discord discovery now measure the nearest-neighbor
   distance on Z-NORMED windows (the SAX premise of shape similarity):
   - find_discords_hotsax: the three internal _znorm() calls had been left
     commented out, so distances were computed on RAW subsequences -- it reported

@@ -37,11 +37,11 @@ lower case. Any other value is an error.}
 error.}
 
 \item{discords_num}{the number of discords to report. The search returns fewer when
-it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
+it reaches a discord whose nearest-neighbor distance is below 1e-9: such a pattern
 repeats up to floating-point round-off and is no anomaly, so it and every later
 discord are left out. jmotif-sax 2.1.0 (Java) and saxpy 2.2.0 use the same tolerance. When no
 discord is found, because no candidate is eligible or none is at 1e-9 or more from its
-neighbour, the result is an empty data frame and a warning says so.}
+neighbor, the result is an empty data frame and a warning says so.}
 
 \item{seed}{the random seed for the phase-2 search-order shuffle. The default
 (a negative value) uses the engine's fixed default seed, which is deterministic
@@ -66,11 +66,11 @@ new ones are computed on every call. \code{0} disables the cache and
 The candidates are the intervals of the grammar rules and the runs of at least
 \code{max(2, paa_size)} points that no rule covers (\code{rule_id} -1). The exclusion zone of a candidate from \code{start}
 to \code{end} (\code{end} not included) is \code{[start - (end - start), end)}; its
-nearest neighbour is the closest interval, of any length, that starts outside that
+nearest neighbor is the closest interval, of any length, that starts outside that
 zone, with the longer of the two resampled to the shorter length. A rule interval is
 eligible, and can be reported, only if an interval of its own length starts outside
 its zone; without one its distance would come from resampling alone. An uncovered run
-is always eligible. Every interval remains a neighbour of the others, eligible or not.
+is always eligible. Every interval remains a neighbor of the others, eligible or not.
 After a discord is reported, no candidate that starts in its zone is reported.
 }
 \examples{

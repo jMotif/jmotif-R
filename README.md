@@ -55,7 +55,7 @@ Each example below runs on its own in a fresh R session after `library(jmotif)`.
 
 ## 1.0 Time series z-normalization
 
-z-normalization (`znorm(ts, threshold)`) is a common preprocessing step in time series pattern mining (Goldin and Kanellakis [1]). It removes offset and scale, so that later steps compare the shape of the series. When the standard deviation of the series is below `threshold`, `znorm()` returns zeros instead, so that noise in a flat stretch is not amplified; jmotif-sax 2.1.0 (Java, to be released) does the same. `threshold` must be a finite number greater than 0: `znorm()`, and every function that takes `n_threshold`, stops with an error at 0, below 0, at `Inf`, at `NaN` or at `NA`.
+z-normalization (`znorm(ts, threshold)`) is a common preprocessing step in time series pattern mining (Goldin and Kanellakis [1]). It removes offset and scale, so that later steps compare the shape of the series. When the standard deviation of the series is below `threshold`, `znorm()` returns zeros instead, so that noise in a flat stretch is not amplified; jmotif-sax 2.1.0 (Java) does the same. `threshold` must be a finite number greater than 0: `znorm()`, and every function that takes `n_threshold`, stops with an error at 0, below 0, at `Inf`, at `NaN` or at `NA`.
 
 ```r
 x = seq(0, pi*4, 0.02)
@@ -143,9 +143,9 @@ series_to_chars(y_paa3, 3)
 
 SAX can also be applied to the subsequences extracted with a sliding window (`sax_via_window(ts, w_size, paa_size, a_size, nr_strategy, n_threshold)`). SAX-VSM uses this technique to convert a time series into a bag of words. The `nr_strategy` argument selects numerosity reduction: `"exact"` drops a word identical to the previous one, `"mindist"` drops a word whose MINDIST to the previous one is zero, and `"none"` keeps every word. Any other value is an error.
 
-Every function that takes a series imputes `NaN` and `NA` first, by the rule of jmotif-sax 2.1.0 (Java) and saxpy 2.2.0, both to be released (`interpolate_nan()`): a run of them is filled by a straight line between its neighbours, and leading or trailing ones take the nearest value. `znorm()` and `paa()` do not impute.
+Every function that takes a series imputes `NaN` and `NA` first, by the rule of jmotif-sax 2.1.0 (Java) and saxpy 2.2.0 (`interpolate_nan()`): a run of them is filled by a straight line between its neighbors, and leading or trailing ones take the nearest value. `znorm()` and `paa()` do not impute.
 
-When series of uneven length are padded with `NA`, the padding is imputed with the last value of each series and adds words. Instead, convert each series without its padding and add the counts. A series shorter than the window gives no words, so leave it out:
+When series of uneven length are padded with `NA`, the padding is imputed with the last value of each series and adds words. Instead, convert each series without its padding and add the counts. A series shorter than the window is an error, so leave it out:
 
 ```r
 data("CBF")
@@ -632,7 +632,7 @@ str(grammar[[2]])
 #  $ rule_interval_ends  : num [1:2] 1 7
 ```
 
-RePair is lossless: decompressing R0 reproduces the input, and R0 has no repeated digram. The occurrences of a digram are replaced left to right, as in Java GI, so in a run such as `a a a` the first pair becomes the rule. When several digrams tie for the most frequent, the one whose leftmost occurrence comes first is replaced first; saxpy 2.2.0 (to be released) does the same, and on the same input the two build the same grammar. Java GI 2.1.1 (jmotif-gi, the release GrammarViz uses) breaks such ties in hash-table order, so on inputs with ties its rule numbering, and even its rule count, can differ from R's and saxpy's; treat `rule_name` as local to one implementation.
+RePair is lossless: decompressing R0 reproduces the input, and R0 has no repeated digram. The occurrences of a digram are replaced left to right, as in Java GI, so in a run such as `a a a` the first pair becomes the rule. When several digrams tie for the most frequent, the one whose leftmost occurrence comes first is replaced first; saxpy 2.2.0 does the same, and on the same input the two build the same grammar. Java GI 2.1.1 (jmotif-gi, the release GrammarViz uses) breaks such ties in hash-table order, so on inputs with ties its rule numbering, and even its rule count, can differ from R's and saxpy's; treat `rule_name` as local to one implementation.
 
 ## 8.0 Rule density curve
 
@@ -713,7 +713,7 @@ RRA (Rare Rule Anomaly) [8] extends HOT-SAX with grammatical compression (i.e., 
 
 A grammar rule consists of terminal and non-terminal tokens, so the subsequences that correspond to rules vary in length. The grammatical inference algorithm compresses digrams (pairs of sliding-window subsequences), so RRA usually gets far fewer input subsequences than HOT-SAX. This reduces the number of distance calls in the outer and inner loops of the search.
 
-RRA also orders the outer loop differently: it visits the rule subsequences in order of their rule's frequency, the number of times the rule occurs in the grammar, least frequent first. A rule that occurs rarely marks a pattern that compresses poorly, the likely anomaly. The exclusion zone of a subsequence from `start` to `end` runs from `max(0, start - length)` up to `end`, which it does not include. A rule subsequence is a candidate only if a subsequence of its own length starts outside its zone; without one its nearest neighbour would have another length, and its distance would come from resampling alone. A run of points that no rule covers (a zero-coverage run) is a candidate if it is at least `max(2, paa_size)` points long; the same-length condition does not apply to it. Every subsequence remains a neighbour of the candidates.
+RRA also orders the outer loop differently: it visits the rule subsequences in order of their rule's frequency, the number of times the rule occurs in the grammar, least frequent first. A rule that occurs rarely marks a pattern that compresses poorly, the likely anomaly. The exclusion zone of a subsequence from `start` to `end` runs from `max(0, start - length)` up to `end`, which it does not include. A rule subsequence is a candidate only if a subsequence of its own length starts outside its zone; without one its nearest neighbor would have another length, and its distance would come from resampling alone. A run of points that no rule covers (a zero-coverage run) is a candidate if it is at least `max(2, paa_size)` points long; the same-length condition does not apply to it. Every subsequence remains a neighbor of the candidates.
 
 ```r
 discords <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 4)
@@ -727,7 +727,7 @@ discords
 
 RRA compares **z-normalized** subsequences (it keys on shape, like HOT-SAX and the GrammarViz RRA), so on `ecg0606` it reports the same primary anomaly region as HOT-SAX (whose discord starts at 430) and the saxpy and Java implementations: its top discord spans 431-532. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance.
 
-The search is exact over its candidates: the discords and their `nn_distance` equal those of an exhaustive search over the same candidates, and do not depend on the visit order (`seed`) or on `span_cache_mb`; only `distance_calls` does. Up to 1.3.3 the search could miss the nearest neighbour and overstate `nn_distance`. Results differ between implementations through their candidates: GrammarViz builds its grammar with Java GI 2.1.1, whose RePair breaks ties between equally frequent digrams in another order, so its rules, and with them its discords and distances, can differ from R's.
+The search is exact over its candidates: the discords and their `nn_distance` equal those of an exhaustive search over the same candidates, and do not depend on the visit order (`seed`) or on `span_cache_mb`; only `distance_calls` does. Up to 1.3.3 the search could miss the nearest neighbor and overstate `nn_distance`. Results differ between implementations through their candidates: GrammarViz builds its grammar with Java GI 2.1.1, whose RePair breaks ties between equally frequent digrams in another order, so its rules, and with them its discords and distances, can differ from R's.
 
 **Memory vs speed.** The search compares the same grammar spans many times, so it caches each z-normalized span for the whole search. `span_cache_mb` caps the cache (default 256 MiB). The cap is a ceiling, not an allocation: the cache grows only to what the search needs, about 2 KiB per series point. When the cap is reached, new spans are computed on every call. `0` disables the cache and `Inf` removes the cap. The results are identical for every setting; only time and memory change. On `dutch_power_demand` (n = 35,040):
 
@@ -747,24 +747,24 @@ On very long series the cache gains less: on a 537k-point ECG an uncapped cache 
 
 ## Cross-implementation alignment
 
-The R/C++ code, [saxpy](https://github.com/seninp/saxpy) 2.2.0 and the Java [SAX](https://github.com/jMotif/SAX) library (jmotif-sax) 2.1.0, both to be released, share these conventions, so z-normalization, PAA, SAX, HOT-SAX, and brute-force discord search agree to floating-point precision:
+The R/C++ code, [saxpy](https://github.com/seninp/saxpy) 2.2.0 and the Java [SAX](https://github.com/jMotif/SAX) library (jmotif-sax) 2.1.0 share these conventions, so z-normalization, PAA, SAX, HOT-SAX, and brute-force discord search agree to floating-point precision:
 
   * z-normalization divides by the **population** standard deviation (`n`), the Matrix Profile / MASS convention, so each window has variance 1, as SAX's equiprobable breakpoints assume;
   * PAA uses fractional segment boundaries;
   * a value exactly on a breakpoint maps to the symbol **above** the cut;
   * HOT-SAX, brute force, and RRA compare z-normalized subsequences; HOT-SAX and brute force break distance ties by the lowest index, so their results do not depend on the search order;
-  * a discord whose nearest-neighbour distance is below `1e-9` is round-off between copies of one pattern, so HOT-SAX, brute force, and RRA do not report it and stop the search there;
+  * a discord whose nearest-neighbor distance is below `1e-9` is round-off between copies of one pattern, so HOT-SAX, brute force, and RRA do not report it and stop the search there;
   * `NaN` and `NA` are imputed by linear interpolation before any other work (`interpolate_nan()`), with the same arithmetic, so the imputed values agree bit for bit.
 
 RRA agrees with the other implementations on the discord region but not always on the exact distance (see [9.0](#90-rare-rule-anomaly-algorithm)). SAX-VSM uses `log(1 + tf)` term frequency and natural-log IDF, `log(N / df)`, in R, saxpy, and the Java `sax-vsm_classic`; all three classify 900 of 900 Cylinder-Bell-Funnel test series correctly at w=60, p=8, a=6 (`"exact"` numerosity reduction). RePair rule numbering, and on inputs with ties the rules themselves, can differ between implementations (see [7.1](#71-grammatical-inference-with-repair)), and RRA's candidates with them.
 
-Release 1.3.0 introduced these conventions and changed several outputs relative to 1.2.x, so SAX words and discord positions near a breakpoint may differ from earlier releases; see [NEWS.md](NEWS.md). The shared test cases live in [jmotif-conformance](https://github.com/jMotif/jmotif-conformance).
+Release 1.3.0 introduced the population standard deviation, the fractional PAA, the breakpoint rule and the z-normalized HOT-SAX and brute-force search; 1.4.0 added the 1e-9 tolerance and the imputation. Both releases changed some outputs, so SAX words and discord positions can differ from earlier releases; see [NEWS.md](NEWS.md). The shared test cases live in [jmotif-conformance](https://github.com/jMotif/jmotif-conformance).
 
 ## What's new
 
 **1.4.0**:
 
-* `NaN` imputation, the SAX breakpoints and the 1e-9 discord tolerance follow jmotif-sax 2.1.0 and saxpy 2.2.0 (to be released), and flat windows z-normalize to zeros, as in jmotif-sax. RePair grammars and RRA results change; RRA reports a rule interval only if an interval of its length starts outside its exclusion zone.
+* `NaN` imputation, the SAX breakpoints and the 1e-9 discord tolerance follow jmotif-sax 2.1.0 and saxpy 2.2.0, and flat windows z-normalize to zeros, as in jmotif-sax. RePair grammars and RRA results change; RRA reports a rule interval only if an interval of its length starts outside its exclusion zone.
 * Invalid arguments are errors that name the argument, and the discord searches warn when they find no discord.
 * Rcpp moves from Depends to Imports.
 

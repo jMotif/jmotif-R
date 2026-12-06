@@ -132,7 +132,7 @@ discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size,
 //' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 //' error.
 //' @param discords_num the number of discords to report. The search returns fewer when
-//' it reaches a discord whose nearest-neighbour distance is below 1e-9: such a pattern
+//' it reaches a discord whose nearest-neighbor distance is below 1e-9: such a pattern
 //' repeats up to floating-point round-off and is no anomaly, so it and every later
 //' discord are left out. jmotif-sax 2.1.0 (Java) and saxpy 2.2.0 use the same tolerance. When no
 //' discord is left, the result is an empty data frame and a warning says so.
