@@ -5,44 +5,28 @@
 [![License: GPL v2](https://img.shields.io/badge/License-GPL_v2-blue.svg)](https://cran.r-project.org/web/licenses/GPL-2)
 [![downloads](https://cranlogs.r-pkg.org/badges/jmotif?color=brightgreen)](https://www.r-pkg.org/pkg/jmotif)
 
-`jmotif` is an R package, with its core written in C++ through Rcpp, for time series
-discretization, discord (anomaly) discovery, and interpretable classification. It is
-released under GPL-2 and implements:
+`jmotif` is an R package for time series discretization, discord (anomaly) discovery and interpretable classification. Its core is C++, called through Rcpp. The package is released under [GPL-2.0-only](https://cran.r-project.org/web/licenses/GPL-2) and implements:
 
- * **[z-normalization](https://jmotif.github.io/sax-vsm_site/algorithm/znorm/)** of time series
- * **[PAA](https://github.com/jMotif/jmotif-R#20-piecewise-aggregate-approximation-ie-paa)** (Piecewise Aggregate Approximation)
- * **[SAX](https://github.com/jMotif/jmotif-R#30-sax-transform)** (Symbolic Aggregate approXimation)
- * **[HOT-SAX](https://github.com/jMotif/jmotif-R#70-hot-sax-algorithm-for-time-series-discord-discovery)**, exact time series discord discovery
- * **[VSM](https://github.com/jMotif/jmotif-R#52-tfidf-weighting)** (Vector Space Model) with `TF*IDF` weighting
- * **[SAX-VSM](https://github.com/jMotif/jmotif-R#50-sax-vsm-classifier)**, interpretable time series classification, and its parameter optimization
- * **[RePair](https://github.com/jMotif/jmotif-R#71-grammatical-inference-with-repair)**, grammatical inference
- * **[Rule density curve](https://github.com/jMotif/jmotif-R#80-rule-density-curve)**, approximate variable-length anomaly discovery based on grammatical compression (an approximation of [Kolmogorov complexity](https://en.wikipedia.org/wiki/Kolmogorov_complexity))
- * **[RRA](https://github.com/jMotif/jmotif-R#90-rare-rule-anomaly-algorithm)** (Rare Rule Anomaly), variable-length anomaly discovery based on grammatical compression, exact over its candidate subsequences
+ * **[z-normalization](#time-series-z-normalization)** of time series
+ * **[PAA](#piecewise-aggregate-approximation-paa)** (Piecewise Aggregate Approximation)
+ * **[SAX](#sax-transform)** (Symbolic Aggregate approXimation), also [via a sliding window](#sax-transform-via-sliding-window)
+ * **[HOT-SAX](#hot-sax-algorithm-for-time-series-discord-discovery)**, exact time series discord discovery
+ * **[VSM](#tfidf-weighting)** (Vector Space Model) with `TF*IDF` weighting
+ * **[SAX-VSM](#sax-vsm-classifier)**, interpretable time series classification, and its parameter optimization
+ * **[RePair](#grammatical-inference-with-repair)**, grammatical inference
+ * **[Rule density curve](#rule-density-curve)**, approximate variable-length anomaly discovery based on grammatical compression (an approximation of [Kolmogorov complexity](https://en.wikipedia.org/wiki/Kolmogorov_complexity))
+ * **[RRA](#rare-rule-anomaly-algorithm)** (Rare Rule Anomaly), variable-length anomaly discovery based on grammatical compression, exact over its candidate set
 
-**Also in:** Java ([SAX](https://github.com/jMotif/SAX)) · Python ([saxpy](https://pypi.org/project/saxpy/)) — related: [GI](https://github.com/jMotif/GI), [SAX-VSM](https://github.com/jMotif/sax-vsm_classic), [GrammarViz](https://github.com/GrammarViz2/grammarviz2_src), [conformance tests](https://github.com/jMotif/jmotif-conformance)
+**The jMotif SAX stack:** [jmotif-sax](https://github.com/jMotif/SAX) (Java: SAX, HOT-SAX, EMMA) · [jmotif-gi](https://github.com/jMotif/GI) (Java: Sequitur, RePair) · [sax-vsm](https://github.com/jMotif/sax-vsm_classic) (Java: SAX-VSM) · [GrammarViz](https://github.com/GrammarViz2/grammarviz2_src) (Java: GUI, RRA) · **jmotif-R** (R) · [saxpy](https://github.com/seninp/saxpy) (Python) · [jmotif-conformance](https://github.com/jMotif/jmotif-conformance) (shared tests)
+
+**Contents:** [Install](#install) · [Quick start](#quick-start) · [Tutorial](#tutorial) · [Conventions shared across implementations](#conventions-shared-across-implementations) · [Performance](#performance) · [Development](#development) · [References](#references) · [Citing this work](#citing-this-work)
 
 ## Install
 
-From CRAN (version 1.4.0):
+`jmotif` requires R 4.0.0 or newer. From CRAN (version 1.4.0):
 
 ```r
 install.packages("jmotif")
-```
-
-The development version, with any changes after 1.4.0 (see [NEWS.md](NEWS.md)), installs
-from GitHub:
-
-```r
-install.packages("remotes")
-remotes::install_github("jMotif/jmotif-R")
-```
-
-Installing from GitHub compiles the package's C++ code, so it needs a C++ toolchain: Rtools on Windows, the Xcode command line tools on macOS.
-
-The examples below also use these packages from CRAN:
-
-```r
-install.packages(c("ggplot2", "scales", "dplyr", "cvTools", "nloptr", "gridExtra"))
 ```
 
 Then load the package:
@@ -51,11 +35,48 @@ Then load the package:
 library(jmotif)
 ```
 
-Each example below runs on its own in a fresh R session after `library(jmotif)`.
+## Quick start
 
-## 1.0 Time series z-normalization
+From a series to a SAX word: PAA reduces an 8-point series to 3 values, and a 3-letter alphabet turns the values into letters (see [SAX transform](#sax-transform)).
 
-z-normalization (`znorm(ts, threshold)`) is a common preprocessing step in time series pattern mining (Goldin and Kanellakis [1]). It removes offset and scale, so that later steps compare the shape of the series. When the standard deviation of the series is below `threshold`, `znorm()` returns zeros instead, so that noise in a flat stretch is not amplified; jmotif-sax 2.1.0 (Java) does the same. `threshold` must be a finite number greater than 0: `znorm()`, and every function that takes `n_threshold`, stops with an error at 0, below 0, at `Inf`, at `NaN` or at `NA`.
+```r
+library(jmotif)
+
+y_paa3 = paa(c(-1, -2, -1, 0, 2, 1, 1, 0), 3)
+
+series_to_string(y_paa3, 3)
+# [1] "acc"
+
+series_to_chars(y_paa3, 3)
+# [1] "a" "c" "c"
+```
+
+HOT-SAX finds the five top discords of `ecg0606`, an ECG excerpt that ships with the package. The arguments are the window (100 points), the PAA size (4), the alphabet size (4), the z-normalization threshold (0.01) and the number of discords (5); see [HOT-SAX](#hot-sax-algorithm-for-time-series-discord-discovery).
+
+```r
+discords = find_discords_hotsax(ecg0606, 100, 4, 4, 0.01, 5, seed = 42)
+discords
+#   nn_distance position distance_calls
+# 1    5.279080      430          22412
+# 2    4.175756      318          28527
+# 3    2.392998     2080          34290
+# 4    2.375541       25          28379
+# 5    2.064930     1198          44096
+```
+
+## Tutorial
+
+Each example below runs on its own in a fresh R session after `library(jmotif)`. Some examples also use these packages from CRAN:
+
+```r
+install.packages(c("ggplot2", "scales", "dplyr", "cvTools", "nloptr", "gridExtra"))
+```
+
+### Time series z-normalization
+
+z-normalization (`znorm(ts, threshold)`) is a common preprocessing step in time series pattern mining (Goldin and Kanellakis [1]). It removes offset and scale, so that later steps compare the shape of the series.
+
+When the standard deviation of the series is below `threshold`, `znorm()` returns zeros instead, so that noise in a flat stretch is not amplified; jmotif-sax 2.1.0 does the same. `threshold`, like `n_threshold` in the other functions, must be a finite number greater than 0.
 
 ```r
 x = seq(0, pi*4, 0.02)
@@ -71,9 +92,9 @@ legend(0, -4, c("scaled sine wave","z-normalized wave"), lty=c(1,1), lwd=c(1,1),
 
 ![z-normalization of a scaled sine wave](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig_znorm.png)
 
-## 2.0 Piecewise Aggregate Approximation (i.e., PAA)
+### Piecewise Aggregate Approximation (PAA)
 
-PAA (`paa(ts, paa_num)`) reduces the dimensionality of a time series: it splits the series into equally sized segments and replaces each segment with the mean of its points. PAA is usually applied to a z-normalized series. The following example reduces an 8-point series to 3 points.
+PAA (`paa(ts, paa_num)`) [2] reduces the dimensionality of a time series: it splits the series into equally sized segments and replaces each segment with the mean of its points. PAA is usually applied to a z-normalized series. The following example reduces an 8-point series to 3 points.
 
 ```r
 y = c(-1, -2, -1, 0, 2, 1, 1, 0)
@@ -97,16 +118,16 @@ points(x=1+7/3*2+7/3/2,y=y_paa3[3],col="red",pch=23,lwd=5)
 
 ![PAA transform of an 8-points time series into 3 points](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig_paa83.png)
 
-## 3.0 SAX transform
+### SAX transform
 
-The SAX transform (`series_to_string(ts, a_size)`) discretizes a sequence of real values (time series points) into a sequence of symbols from a finite alphabet. Algorithms for discrete data can then be applied to continuous time series.
+The SAX transform (`series_to_string(ts, a_size)`) [3] discretizes a sequence of real values (time series points) into a sequence of symbols from a finite alphabet. Algorithms for discrete data can then be applied to continuous time series.
 
-SAX usually follows PAA. The result is a short symbolic representation that keeps much of the structure of the series and supports indexing in symbolic space. In practice, time series are z-normalized before PAA and SAX; this small example skips that step.
+SAX usually follows PAA. The result is a short symbolic representation that keeps much of the structure of the series. In practice, time series are z-normalized before PAA and SAX; this small example skips that step.
 
 The figure below shows the PAA+SAX procedure: the 8-point series from the previous section becomes a 3-point PAA representation, and a 3-letter alphabet turns the PAA values into letters. The code redraws the PAA plot and adds the breakpoints:
 
 ```r
-# the PAA plot from section 2.0
+# the PAA plot from the previous section
 y = c(-1, -2, -1, 0, 2, 1, 1, 0)
 y_paa3 = paa(y, 3)
 plot(y, type="l", col="blue", main="8-points time series, its PAA transform, and SAX breakpoints")
@@ -125,6 +146,8 @@ text(0.7, 0,"b",cex=2,col="magenta")
 text(0.7, 1,"c",cex=2,col="magenta")
 ```
 
+![SAX transform of an 8-point series: 3-letter words, 3-letter alphabet](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig_sax83.png)
+
 The SAX transform of the PAA values:
 
 ```r
@@ -137,15 +160,13 @@ series_to_chars(y_paa3, 3)
 # [1] "a" "c" "c"
 ```
 
-![an application of SAX transform (3 letters word size and 3 letters alphabet size) to an 8 points time series ](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig_sax83.png)
+### SAX transform via sliding window
 
-## 4.0 Time series SAX transform via sliding window
+SAX can also be applied to the subsequences extracted with a sliding window (`sax_via_window(ts, w_size, paa_size, a_size, nr_strategy, n_threshold)`). SAX-VSM uses this technique to convert a time series into a bag of words. The `nr_strategy` argument selects numerosity reduction: `"exact"` drops a word identical to the last word kept, `"mindist"` drops a word whose MINDIST to the last word kept is zero, and `"none"` keeps every word. Any other value is an error.
 
-SAX can also be applied to the subsequences extracted with a sliding window (`sax_via_window(ts, w_size, paa_size, a_size, nr_strategy, n_threshold)`). SAX-VSM uses this technique to convert a time series into a bag of words. The `nr_strategy` argument selects numerosity reduction: `"exact"` drops a word identical to the previous one, `"mindist"` drops a word whose MINDIST to the previous one is zero, and `"none"` keeps every word. Any other value is an error.
+Every SAX, word-bag and discord function imputes `NaN` and `NA` first, by the rule of jmotif-sax 2.1.0 and of saxpy 2.2.0 and later: a run of missing values is filled by a straight line between its neighbors, and leading or trailing ones take the nearest value. `interpolate_nan()` applies the rule on its own. `znorm()`, `paa()`, `subseries()` and the distance functions do not impute.
 
-Every function that takes a series imputes `NaN` and `NA` first, by the rule of jmotif-sax 2.1.0 (Java) and saxpy 2.2.0 (`interpolate_nan()`): a run of them is filled by a straight line between its neighbors, and leading or trailing ones take the nearest value. `znorm()` and `paa()` do not impute.
-
-When series of uneven length are padded with `NA`, the padding is imputed with the last value of each series and adds words. Instead, convert each series without its padding and add the counts. A series shorter than the window is an error, so leave it out:
+Do not pad series of uneven length with `NA`: the padding is imputed with the last value of each series and adds words. Convert each series without its padding and add the counts. A series shorter than the window is an error, so leave it out:
 
 ```r
 data("CBF")
@@ -160,9 +181,9 @@ sum(bag$counts)
 # [1] 395
 ```
 
-## 5.0 SAX-VSM classifier
+### SAX-VSM classifier
 
-The examples use the Cylinder-Bell-Funnel dataset from the [UCR time series archive](https://www.cs.ucr.edu/~eamonn/time_series_data/) (Saito, N.: *Local feature extraction and its application using a library of bases.* PhD thesis, Yale University (1994)). It has three classes and ships with `jmotif`:
+SAX-VSM [5] classifies time series with a vector space model [4] of SAX words. The examples use the Cylinder-Bell-Funnel dataset (Saito [9]) from the [UCR time series archive](https://www.cs.ucr.edu/~eamonn/time_series_data/). It has three classes and ships with `jmotif`:
 
 ```r
 # load Cylinder-Bell-Funnel data
@@ -181,9 +202,9 @@ str(CBF)
 #  $ data_test   : num [1:900, 1:128] -1.517 -0.703 -1.412 -0.955 -1.449 ...
 ```
 
-### 5.1 Pre-processing and bags of words construction
+#### Pre-processing and bags of words construction
 
-First, `manyseries_to_wordbag` turns each class of the training data into a bag of words: it z-normalizes each time series, converts it into SAX words, and adds the words to the bag. Each bag is a two-column data frame:
+First, `manyseries_to_wordbag` turns each class of the training data into a bag of words: it slides a window over each time series, z-normalizes each window, converts it into a SAX word, and adds the words to the bag. Each bag is a two-column data frame:
 
 ```r
 data("CBF")
@@ -210,12 +231,12 @@ head(cylinder)
 # 6 aacfee      1
 ```
 
-### 5.2 `TF*IDF` weighting
+#### `TF*IDF` weighting
 
-Next, `bags_to_tfidf` computes the `TF*IDF` weights. Its single argument is a list of word bags _named_ by class label. The result is a data frame of four variables: the words that matter in `TF*IDF` terms (those absent from at least one bag) and their weight for each class. The first lines of this and the following examples rebuild the bags from 5.1:
+Next, `bags_to_tfidf` computes the `TF*IDF` weights. Its single argument is a list of bags _named_ by class label. The result is a data frame with one row per word that is absent from at least one bag, and one weight column per class. The first lines of this and the following examples rebuild the bags:
 
 ```r
-# the bags from 5.1
+# the bags from the previous section
 data("CBF")
 w <- 60; p <- 6; a <- 6
 class_bag <- function(l) manyseries_to_wordbag(CBF[["data_train"]][CBF[["labels_train"]] == l,], w, p, a, "exact", 0.01)
@@ -240,7 +261,7 @@ Sorting the table shows which patterns contribute most to a class:
 ```r
 library(dplyr)
 
-# the tf*idf weights from 5.2
+# the tf*idf weights from the example above
 data("CBF")
 w <- 60; p <- 6; a <- 6
 class_bag <- function(l) manyseries_to_wordbag(CBF[["data_train"]][CBF[["labels_train"]] == l,], w, p, a, "exact", 0.01)
@@ -271,7 +292,7 @@ The weights can also be plotted on the data:
 library(ggplot2)
 library(scales)
 
-# the tf*idf weights from 5.2
+# the tf*idf weights from the example above
 data("CBF")
 w <- 60; p <- 6; a <- 6
 class_bag <- function(l) manyseries_to_wordbag(CBF[["data_train"]][CBF[["labels_train"]] == l,], w, p, a, "exact", 0.01)
@@ -314,18 +335,20 @@ ggplot(data=data.frame(x=c(1:length(sample)), y=sample, col=rescale(specificity)
     axis.ticks.y = element_blank())
 ```
 
-![interpretable time series representation](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig-weighted_funnel.png)
+The code draws the first figure below; the other two show the class-characteristic patterns of a bell and a cylinder series.
 
-![interpretable time series representation](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig-weighted_bell.png)
+![The funnel class-characteristic pattern](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig-weighted_funnel.png)
 
-![interpretable time series representation](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig-weighted_cylinder.png)
+![The bell class-characteristic pattern](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig-weighted_bell.png)
 
-### 5.3 SAX-VSM classification
+![The cylinder class-characteristic pattern](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig-weighted_cylinder.png)
 
-The weighted patterns and the cosine similarity classify unlabeled data. `cosine_sim` takes a list of two elements: the bag-of-words representation of the input time series (built with `series_to_wordbag`) and the `TF*IDF` weights table from the previous step:
+#### SAX-VSM classification
+
+SAX-VSM assigns a series to the class whose `TF*IDF` vector has the highest cosine similarity to the bag of words of the series. `cosine_sim` takes a list of two elements: the bag of the series (from `series_to_wordbag`) and the `TF*IDF` table:
 
 ```r
-# the tf*idf weights from 5.2
+# the tf*idf weights from the previous section
 data("CBF")
 w <- 60; p <- 6; a <- 6
 class_bag <- function(l) manyseries_to_wordbag(CBF[["data_train"]][CBF[["labels_train"]] == l,], w, p, a, "exact", 0.01)
@@ -357,7 +380,7 @@ which((labels_test != labels_predicted))
 
 With these parameters SAX-VSM classifies all 900 test series correctly.
 
-## 6.0 SAX-VSM discretization parameters optimization
+#### SAX-VSM discretization parameters optimization
 
 The discretization parameters can be optimized with third-party packages: [nloptr](https://cran.r-project.org/package=nloptr) implements the DIRECT algorithm, and [cvTools](https://cran.r-project.org/package=cvTools) builds the cross-validation folds:
 
@@ -449,7 +472,7 @@ S <- directL(cverror, c(10,2,2), c(120,60,12),
 
 The optimization prints:
 
-```
+```text
 [1] "65 31 7  ->  0.666666666666667"
 [1] "65 31 7  ->  0.666666666666667"
 [1] "65 31 7  ->  0.666666666666667"
@@ -479,7 +502,7 @@ Current value of objective function:  0
 Current value of controls: 65 11.66667 3.666667
 ```
 
-For the point (28, 31, 7) the PAA size exceeds the window size, so `cverror` returns 1 without printing a line. `S` now holds the best SAX parameters found in 10 DIRECT iterations. Use them to classify the test data:
+DIRECT also evaluated (28, 31, 7); there the PAA size exceeds the window size, so `cverror` returned 1 without printing a line. `S` now holds the best SAX parameters found in 10 DIRECT iterations. Use them to classify the test data:
 
 ```r
 # the parameters DIRECT found above: round(S$par) is 65, 12, 4
@@ -531,11 +554,11 @@ plot(data_test[589,], type="l")
 plot(data_test[860,], type="l")
 ```
 
-Three of the 900 test series are misclassified, one from each class.
+Three of the 900 test series are misclassified, one from each class. `maxeval = 10` keeps this search short; the parameters of the previous section (w = 60, p = 6, a = 6) misclassify none.
 
-## 7.0 HOT-SAX algorithm for time series discord discovery
+### HOT-SAX algorithm for time series discord discovery
 
-Given a time series _T_, its subsequence _C_ is a *discord* if it has the largest Euclidean distance to its nearest non-self match. A discord is the subsequence that differs most from all other subsequences of the series, so it captures the most unusual subsequence.
+A *discord* is the subsequence of a time series whose nearest neighbor is farthest away: it has the largest Euclidean distance to its nearest non-self match, the closest subsequence that does not overlap it. The methods below report discords as anomalies.
 
 The package includes the `ecg0606` dataset, an excerpt of record sele0606 from the [PhysioNet QT Database](https://physionet.org/content/qtdb/1.0.0/). The raw data was extracted with the WFDB `rdsamp` utility:
 
@@ -543,13 +566,13 @@ The package includes the `ecg0606` dataset, an excerpt of record sele0606 from t
 rdsamp -r sele0606 -f 120.000 -l 60.000 -p -c | sed -n '701,3000p' >0606.csv
 ```
 
-The excerpt holds 15 heartbeats:
+The packaged series has 2,299 points, one fewer than the 2,300 lines that this `sed` range selects. The excerpt holds 15 heartbeats:
 
 ![ECG0606 data](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/ecg0606.png)
 
-The third heartbeat in this excerpt is the known anomaly from the HOT-SAX paper (Keogh, Lin, and Fu [6]). The authors searched for anomalies **shorter than a regular heartbeat**, following cardiologist Dr. Helga Van Herle: irregularities can appear at scales well below one beat. Figure 13 in the paper illustrates the pattern:
+The third heartbeat in this excerpt is the known anomaly from the HOT-SAX paper (Keogh, Lin, and Fu [6]). The authors searched for anomalies shorter than a regular heartbeat, following cardiologist Dr. Helga Van Herle: irregularities can appear at scales well below one beat. The image below is Figure 14 of the paper, a zoom-in of its Figure 13:
 
-![ECG0606 clusters](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/demo-ecg0606_cluster.png)
+![Figure 14 of the HOT-SAX paper: a zoom-in of the ECG, and its ST waves clustered](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/demo-ecg0606_cluster.png)
 
 The package has two discord discovery implementations: brute-force search (with an early-abandoning distance) and HOT-SAX. Both find the same discords; HOT-SAX needs far fewer distance computations:
 
@@ -572,16 +595,7 @@ discords
 # 5    2.064930     1198          44096
 ```
 
-The `nn_distance` and `position` values are deterministic. The HOT-SAX `distance_calls` counts depend on its randomized search order: without `seed` they vary from run to run, and `seed = 42` makes them repeat. The order does not depend on the C++ library, so the seeded counts are the same on Linux and macOS. On a desktop machine the brute-force search takes about 0.6 s and HOT-SAX about 0.08 s:
-
-```r
-system.time(find_discords_brute_force(ecg0606, 100, 5))
-#    user  system elapsed
-#   0.620   0.000   0.622
-system.time(find_discords_hotsax(ecg0606, 100, 4, 4, 0.01, 5))
-#    user  system elapsed
-#   0.083   0.000   0.084
-```
+The `nn_distance` and `position` values are deterministic. The HOT-SAX `distance_calls` counts depend on its randomized search order: without `seed` they vary from run to run, and `seed = 42` makes them repeat. The order does not depend on the C++ library, so the seeded counts are the same on Linux and macOS. The run times of the two searches are under [Performance](#performance).
 
 The discords are sorted by the nearest neighbor distance, so the best discord is the first one, at 430:
 
@@ -592,17 +606,15 @@ lines(x=c(discords[1,2]:(discords[1,2]+100)),
     y=ecg0606[discords[1,2]:(discords[1,2]+100)], col="red")
 ```
 
-![ECG0606 clusters](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/ecg0606_discord.png)
+![ECG0606 with the top discord in red](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/ecg0606_discord.png)
 
-### 7.1 Grammatical inference with RePair
+### Grammatical inference with RePair
 
 RePair is a dictionary-based compression method proposed by Larsson and Moffat in 1999 [7]. Unlike Sequitur, RePair is an *off-line algorithm*: it needs the whole input sequence before it builds a grammar. Like Sequitur, it is a grammar-based compressor that finds a compact grammar generating the text. The algorithm is simple and decompresses fast.
 
-RePair repeats one pairing step: it finds the most frequent pair of symbols in the input sequence and replaces it with a new symbol, until every pair appears only once.
+RePair repeats one pairing step: it finds the most frequent pair of symbols (digram) in the input sequence and replaces it with a new symbol, until every pair appears only once.
 
-The authors note that having to hold the whole message in memory is not a real disadvantage against online compressors: an incremental dictionary-based algorithm keeps an equally large message in memory as part of its dictionary.
-
-Here is a RePair grammar for an input string that contains an anomaly (`xxx`). No grammar rule includes the anomalous terminal symbol.
+The table shows the RePair grammar of a string with one anomalous word, `xxx`. Only the top-level rule R0 contains `xxx`; none of R1 to R4 covers it.
 
 ```text
 Grammar rule        Expanded grammar rule                        Occurrence in R0
@@ -613,13 +625,13 @@ R3 -> R2 cba        abc abc cba cba                              0-3, 6-9
 R4 -> R3 bac        abc abc cba cba bac                          0-4, 6-10
 ```
 
-The RePair implementation in `jmotif`:
+`str_to_repair_grammar()` builds the grammar:
 
 ```r
 grammar <- str_to_repair_grammar("abc abc cba cba bac xxx abc abc cba cba bac")
 ```
 
-returns a list with one element per grammar rule. For example, the first rule of the grammar (the second list element):
+It returns a list with one element per grammar rule, R0 first. The second element is R1:
 
 ```r
 grammar <- str_to_repair_grammar("abc abc cba cba bac xxx abc abc cba cba bac")
@@ -632,13 +644,13 @@ str(grammar[[2]])
 #  $ rule_interval_ends  : num [1:2] 1 7
 ```
 
-RePair is lossless: decompressing R0 reproduces the input, and R0 has no repeated digram. The occurrences of a digram are replaced left to right, as in Java GI, so in a run such as `a a a` the first pair becomes the rule. When several digrams tie for the most frequent, the one whose leftmost occurrence comes first is replaced first; saxpy 2.2.0 does the same, and on the same input the two build the same grammar. Java GI 2.1.1 (jmotif-gi, the release GrammarViz uses) breaks such ties in hash-table order, so on inputs with ties its rule numbering, and even its rule count, can differ from R's and saxpy's; treat `rule_name` as local to one implementation.
+RePair is lossless: decompressing R0 reproduces the input, and R0 has no repeated digram. The occurrences of a digram are replaced left to right, so in a run such as `a a a` the first pair becomes the rule. When several digrams tie for the most frequent, the one whose leftmost occurrence comes first is replaced first. [Conventions shared across implementations](#conventions-shared-across-implementations) compares these rules with those of saxpy and jmotif-gi.
 
-## 8.0 Rule density curve
+### Rule density curve
 
-SAX makes string algorithms available for pattern mining in time series. In [8] we showed that grammatical compression (i.e., algorithmic complexity) helps to find recurrent and anomalous patterns.
+SAX makes string algorithms available for pattern mining in time series. Senin et al. [8] showed that grammatical compression helps to find recurrent and anomalous patterns.
 
-`jmotif` uses the RePair [7] grammar to build the rule density curve, which gives a fast approximate anomaly discovery. This example plots the same ECG0606 dataset and builds the rule density curve from its RePair grammar:
+The rule density curve counts, at each point of the series, the rule intervals of the RePair [7] grammar that cover it; a low count marks a candidate anomaly. This example plots `ecg0606` and builds its curve:
 
 ```r
 library(ggplot2)
@@ -705,15 +717,26 @@ p2
 grid.arrange(p1, p2, ncol=1)
 ```
 
+The code prints the global minimum of the curve, points 1 to 31, and draws the red marker there. The curve is 0 at these points: no rule interval covers the start of the series, and this stretch is not the anomaly. Away from the first and last 100 points, the curve falls to its lowest value, 1, at 41 points between 440 and 482, inside the top HOT-SAX discord (430 to 530).
+
+The figure below is not the plot this code draws: its title reads (w=100,p=6,a=6), its upper panel shows the anomalous heartbeat in red, and its red marker lies at about 445 to 475.
+
 ![RePair rules density](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/ecg_0606_repair_density.png)
 
-## 9.0 Rare Rule Anomaly algorithm
+### Rare Rule Anomaly algorithm
 
-RRA (Rare Rule Anomaly) [8] extends HOT-SAX with grammatical compression (i.e., algorithmic, or Kolmogorov, complexity). HOT-SAX takes as input the subsequences that a sliding window extracts from the time series; RRA takes the subsequences that correspond to grammar rules. The grammar comes from a grammatical inference algorithm, run on the tokens that SAX discretization with a sliding window produces (the HOT-SAX input). `jmotif` uses RePair for the grammatical inference.
+RRA [8] extends HOT-SAX with grammatical compression. HOT-SAX takes as input the subsequences that a sliding window extracts from the time series; RRA takes the subsequences that correspond to grammar rules. `jmotif` infers the grammar with RePair from the SAX words of the sliding window.
 
 A grammar rule consists of terminal and non-terminal tokens, so the subsequences that correspond to rules vary in length. The grammatical inference algorithm compresses digrams (pairs of sliding-window subsequences), so RRA usually gets far fewer input subsequences than HOT-SAX. This reduces the number of distance calls in the outer and inner loops of the search.
 
-RRA also orders the outer loop differently: it visits the rule subsequences in order of their rule's frequency, the number of times the rule occurs in the grammar, least frequent first. A rule that occurs rarely marks a pattern that compresses poorly, the likely anomaly. The exclusion zone of a subsequence from `start` to `end` runs from `max(0, start - length)` up to `end`, which it does not include. A rule subsequence is a candidate only if a subsequence of its own length starts outside its zone; without one its nearest neighbor would have another length, and its distance would come from resampling alone. A run of points that no rule covers (a zero-coverage run) is a candidate if it is at least `max(2, paa_size)` points long; the same-length condition does not apply to it. Every subsequence remains a neighbor of the candidates.
+RRA also orders the outer loop differently: it visits the rule subsequences in order of their rule's frequency, the number of times the rule occurs in the grammar, least frequent first. A rule that occurs rarely marks a pattern that compresses poorly, the likely anomaly. The candidates are chosen as follows:
+
+ * The exclusion zone of a subsequence from `start` to `end` runs from `max(0, start - length)` up to `end`, which it does not include.
+ * A rule subsequence is a candidate only if a subsequence of its own length starts outside its zone; without one its nearest neighbor would have another length, and its distance would come from resampling alone.
+ * A run of points that no rule covers (a zero-coverage run) is a candidate if it is at least `max(2, paa_size)` points long; the same-length condition does not apply to it.
+ * Any rule subsequence or uncovered run that starts outside the zone, candidate or not, can be a candidate's nearest neighbor.
+
+The four top RRA discords of `ecg0606`:
 
 ```r
 discords <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 4)
@@ -725,11 +748,53 @@ discords
 # 4       9  1197 1298    101  0.02336558          30861
 ```
 
-RRA compares **z-normalized** subsequences (it keys on shape, like HOT-SAX and the GrammarViz RRA), so on `ecg0606` it reports the same primary anomaly region as HOT-SAX (whose discord starts at 430) and the saxpy and Java implementations: its top discord spans 431-532. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance.
+RRA compares z-normalized subsequences, as HOT-SAX and the GrammarViz RRA do. On `ecg0606` its top discord spans 431 to 532, the region that HOT-SAX (whose discord starts at 430), saxpy and GrammarViz also report. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance.
 
-The search is exact over its candidates: the discords and their `nn_distance` equal those of an exhaustive search over the same candidates, and do not depend on the visit order (`seed`) or on `span_cache_mb`; only `distance_calls` does. Up to 1.3.3 the search could miss the nearest neighbor and overstate `nn_distance`. Results differ between implementations through their candidates: GrammarViz builds its grammar with Java GI 2.1.1, whose RePair breaks ties between equally frequent digrams in another order, so its rules, and with them its discords and distances, can differ from R's.
+RRA is exact over its candidate set; the candidates come from the grammar, so RRA can miss a discord that brute force finds. The discords and their `nn_distance` equal those of an exhaustive search over the same candidates and do not depend on the visit order (`seed`); only `distance_calls` depends on it.
 
-**Memory vs speed.** The search compares the same grammar spans many times, so it caches each z-normalized span for the whole search. `span_cache_mb` caps the cache (default 256 MiB). The cap is a ceiling, not an allocation: the cache grows only to what the search needs, about 2 KiB per series point. When the cap is reached, new spans are computed on every call. `0` disables the cache and `Inf` removes the cap. The results are identical for every setting; only time and memory change. On `dutch_power_demand` (n = 35,040):
+Prefer `"none"` numerosity reduction with RRA. With `"exact"` or `"mindist"` it can report a short stretch at the start or end of the series as a discord, and its results can differ from GrammarViz's. Such a stretch is a run of points that no rule covers. It arises in two ways: a rule interval ends at the first window of its last word (see [Conventions shared across implementations](#conventions-shared-across-implementations)), and a word that RePair leaves outside every rule covers nothing. The second applies to `"none"` too: on `ecg0606` with w = 100, p = 8, a = 8 and `"none"`, the top discord is the first 31 points.
+
+`span_cache_mb` caps the cache of z-normalized spans that the search keeps (default 256 MiB). It changes time and memory, not results; the measurements are under [Performance](#memory-vs-speed-the-rra-span-cache).
+
+## Conventions shared across implementations
+
+jmotif-R, [saxpy](https://github.com/seninp/saxpy) 2.2.0 and later, and [jmotif-sax](https://github.com/jMotif/SAX) 2.1.0 share these conventions, so z-normalization, PAA, SAX, HOT-SAX, and brute-force discord search agree to floating-point precision:
+
+  * z-normalization divides by the **population** standard deviation (`n`), the Matrix Profile / MASS convention, so each window has variance 1, as SAX's equiprobable breakpoints assume;
+  * PAA uses fractional segment boundaries;
+  * a value exactly on a breakpoint maps to the symbol **above** the cut;
+  * HOT-SAX, brute force, and RRA compare z-normalized subsequences; HOT-SAX and brute force break distance ties by the lowest index, so their results do not depend on the search order;
+  * a discord whose nearest-neighbor distance is below `1e-9` is round-off between copies of one pattern, so HOT-SAX, brute force, and RRA do not report it and stop the search there;
+  * `NaN` and `NA` are imputed by linear interpolation before any other work (`interpolate_nan()`), with the same arithmetic, so the imputed values agree bit for bit; an infinite value is an error, raised before any imputation.
+
+RePair replaces digrams left to right and breaks ties by first occurrence in jmotif-R, in saxpy 2.2.0 and later, and in [jmotif-gi](https://github.com/jMotif/GI) 2.2.0, the release GrammarViz 3.1.0 bundles. On five test strings the three build the same grammar (measured 2026-12-18 with saxpy 2.4.0). jmotif-gi 2.1.1 and earlier broke ties in hash-table order, so on inputs with ties their rule numbering, and their rule count, can differ; with those releases, treat `rule_name` as local to one implementation. `rule_string` holds the right-hand side of a rule in jmotif-R and jmotif-gi, and the rule's own name in saxpy.
+
+One difference from jmotif-gi remains. Under `"exact"` and `"mindist"` numerosity reduction, jmotif-R and saxpy end a rule interval at the first window of the rule's last word; jmotif-gi 2.2.0 ends it at the last window that word stands for. Rule intervals differ there, and RRA's candidates, discords and distances can differ with them. With `"none"` their rule intervals agree.
+
+SAX-VSM uses `log(1 + tf)` term frequency and natural-log IDF, `log(N / df)`, in jmotif-R, saxpy, and [sax-vsm](https://github.com/jMotif/sax-vsm_classic); all three classify 900 of 900 Cylinder-Bell-Funnel test series correctly at w=60, p=8, a=6 (`"exact"` numerosity reduction; the tutorial uses p=6).
+
+jmotif-R adopted these conventions in 1.3.0 and 1.4.0. Both releases changed some outputs, so SAX words and discord positions can differ from earlier releases; see [NEWS.md](NEWS.md). The shared test cases live in [jmotif-conformance](https://github.com/jMotif/jmotif-conformance). With the versions that suite tested on 2026-12-18 (jmotif-R 1.4.0, saxpy 2.4.0, GrammarViz 3.1.0), the three implementations report identical spans in all eight of its RRA cases; in one case none finds a discord.
+
+## Performance
+
+### HOT-SAX against brute force
+
+On a desktop machine the brute-force search for five discords in `ecg0606` takes about 0.6 s and HOT-SAX about 0.08 s:
+
+```r
+system.time(find_discords_brute_force(ecg0606, 100, 5))
+#    user  system elapsed
+#   0.620   0.000   0.622
+system.time(find_discords_hotsax(ecg0606, 100, 4, 4, 0.01, 5))
+#    user  system elapsed
+#   0.083   0.000   0.084
+```
+
+### Memory vs speed: the RRA span cache
+
+The RRA search compares the same grammar spans many times, so it caches each z-normalized span for the whole search. `span_cache_mb` caps the cache (default 256 MiB). The cache grows as the search needs and never beyond the cap; when the cap is reached, new spans are computed on every call. `0` disables the cache and `Inf` removes the cap. The results are identical for every setting; only time and memory change.
+
+With 1.4.0 the full cache takes about 2.4 KiB per series point: 82 MiB on `dutch_power_demand` (n = 35,040). The table below was measured on that series with `jmotif` 1.3.3 on 2026-12-04, when the full cache took about 64 MiB there:
 
 <!-- span-budget:start -->
 | `span_cache_mb` | search time |
@@ -743,60 +808,53 @@ The search is exact over its candidates: the discords and their `nn_distance` eq
 _Generated 2026-12-04 14:38 UTC by `Rscript tools/span_budget.R --data <dutch_power_demand.txt> --update-readme` (jmotif 1.3.3 (d946aab), R version 4.6.2 (2026-10-29), AMD Ryzen 9 5950X 16-Core Processor; best of 5)._
 <!-- span-budget:end -->
 
-On very long series the cache gains less: on a 537k-point ECG an uncapped cache raised peak memory from 588 MiB to 1.9 GiB for a 3.5% speedup. The default cap keeps memory bounded there.
+On very long series the cache gains less: with 1.3.3, on a 537k-point ECG, an uncapped cache raised peak memory from 588 MiB to 1.9 GiB for a 3.5% speedup. The default cap keeps memory bounded there.
 
-## Cross-implementation alignment
+## Development
 
-The R/C++ code, [saxpy](https://github.com/seninp/saxpy) 2.2.0 and the Java [SAX](https://github.com/jMotif/SAX) library (jmotif-sax) 2.1.0 share these conventions, so z-normalization, PAA, SAX, HOT-SAX, and brute-force discord search agree to floating-point precision:
+The development version, with any changes after 1.4.0 (see [NEWS.md](NEWS.md)), installs from GitHub:
 
-  * z-normalization divides by the **population** standard deviation (`n`), the Matrix Profile / MASS convention, so each window has variance 1, as SAX's equiprobable breakpoints assume;
-  * PAA uses fractional segment boundaries;
-  * a value exactly on a breakpoint maps to the symbol **above** the cut;
-  * HOT-SAX, brute force, and RRA compare z-normalized subsequences; HOT-SAX and brute force break distance ties by the lowest index, so their results do not depend on the search order;
-  * a discord whose nearest-neighbor distance is below `1e-9` is round-off between copies of one pattern, so HOT-SAX, brute force, and RRA do not report it and stop the search there;
-  * `NaN` and `NA` are imputed by linear interpolation before any other work (`interpolate_nan()`), with the same arithmetic, so the imputed values agree bit for bit.
+```r
+install.packages("remotes")
+remotes::install_github("jMotif/jmotif-R")
+```
 
-RRA agrees with the other implementations on the discord region but not always on the exact distance (see [9.0](#90-rare-rule-anomaly-algorithm)). SAX-VSM uses `log(1 + tf)` term frequency and natural-log IDF, `log(N / df)`, in R, saxpy, and the Java `sax-vsm_classic`; all three classify 900 of 900 Cylinder-Bell-Funnel test series correctly at w=60, p=8, a=6 (`"exact"` numerosity reduction). RePair rule numbering, and on inputs with ties the rules themselves, can differ between implementations (see [7.1](#71-grammatical-inference-with-repair)), and RRA's candidates with them.
+Installing from GitHub compiles the package's C++ code, so it needs a C++ toolchain: Rtools on Windows, the Xcode command line tools on macOS.
 
-Release 1.3.0 introduced the population standard deviation, the breakpoint rule and the z-normalized HOT-SAX and brute-force search, and fixed the last segment of the fractional PAA; 1.4.0 added the 1e-9 tolerance and the imputation. Both releases changed some outputs, so SAX words and discord positions can differ from earlier releases; see [NEWS.md](NEWS.md). The shared test cases live in [jmotif-conformance](https://github.com/jMotif/jmotif-conformance).
+The tests are in `tests/testthat`; `R CMD check` runs them.
 
-## What's new
+Latest release: **1.4.0** (2026-12-07)
 
-**1.4.0**:
-
-* `NaN` imputation, the SAX breakpoints and the 1e-9 discord tolerance follow jmotif-sax 2.1.0 and saxpy 2.2.0, and flat windows z-normalize to zeros, as in jmotif-sax. RePair grammars and RRA results change; RRA reports a rule interval only if an interval of its length starts outside its exclusion zone.
+* `NaN` imputation, the SAX breakpoints and the `1e-9` discord tolerance follow jmotif-sax 2.1.0 and saxpy 2.2.0, and flat windows z-normalize to zeros, as in jmotif-sax. RePair grammars and RRA results change; RRA reports a rule interval only if an interval of its length starts outside its exclusion zone.
 * Invalid arguments are errors that name the argument, and the discord searches warn when they find no discord.
 * Rcpp moves from Depends to Imports.
 
-The full release history is in [NEWS.md](NEWS.md). The audit evidence behind 1.4.0, with numbers and reproductions, is in [notes/audit-2026-12.md](https://github.com/jMotif/jmotif-R/blob/master/notes/audit-2026-12.md).
+The full release history is in [NEWS.md](NEWS.md); the audit evidence behind 1.4.0, with numbers and reproductions, is in [notes/audit-2026-12.md](https://github.com/jMotif/jmotif-R/blob/master/notes/audit-2026-12.md).
 
 ## References
 
-[1] Dina Goldin and Paris Kanellakis,
-[*On similarity queries for time-series data: Constraint specification and implementation*](https://doi.org/10.1007/3-540-60299-2_9),
-In Principles and Practice of Constraint Programming – CP ’95, pages 137–153. (1995)
+[1] Goldin, D.Q., Kanellakis, P.C., *On similarity queries for time-series data: Constraint specification and implementation*, Principles and Practice of Constraint Programming — CP '95, Lecture Notes in Computer Science 976, 137–153, 1995. https://doi.org/10.1007/3-540-60299-2_9
 
-[2] Keogh, E., Chakrabarti, K., Pazzani, M., & Mehrotra, S.,
-[*Dimensionality reduction for fast similarity search in large time series databases*](https://scholar.google.fr/scholar?cluster=12943037197327240079&hl=en&as_sdt=0,5&as_vis=1),
-Knowledge and information Systems, 3(3), 263-286. (2001)
+[2] Keogh, E., Chakrabarti, K., Pazzani, M., Mehrotra, S., *Dimensionality Reduction for Fast Similarity Search in Large Time Series Databases*, Knowledge and Information Systems, 3(3), 263–286, 2001. https://doi.org/10.1007/PL00011669
 
-[3] Lonardi, S., Lin, J., Keogh, E., & Patel, P.,
-[*Finding motifs in time series*](https://scholar.google.com/scholar?cluster=9053042128452360340&hl=en&as_sdt=0,5), In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
+[3] Lin, J., Keogh, E., Lonardi, S., Patel, P., *Finding Motifs in Time Series*, 2nd Workshop on Temporal Data Mining, at the 8th ACM SIGKDD International Conference on Knowledge Discovery and Data Mining, Edmonton, Alberta, Canada, 2002. https://web.archive.org/web/2021/http://cs.gmu.edu/~jessica/Lin_motif.pdf
 
-[4] Salton, G., Wong, A., Yang., C., [*A vector space model for automatic indexing*](https://doi.org/10.1145/361219.361220), Commun. ACM 18, 11, 613–620, 1975.
+[4] Salton, G., Wong, A., Yang, C.S., *A vector space model for automatic indexing*, Communications of the ACM, 18(11), 613–620, 1975. https://doi.org/10.1145/361219.361220
 
-[5] Senin Pavel and Malinchik Sergey,
-[*SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.*](https://scholar.google.fr/citations?view_op=view_citation&citation_for_view=pVTcEd8AAAAJ:5nxA0vEk-isC),
-Data Mining (ICDM), 2013 IEEE 13th International Conference on, pp.1175,1180, 7-10 Dec. 2013.
+[5] Senin, P., Malinchik, S., *SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model*, 2013 IEEE 13th International Conference on Data Mining, 1175–1180, 2013. https://doi.org/10.1109/ICDM.2013.52
 
-[6] Keogh, E., Lin, J., Fu, A.,
-[*HOT SAX: Efficiently finding the most unusual time series subsequence*](https://www.cs.ucr.edu/~eamonn/HOT%20SAX%20%20long-ver.pdf),
-In Proc. ICDM (2005)
+[6] Keogh, E., Lin, J., Fu, A., *HOT SAX: Efficiently Finding the Most Unusual Time Series Subsequence*, Fifth IEEE International Conference on Data Mining (ICDM'05), 226–233, 2005. https://doi.org/10.1109/ICDM.2005.79
 
-[7] N.J. Larsson and A. Moffat. [*Offline dictionary-based compression.*](https://doi.org/10.1109/dcc.1999.755679), In Data Compression Conference, 1999.
+[7] Larsson, N.J., Moffat, A., *Offline dictionary-based compression*, Proceedings DCC'99 Data Compression Conference, 296–305, 1999. https://doi.org/10.1109/DCC.1999.755679
 
-[8] Pavel Senin, Jessica Lin , Xing Wang, Tim Oates, Sunil Gandhi, Arnold P. Boedihardjo, Crystal Chen, Susan Frankenstein, [*Time series anomaly discovery with grammar-based compression.*](https://openproceedings.org/2015/conf/edbt/paper-155.pdf), In Proc. of The International Conference on Extending Database Technology, EDBT 15.
+[8] Senin, P., Lin, J., Wang, X., Oates, T., Gandhi, S., Boedihardjo, A.P., Chen, C., Frankenstein, S., *Time series anomaly discovery with grammar-based compression*, Proceedings of the 18th International Conference on Extending Database Technology (EDBT), 481–492, 2015. https://doi.org/10.5441/002/edbt.2015.42
+
+[9] Saito, N., *Local feature extraction and its application using a library of bases*, PhD thesis, Yale University, 1994.
 
 ## Citing this work
 
-RRA was proposed in [8]. The R port supports our later work on SAX parameter optimization in [GrammarViz 3.0](https://doi.org/10.1145/3051126); if you use `jmotif`, please cite it: Senin, P., Lin, J., Wang, X., Oates, T., Gandhi, S., Boedihardjo, A.P., Chen, C., Frankenstein, S., [*GrammarViz 3.0: Interactive Discovery of Variable-Length Time Series Patterns*](https://github.com/csdl/techreports/blob/master/techreports/2017/17-04/17-04.pdf), ACM Trans. Knowl. Discov. Data, February 2018. [[BibTeX]](https://raw.githubusercontent.com/jMotif/SAX/master/citation.bib)
+If you use `jmotif`, please cite the GrammarViz 3.0 paper, whose work on SAX parameter optimization this package supports:
+
+Senin, P., Lin, J., Wang, X., Oates, T., Gandhi, S., Boedihardjo, A.P., Chen, C., Frankenstein, S., *GrammarViz 3.0: Interactive Discovery of Variable-Length Time Series Patterns*, ACM Transactions on Knowledge Discovery from Data, 12(1), 1–28, 2018. https://doi.org/10.1145/3051126 ([preprint](https://github.com/csdl/techreports/blob/master/techreports/2017/17-04/17-04.pdf); [BibTeX](https://raw.githubusercontent.com/jMotif/SAX/master/citation.bib), in the jmotif-sax repository)
+
+RRA was proposed in [8].
