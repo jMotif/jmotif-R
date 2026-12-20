@@ -733,8 +733,9 @@ RRA also orders the outer loop differently: it visits the rule subsequences in o
 
  * The exclusion zone of a subsequence from `start` to `end` runs from `max(0, start - length)` up to `end`, which it does not include.
  * A rule subsequence is a candidate only if a subsequence of its own length starts outside its zone; without one its nearest neighbor would have another length, and its distance would come from resampling alone.
- * A run of points that no rule covers (a zero-coverage run) is a candidate if it is at least `max(2, paa_size)` points long; the same-length condition does not apply to it.
- * Any rule subsequence or uncovered run that starts outside the zone, candidate or not, can be a candidate's nearest neighbor.
+ * A rule subsequence starts at the first window of the rule's first word and ends with the last window of its last word. Under `"exact"` and `"mindist"` a word stands for the windows from its own up to the one before the next word's, and the series' last word for the windows up to the end of the series.
+ * A run of points that no rule covers (a zero-coverage run) is a candidate if it is at least `max(2, paa_size)` points long, and, if it starts at the first point or reaches the last one, at least `w_size` points long; the same-length condition does not apply to it.
+ * Any rule subsequence, candidate or not, and any uncovered run that is a candidate, can be a candidate's nearest neighbor if it starts outside the zone.
 
 The four top RRA discords of `ecg0606`:
 
@@ -752,7 +753,7 @@ RRA compares z-normalized subsequences, as HOT-SAX and the GrammarViz RRA do. On
 
 RRA is exact over its candidate set; the candidates come from the grammar, so RRA can miss a discord that brute force finds. The discords and their `nn_distance` equal those of an exhaustive search over the same candidates and do not depend on the visit order (`seed`); only `distance_calls` depends on it.
 
-Prefer `"none"` numerosity reduction with RRA. With `"exact"` or `"mindist"` it can report a short stretch at the start or end of the series as a discord, and its results can differ from GrammarViz's. Such a stretch is a run of points that no rule covers. It arises in two ways: a rule interval ends at the first window of its last word (see [Conventions shared across implementations](#conventions-shared-across-implementations)), and a word that RePair leaves outside every rule covers nothing. The second applies to `"none"` too: on `ecg0606` with w = 100, p = 8, a = 8 and `"none"`, the top discord is the first 31 points.
+A zero-coverage run at the start or end of the series arises where RePair leaves the first or last words outside every rule, under any numerosity reduction. Shorter than the window, it is no candidate: compared with longer subsequences resampled to its length, it looks far from everything and can rank as the top discord. On `ecg0606` with w = 100, p = 8, a = 8 and `"none"`, no rule covers the first 31 points, and the top discord is 378 to 479.
 
 `span_cache_mb` caps the cache of z-normalized spans that the search keeps (default 256 MiB). It changes time and memory, not results; the measurements are under [Performance](#memory-vs-speed-the-rra-span-cache).
 
@@ -769,7 +770,7 @@ jmotif-R, [saxpy](https://github.com/seninp/saxpy) 2.2.0 and later, and [jmotif-
 
 RePair replaces digrams left to right and breaks ties by first occurrence in jmotif-R, in saxpy 2.2.0 and later, and in [jmotif-gi](https://github.com/jMotif/GI) 2.2.0, the release GrammarViz 3.1.0 bundles. On five test strings the three build the same grammar (measured 2026-12-18 with saxpy 2.4.0). jmotif-gi 2.1.1 and earlier broke ties in hash-table order, so on inputs with ties their rule numbering, and their rule count, can differ; with those releases, treat `rule_name` as local to one implementation. `rule_string` holds the right-hand side of a rule in jmotif-R and jmotif-gi, and the rule's own name in saxpy.
 
-One difference from jmotif-gi remains. Under `"exact"` and `"mindist"` numerosity reduction, jmotif-R and saxpy end a rule interval at the first window of the rule's last word; jmotif-gi 2.2.0 ends it at the last window that word stands for. Rule intervals differ there, and RRA's candidates, discords and distances can differ with them. With `"none"` their rule intervals agree.
+Under `"exact"` and `"mindist"` numerosity reduction, jmotif-R after 1.4.0 and jmotif-gi 2.2.0 end a rule interval at the last window that the rule's last word stands for; jmotif-R 1.4.0 and saxpy 2.4.0 and earlier end it at the first window of that word. Rule intervals differ there, and RRA's candidates, discords and distances can differ with them. With `"none"` the three agree on rule intervals.
 
 SAX-VSM uses `log(1 + tf)` term frequency and natural-log IDF, `log(N / df)`, in jmotif-R, saxpy, and [sax-vsm](https://github.com/jMotif/sax-vsm_classic); all three classify 900 of 900 Cylinder-Bell-Funnel test series correctly at w=60, p=8, a=6 (`"exact"` numerosity reduction; the tutorial uses p=6).
 

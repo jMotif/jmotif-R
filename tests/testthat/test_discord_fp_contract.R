@@ -44,11 +44,14 @@ test_that("HOT-SAX returns Java's discord and NN distance on near-tied windows",
 })
 
 # walk14 (a random walk, 400 points, window 20) has no near tie: a build that fuses
-# keeps the discords where they are but changes the last bits of both NN distances,
-# to 0x1.27a939cc36a6cp+2 in brute force and 0x1.b61220c4cf2d9p-3 in RRA (Apple clang
-# and gcc 15 on arm64, gcc on x86-64 with FMA). The three cases above keep their NN
-# bits when fused, and none of them calls RRA.
-test_that("brute force and RRA return the unfused NN distance on walk14", {
+# keeps brute force's discord where it is but changes the last bits of its NN distance,
+# to 0x1.27a939cc36a6cp+2 (Apple clang and gcc 15 on arm64, gcc on x86-64 with FMA).
+# 1.4.0's RRA discord, 0-6, had 0x1.b61220c4cf2d9p-3 on those builds (unfused ...dbp-3);
+# 0-6 is a start stretch shorter than the window and no longer a candidate. RRA now
+# reports 256-277, 1.4.0's second discord, with the same bits as 1.4.0; its value on a
+# fused build is not yet measured. The three cases above keep their NN bits when fused,
+# and none of them calls RRA.
+test_that("brute force returns the unfused NN distance on walk14, RRA its pinned one", {
   ts <- fp_contract_series("walk14")
   expect_length(ts, 400)
   bf <- find_discords_brute_force(ts, 20, 1, 0.01)
@@ -56,8 +59,8 @@ test_that("brute force and RRA return the unfused NN distance on walk14", {
   expect_identical(bf$nn_distance[1], as.numeric("0x1.27a939cc36a6dp+2"),
                    info = sprintf("%a", bf$nn_distance[1]))
   rra <- find_discords_rra(ts, 20, 4, 4, "none", 0.01, 1, 0)
-  expect_equal(rra$start[1], 0)
-  expect_equal(rra$end[1], 6)
-  expect_identical(rra$nn_distance[1], as.numeric("0x1.b61220c4cf2dbp-3"),
+  expect_equal(rra$start[1], 256)
+  expect_equal(rra$end[1], 277)
+  expect_identical(rra$nn_distance[1], as.numeric("0x1.7b11c20fe3af2p-3"),
                    info = sprintf("%a", rra$nn_distance[1]))
 })

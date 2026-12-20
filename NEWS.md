@@ -1,3 +1,26 @@
+# jmotif (development version)
+
+## Results change
+
+* Under "exact" and "mindist" numerosity reduction, an RRA rule interval ends with
+  the last window its last word stands for, as in jmotif-gi 2.2.0; it used to end
+  with that word's first window. An interval that ends with the series' last word
+  reaches the end of the series. Under "none" a word stands for one window, and this
+  rule changes nothing (#75).
+* Under every strategy, "none" included, a run of points that no rule covers and
+  that starts at the first point or reaches the last one is an RRA candidate only if
+  it is at least `w_size` points long. Results change where such a run is at least
+  `max(2, paa_size)` points long and shorter than `w_size`: the discord at that run
+  disappears, or another candidate wins because its nearest neighbor was the run.
+  On `ecg0606` with w 100, p 8, a 8 and "none", the top discord moves from the first
+  31 points to 378-479 (#75).
+* With either change, the `nn_distance` and `distance_calls` of the remaining
+  discords can change, and RRA can return fewer discords or none. RRA reports a rule
+  interval only if an interval of its length starts outside its exclusion zone; under
+  "exact" and "mindist" the longer intervals vary more in length, so fewer qualify:
+  `set.seed(136); x <- cumsum(rnorm(800))` with w 100, p 3, a 3 and "exact"
+  gave the 5 discords asked for and now gives none (#75).
+
 # jmotif 1.4.0
 
 In this section, jmotif-sax and saxpy mean jmotif-sax 2.1.0 and saxpy 2.2.0.
