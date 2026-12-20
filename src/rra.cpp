@@ -181,6 +181,16 @@ void span_values(const std::vector<double>& ts, int start, int end, int len,
   }
 }
 
+// The end (exclusive) of the series span that token t stands for, as jmotif-gi 2.2.0
+// GIUtils.toTimeSeriesInterval. Under numerosity reduction token t stands for the run
+// of windows indexes[t] .. indexes[t + 1] - 1, the last token for the windows up to the
+// last one, so its span ends with the last window of that run. Without numerosity
+// reduction the run is one window, and the span ends at indexes[t] + w_size.
+int token_run_end(const std::vector<int>& indexes, int t, int ts_size, int w_size) {
+  int last_window = (t + 1 < (int) indexes.size()) ? indexes[t + 1] - 1 : ts_size - w_size;
+  return last_window + w_size;
+}
+
 } // namespace
 
 // The spans of one find_discords_rra call. RRA compares the same grammar
@@ -386,7 +396,7 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
       // Rcout << "0.0\n";
       int start = indexes->at(it->first);
       // Rcout << "0.1" << start << "\n";
-      int end = indexes->at(it->second) + w_size;
+      int end = token_run_end(*indexes, it->second, ts->size(), w_size);
       if ((start < markStart || start >= markEnd) && compared.emplace(start, end).second) {
         // Rcout << "    examining a candidate at " << start << "-" <<
          // end << std::endl;
@@ -547,12 +557,150 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
   return res;
 }
 
+// The zero-coverage candidates (rule_id -1) of a coverage curve, in series order.
+std::vector<rule_interval> zero_coverage_runs(const std::vector<int>& coverage,
+                                              int paa_size, int w_size) {
+  std::vector<rule_interval> runs;
+  int start = -1;
+  bool in_interval = false;
+
+  // Fix-1 (cross-impl port from the saxpy sibling, commit 822503b): SKIP
+  // DEGENERATE zero-coverage runs shorter than a single PAA segment.
+  //
+  // WHAT: only emit a synthetic rule_id == -1 candidate when the uncovered
+  // stretch is at least min_uncovered = max(2, paa_size) points long. A run of
+  // length 1 (or any sub-paa_size span) is shorter than one PAA segment, so it
+  // is not a discoverable variable-length subsequence -- there is nothing for
+  // the RRA NN search to legitimately rank as a discord there. A common trigger
+  // is position 0 when RePair leaves the first SAX word as a bare terminal in
+  // R0, leaving a single uncovered point.
+  //
+  // WHY: (a) sub-PAA-segment non-discoverability (above), and (b) cross-impl
+  // CONSISTENCY with the saxpy port, which already skips these (saxpy/rra.py,
+  // min_uncovered = max(2, paa_size)). In saxpy the run is also numerically
+  // pathological: _fast_znorm mean-centers a length-1 span to [0.0], making its
+  // distance 0 to *everything*, which both fabricates a spurious nn=0 "discord"
+  // and poisons the early-abandon best-so-far, inflating distance calls ~20x
+  // (ECG308 100,4,4: saxpy 479,346 calls with the fix). jmotif-R 1.3.3 and
+  // earlier kept a span below the threshold raw, so a length-1 span had a NONZERO
+  // distance. Such a span now maps to zeros, as in jmotif-sax, and only the
+  // minimum below keeps length-1 spans out.
+  // On the ECG308 100,4,4 row we benchmarked the degenerate span was NOT the
+  // winning discord -- but it CAN win on other rows: an A/B build comparison
+  // found the C++ original (no Fix-1) reporting rule_id == -1, [0,1) (length 1)
+  // as its #1 discord at ecg 100,1,2 and at a seed-99 random walk 100,4,4
+  // (nonzero nn ~0.22, non-catastrophic but still a meaningless 1-point span).
+  // So Fix-1 does change the result on those rows -- in the INTENDED direction,
+  // removing the meaningless top "discord" and surfacing the real ones. Where it
+  // was not already winning, this just removes a meaningless extra candidate; in
+  // neither case is it fixing a poisoned search. The perf delta is therefore
+  // expected to be modest (possibly neutral on rows with no short run) and is to
+  // be MEASURED, not assumed.
+  //
+  // Java GrammarViz applies the same minimum: RRAIntervalBuilder drops zero runs
+  // shorter than GrammarVizAnomaly.minUncoveredGapLength(paaSize) =
+  // max(2, paaSize). (Older GrammarViz versions kept every run, including
+  // length 1.)
+  //
+  // Signedness: the loop counter i is unsigned and start is int, so compute the
+  // run length as a signed int (run_len = (int)i - start) before comparing, to
+  // avoid an unsigned-promotion comparison.
+  int min_uncovered = std::max(2, paa_size);
+  // A stretch that touches a series end (starts at 0 or reaches the last point) must
+  // also be at least a window long. A short uncovered end stretch, compared with longer
+  // spans resampled to its length, looks far from everything and can rank as the top discord.
+  int min_uncovered_end = std::max(min_uncovered, w_size);
+
+  for (unsigned i = 0; i < coverage.size(); i++) {
+    if (0 == coverage[i] && !in_interval) {
+      start = i;
+      in_interval = true;
+    }
+    if (coverage[i] > 0 && in_interval) {
+
+      int run_len = (int) i - start;
+      if (run_len >= (start == 0 ? min_uncovered_end : min_uncovered)) {
+
+        rule_interval ri;
+        // Zero-coverage stretch: no grammar rule covers it. cover = 0 makes these
+        // sort FIRST (rarest-first) -- an uncovered span is maximally anomalous.
+        // This matches the authoritative Java GrammarViz exactly: getZeroIntervals
+        // builds them as `new RuleInterval(id, start, i, 0)` (coverage == 0,
+        // GrammarVizAnomaly.java:933). NOTE this INTENTIONALLY diverges from the
+        // saxpy port and from this file's previous post-pass, which both ranked
+        // zero spans by their OWN occurrence count (len(zero_rule.intervals));
+        // cover = 0 pushes them ahead of every count>=1 rule instead.
+        ri.cover = 0;
+        ri.start = start;
+        ri.end=i;
+        ri.rule_id=-1;
+
+        // NOTE: this interval was previously push_back'd TWICE, duplicating every
+        // zero-coverage candidate in the search list -- inflating the candidate
+        // set and wasting distance calls on an identical interval. Insert once.
+        runs.push_back(ri);
+
+        // Rcout << " zero coverage from " << start << " to " << i << std::endl;
+      }
+
+      // The run always closes when coverage turns positive, whether or not it
+      // qualified above -- mirrors saxpy, where `in_interval = False` sits
+      // OUTSIDE the `if i - start >= min_uncovered:` length guard.
+      in_interval = false;
+    }
+  }
+
+  // a run that reaches the end of the series is a candidate too
+  // (GrammarVizAnomaly.getZeroIntervals emits [start, length))
+  if (in_interval && (int) coverage.size() - start >= min_uncovered_end) {
+    rule_interval ri;
+    ri.cover = 0;
+    ri.start = start;
+    ri.end = coverage.size();
+    ri.rule_id = -1;
+    runs.push_back(ri);
+  }
+  return runs;
+}
+
+// Internal, for tests/testthat/test_rra_run_end.R: the span ends find_discords_rra
+// gives each token, for given 0-based ascending token positions. The input is trusted
+// (test-only), so it is not checked.
+// [[Rcpp::export(".rra_run_ends")]]
+IntegerVector rra_run_ends(std::vector<int> indexes, int ts_size, int w_size) {
+  IntegerVector ends(indexes.size());
+  for (int t = 0; t < (int) indexes.size(); t++) {
+    ends[t] = token_run_end(indexes, t, ts_size, w_size);
+  }
+  return ends;
+}
+
+// Internal, for tests/testthat/test_rra_run_end.R: the zero-coverage candidates
+// find_discords_rra takes from a given coverage curve. The input is trusted (test-only),
+// so it is not checked.
+// [[Rcpp::export(".rra_zero_runs")]]
+Rcpp::DataFrame rra_zero_runs(std::vector<int> coverage, int paa_size, int w_size) {
+  std::vector<rule_interval> runs = zero_coverage_runs(coverage, paa_size, w_size);
+  IntegerVector start(runs.size()), end(runs.size());
+  for (size_t i = 0; i < runs.size(); i++) {
+    start[i] = runs[i].start;
+    end[i] = runs[i].end;
+  }
+  return Rcpp::DataFrame::create(Named("start") = start, Named("end") = end);
+}
+
 //' Finds a discord with RRA (Rare Rule Anomaly) algorithm.
 //' Usually works the best with higher than that for HOT-SAX sizes of discretization parameters
 //' (i.e., PAA and Alphabet sizes).
 //'
 //' The candidates are the intervals of the grammar rules and the runs of at least
-//' \code{max(2, paa_size)} points that no rule covers (\code{rule_id} -1). The exclusion zone of a candidate from \code{start}
+//' \code{max(2, paa_size)} points that no rule covers (\code{rule_id} -1); a run that
+//' starts at the first point or reaches the last one must also be at least
+//' \code{w_size} points long. A rule interval starts at its first word's window and
+//' ends with the last window its last word stands for: under "exact" and "mindist"
+//' numerosity reduction a word stands for the windows from its own up to the one before
+//' the next word's, and an interval that ends with the series' last word reaches the end
+//' of the series. The exclusion zone of a candidate from \code{start}
 //' to \code{end} (\code{end} not included) is \code{[start - (end - start), end)}; its
 //' nearest neighbor is the closest interval, of any length, that starts outside that
 //' zone, with the longer of the two resampled to the shorter length. A rule interval is
@@ -711,7 +859,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
       // start and end here is for the string tokens, not for time series points
       //
       int start = indexes[t_start];
-      int end = indexes[t_end] + w_size;
+      int end = token_run_end(indexes, t_end, ts.size(), w_size);
       // Rcout << start << "_" << end << std::endl;
       // Rcout << " * rule interval " << start << " " << end << std::endl;
       for(int i=start; i<end; ++i){ // rule coverage
@@ -731,103 +879,8 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
     }
   }
 
-  // we need to examine the coverage curve for continous zero intervals and mark those
-  //
-  int start = -1;
-  bool in_interval = false;
-
-  // Fix-1 (cross-impl port from the saxpy sibling, commit 822503b): SKIP
-  // DEGENERATE zero-coverage runs shorter than a single PAA segment.
-  //
-  // WHAT: only emit a synthetic rule_id == -1 candidate when the uncovered
-  // stretch is at least min_uncovered = max(2, paa_size) points long. A run of
-  // length 1 (or any sub-paa_size span) is shorter than one PAA segment, so it
-  // is not a discoverable variable-length subsequence -- there is nothing for
-  // the RRA NN search to legitimately rank as a discord there. A common trigger
-  // is position 0 when RePair leaves the first SAX word as a bare terminal in
-  // R0, leaving a single uncovered point.
-  //
-  // WHY: (a) sub-PAA-segment non-discoverability (above), and (b) cross-impl
-  // CONSISTENCY with the saxpy port, which already skips these (saxpy/rra.py,
-  // min_uncovered = max(2, paa_size)). In saxpy the run is also numerically
-  // pathological: _fast_znorm mean-centers a length-1 span to [0.0], making its
-  // distance 0 to *everything*, which both fabricates a spurious nn=0 "discord"
-  // and poisons the early-abandon best-so-far, inflating distance calls ~20x
-  // (ECG308 100,4,4: saxpy 479,346 calls with the fix). jmotif-R 1.3.3 and
-  // earlier kept a span below the threshold raw, so a length-1 span had a NONZERO
-  // distance. Such a span now maps to zeros, as in jmotif-sax, and only the
-  // minimum below keeps length-1 spans out.
-  // On the ECG308 100,4,4 row we benchmarked the degenerate span was NOT the
-  // winning discord -- but it CAN win on other rows: an A/B build comparison
-  // found the C++ original (no Fix-1) reporting rule_id == -1, [0,1) (length 1)
-  // as its #1 discord at ecg 100,1,2 and at a seed-99 random walk 100,4,4
-  // (nonzero nn ~0.22, non-catastrophic but still a meaningless 1-point span).
-  // So Fix-1 does change the result on those rows -- in the INTENDED direction,
-  // removing the meaningless top "discord" and surfacing the real ones. Where it
-  // was not already winning, this just removes a meaningless extra candidate; in
-  // neither case is it fixing a poisoned search. The perf delta is therefore
-  // expected to be modest (possibly neutral on rows with no short run) and is to
-  // be MEASURED, not assumed.
-  //
-  // Java GrammarViz applies the same minimum: RRAIntervalBuilder drops zero runs
-  // shorter than GrammarVizAnomaly.minUncoveredGapLength(paaSize) =
-  // max(2, paaSize). (Older GrammarViz versions kept every run, including
-  // length 1.)
-  //
-  // Signedness: the loop counter i is unsigned and start is int, so compute the
-  // run length as a signed int (run_len = (int)i - start) before comparing, to
-  // avoid an unsigned-promotion comparison.
-  int min_uncovered = std::max(2, paa_size);
-
-  for (unsigned i = 0; i < coverage_array.size(); i++) {
-    if (0 == coverage_array[i] && !in_interval) {
-      start = i;
-      in_interval = true;
-    }
-    if (coverage_array[i] > 0 && in_interval) {
-
-      int run_len = (int) i - start;
-      if (run_len >= min_uncovered) {
-
-        rule_interval ri;
-        // Zero-coverage stretch: no grammar rule covers it. cover = 0 makes these
-        // sort FIRST (rarest-first) -- an uncovered span is maximally anomalous.
-        // This matches the authoritative Java GrammarViz exactly: getZeroIntervals
-        // builds them as `new RuleInterval(id, start, i, 0)` (coverage == 0,
-        // GrammarVizAnomaly.java:933). NOTE this INTENTIONALLY diverges from the
-        // saxpy port and from this file's previous post-pass, which both ranked
-        // zero spans by their OWN occurrence count (len(zero_rule.intervals));
-        // cover = 0 pushes them ahead of every count>=1 rule instead.
-        ri.cover = 0;
-        ri.start = start;
-        ri.end=i;
-        ri.rule_id=-1;
-
-        // NOTE: this interval was previously push_back'd TWICE, duplicating every
-        // zero-coverage candidate in the search list -- inflating the candidate
-        // set and wasting distance calls on an identical interval. Insert once.
-        intervals.push_back(ri);
-
-        // Rcout << " zero coverage from " << start << " to " << i << std::endl;
-      }
-
-      // The run always closes when coverage turns positive, whether or not it
-      // qualified above -- mirrors saxpy, where `in_interval = False` sits
-      // OUTSIDE the `if i - start >= min_uncovered:` length guard.
-      in_interval = false;
-    }
-  }
-
-  // a run that reaches the end of the series is a candidate too
-  // (GrammarVizAnomaly.getZeroIntervals emits [start, length))
-  if (in_interval && (int) coverage_array.size() - start >= min_uncovered) {
-    rule_interval ri;
-    ri.cover = 0;
-    ri.start = start;
-    ri.end = coverage_array.size();
-    ri.rule_id = -1;
-    intervals.push_back(ri);
-  }
+  std::vector<rule_interval> zero_runs = zero_coverage_runs(coverage_array, paa_size, w_size);
+  intervals.insert(intervals.end(), zero_runs.begin(), zero_runs.end());
 
   // Rank the candidate intervals "rarest first" so the early-abandoning NN
   // search builds a strong best-so-far distance quickly.
@@ -838,7 +891,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   // saxpy port. We reuse the `cover` field (and the existing sort_intervals
   // comparator, left.cover < right.cover) to carry the frequency, so a small
   // count sorts first. The frequency is now set on each interval at
-  // construction time (see the build loop above and the zero-coverage block),
+  // construction time (see the build loop above and zero_coverage_runs),
   // so no separate pass is needed here -- the comparator just reads the
   // pre-set field, exactly as the Java reference does
   // (RRAImplementation.findBestDiscordForIntervals sorts on getCoverage()).

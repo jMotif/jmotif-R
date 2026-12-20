@@ -27,13 +27,11 @@ test_that("RRA compares zero-coverage runs in series coordinates", {
 })
 
 test_that("RRA considers a zero-coverage run at the end of the series", {
-  # seed 17: the uncovered tail [294, 300) is the top discord. (Seed 16's tail
-  # [287, 300) was until RePair substituted left to right; it now gives 111-142, as
-  # GrammarViz does.)
-  set.seed(17)
+  # seed 1: the uncovered tail [245, 300) is the top discord
+  set.seed(1)
   ts <- cumsum(rnorm(300))
-  rra_matches_reference(ts, 30, 4, 4, "none")
-  expect_equal(find_discords_rra(ts, 30, 4, 4, "none", 0.01, 1L, seed = 1L)$end, 300L)
+  rra_matches_reference(ts, 10, 6, 6, "none")
+  expect_equal(find_discords_rra(ts, 10, 6, 6, "none", 0.01, 1L, seed = 1L)$end, 300L)
 
   # a sine wave with a random-walk tail (seed 3 now gives rule 13 at 198-444, as GrammarViz,
   # whose driver drops a tail run, does)
@@ -45,14 +43,29 @@ test_that("RRA considers a zero-coverage run at the end of the series", {
   expect_equal(d$end, 600L)
 })
 
+test_that("RRA drops a tail shorter than the window", {
+  # seed 17's tail [294, 300) at w 30 was the top discord until a tail shorter than the
+  # window was dropped; the top discord is now R18's 125-156 (literal rounded to 12 digits)
+  set.seed(17)
+  ts <- cumsum(rnorm(300))
+  rra_matches_reference(ts, 30, 4, 4, "none")
+  d <- find_discords_rra(ts, 30, 4, 4, "none", 0.01, 1L, seed = 1L)
+  expect_identical(c(d$rule_id, d$start, d$end), c(18L, 125L, 156L))
+  expect_equal(d$nn_distance, 0.151887706605, tolerance = 1e-9)
+})
+
 test_that("RRA does not report a discord without a nearest neighbour", {
-  # the only rule's interval had no neighbour outside its exclusion band, and
-  # was reported with nn_distance = DBL_MAX
-  set.seed(6)
-  ts <- cumsum(rnorm(40))
-  d <- find_discords_rra(ts, 10, 4, 4, "none", 0.01, 3L, seed = 1L)
+  # the uncovered run 141-300 has no interval outside its exclusion band [0, 300); a
+  # candidate without a neighbour used to be reported with nn_distance = DBL_MAX. (Seed 6,
+  # 40 points, gives no discord since its start stretch of 7 points is no candidate.)
+  set.seed(7)
+  ts <- cumsum(rnorm(300))
+  iv <- rra_candidates(ts, 10, 6, 6, "none")
+  expect_true(any(iv$start == 141L & iv$end == 300L & !iv$rule))
+  d <- find_discords_rra(ts, 10, 6, 6, "none", 0.01, 3L, seed = 1L)
+  expect_equal(nrow(d), 3L)
   expect_true(all(d$nn_distance < .Machine$double.xmax))
-  rra_matches_reference(ts, 10, 4, 4, "none")
+  rra_matches_reference(ts, 10, 6, 6, "none")
 })
 
 test_that("RRA imputes an NA in the first window", {

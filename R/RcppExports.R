@@ -146,12 +146,26 @@ str_to_repair_grammar <- function(str) {
     .Call('_jmotif_str_to_repair_grammar', PACKAGE = 'jmotif', str)
 }
 
+.rra_run_ends <- function(indexes, ts_size, w_size) {
+    .Call('_jmotif_rra_run_ends', PACKAGE = 'jmotif', indexes, ts_size, w_size)
+}
+
+.rra_zero_runs <- function(coverage, paa_size, w_size) {
+    .Call('_jmotif_rra_zero_runs', PACKAGE = 'jmotif', coverage, paa_size, w_size)
+}
+
 #' Finds a discord with RRA (Rare Rule Anomaly) algorithm.
 #' Usually works the best with higher than that for HOT-SAX sizes of discretization parameters
 #' (i.e., PAA and Alphabet sizes).
 #'
 #' The candidates are the intervals of the grammar rules and the runs of at least
-#' \code{max(2, paa_size)} points that no rule covers (\code{rule_id} -1). The exclusion zone of a candidate from \code{start}
+#' \code{max(2, paa_size)} points that no rule covers (\code{rule_id} -1); a run that
+#' starts at the first point or reaches the last one must also be at least
+#' \code{w_size} points long. A rule interval starts at its first word's window and
+#' ends with the last window its last word stands for: under "exact" and "mindist"
+#' numerosity reduction a word stands for the windows from its own up to the one before
+#' the next word's, and an interval that ends with the series' last word reaches the end
+#' of the series. The exclusion zone of a candidate from \code{start}
 #' to \code{end} (\code{end} not included) is \code{[start - (end - start), end)}; its
 #' nearest neighbor is the closest interval, of any length, that starts outside that
 #' zone, with the longer of the two resampled to the shorter length. A rule interval is

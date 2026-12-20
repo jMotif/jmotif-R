@@ -91,6 +91,32 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// rra_run_ends
+IntegerVector rra_run_ends(std::vector<int> indexes, int ts_size, int w_size);
+RcppExport SEXP _jmotif_rra_run_ends(SEXP indexesSEXP, SEXP ts_sizeSEXP, SEXP w_sizeSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< std::vector<int> >::type indexes(indexesSEXP);
+    Rcpp::traits::input_parameter< int >::type ts_size(ts_sizeSEXP);
+    Rcpp::traits::input_parameter< int >::type w_size(w_sizeSEXP);
+    rcpp_result_gen = Rcpp::wrap(rra_run_ends(indexes, ts_size, w_size));
+    return rcpp_result_gen;
+END_RCPP
+}
+// rra_zero_runs
+Rcpp::DataFrame rra_zero_runs(std::vector<int> coverage, int paa_size, int w_size);
+RcppExport SEXP _jmotif_rra_zero_runs(SEXP coverageSEXP, SEXP paa_sizeSEXP, SEXP w_sizeSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< std::vector<int> >::type coverage(coverageSEXP);
+    Rcpp::traits::input_parameter< int >::type paa_size(paa_sizeSEXP);
+    Rcpp::traits::input_parameter< int >::type w_size(w_sizeSEXP);
+    rcpp_result_gen = Rcpp::wrap(rra_zero_runs(coverage, paa_size, w_size));
+    return rcpp_result_gen;
+END_RCPP
+}
 // find_discords_rra
 Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size, int a_size, CharacterVector nr_strategy, double n_threshold, int discords_num, int seed, double span_cache_mb);
 RcppExport SEXP _jmotif_find_discords_rra(SEXP seriesSEXP, SEXP w_sizeSEXP, SEXP paa_sizeSEXP, SEXP a_sizeSEXP, SEXP nr_strategySEXP, SEXP n_thresholdSEXP, SEXP discords_numSEXP, SEXP seedSEXP, SEXP span_cache_mbSEXP) {
@@ -355,6 +381,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_jmotif_find_discords_hotsax", (DL_FUNC) &_jmotif_find_discords_hotsax, 7},
     {"_jmotif_paa", (DL_FUNC) &_jmotif_paa, 2},
     {"_jmotif_str_to_repair_grammar", (DL_FUNC) &_jmotif_str_to_repair_grammar, 1},
+    {"_jmotif_rra_run_ends", (DL_FUNC) &_jmotif_rra_run_ends, 3},
+    {"_jmotif_rra_zero_runs", (DL_FUNC) &_jmotif_rra_zero_runs, 3},
     {"_jmotif_find_discords_rra", (DL_FUNC) &_jmotif_find_discords_rra, 9},
     {"_jmotif_series_to_wordbag", (DL_FUNC) &_jmotif_series_to_wordbag, 6},
     {"_jmotif_manyseries_to_wordbag", (DL_FUNC) &_jmotif_manyseries_to_wordbag, 6},

@@ -1,7 +1,9 @@
 # Exhaustive reference for the top RRA discord, built from exported functions only.
 # Candidates are the grammar rule intervals plus the zero-coverage runs (including
 # a run that reaches the end of the series), all in series coordinates, as in
-# GrammarViz. The nearest neighbour of a candidate is the closest interval whose
+# GrammarViz. A rule interval ends with the last window its last word stands for, as in
+# jmotif-gi 2.2.0. A zero-coverage run is a candidate if it is at least max(2, paa)
+# points long, and at least a window long if it starts at 0 or reaches the end. The nearest neighbour of a candidate is the closest interval whose
 # start lies outside [start - length, end). A rule interval is a candidate only if an
 # interval of its length starts outside that zone; zero-coverage runs always are.
 #
@@ -18,10 +20,13 @@ rra_candidates <- function(ts, w, p, a, nr, thr = 0.01) {
   pos <- pos[ord]
   words <- unlist(sax)[ord]
   g <- str_to_repair_grammar(paste(words, collapse = " "))
+  # each word stands for the windows from its own up to the one before the next word's;
+  # the last word for those up to the last window, length(ts) - w
+  last_window <- c(pos[-1] - 1L, length(ts) - w)
   iv <- data.frame(start = integer(), end = integer(), rule = logical())
   for (r in g[-1]) {
     s <- pos[r$rule_interval_starts + 1]
-    e <- pos[r$rule_interval_ends + 1] + w
+    e <- last_window[r$rule_interval_ends + 1] + w
     iv <- rbind(iv, data.frame(start = s, end = e, rule = TRUE))
   }
   cover <- integer(length(ts))
@@ -31,7 +36,9 @@ rra_candidates <- function(ts, w, p, a, nr, thr = 0.01) {
   runs <- rle(cover == 0)
   ends <- cumsum(runs$lengths)
   starts <- ends - runs$lengths
-  zero <- runs$values & runs$lengths >= max(2, p)
+  # a run at either end of the series must also be a window long
+  at_end <- starts == 0 | ends == length(ts)
+  zero <- runs$values & runs$lengths >= ifelse(at_end, max(2, p, w), max(2, p))
   rbind(iv, data.frame(start = starts[zero], end = ends[zero], rule = rep(FALSE, sum(zero))))
 }
 
