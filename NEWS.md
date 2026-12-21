@@ -21,6 +21,21 @@
   `set.seed(136); x <- cumsum(rnorm(800))` with w 100, p 3, a 3 and "exact"
   gave the 5 discords asked for and now gives none (#75).
 
+## New features
+
+* `str_to_sequitur_grammar()` infers a Sequitur grammar from a string of tokens and
+  returns it in the form of `str_to_repair_grammar()`. For the same tokens it gives
+  the grammar of jmotif-gi 2.2.0: the same rules, rule names and occurrences. As in
+  jmotif-gi, a grammar can contain the same digram twice (see the README), and a
+  token that contains `R`, `$` or a backslash, or is an integer of 100000 or more,
+  is an error.
+* `find_discords_rra()` has a new last argument `grammar`: `"repair"`, the default,
+  or `"sequitur"`, which is what GrammarViz uses by default. With `"sequitur"` the
+  discords are GrammarViz's for the same settings. With `"repair"` the results are
+  those of a call without the argument.
+* `DESCRIPTION` credits Eibe Frank and Manfred Lerner for the Java Sequitur of
+  jmotif-gi, which `src/sequitur.cpp` ports.
+
 # jmotif 1.4.0
 
 In this section, jmotif-sax and saxpy mean jmotif-sax 2.1.0 and saxpy 2.2.0.

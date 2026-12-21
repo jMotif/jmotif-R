@@ -208,6 +208,10 @@ str_to_repair_grammar <- function(str) {
 #' to what the search needs. When it is full, stored spans are still reused and
 #' new ones are computed on every call. \code{0} disables the cache and
 #' \code{Inf} removes the cap. The results are identical for every setting.
+#' @param grammar the grammar whose rules give the candidates: "repair" (the default) or
+#' "sequitur", one string in lower case. Any other value is an error. "sequitur" is
+#' GrammarViz's default and gives GrammarViz's discords for the same settings;
+#' \code{rule_id} is then a rule of \code{\link{str_to_sequitur_grammar}}.
 #' @useDynLib jmotif
 #' @export
 #' @references Senin Pavel and Malinchik Sergey,
@@ -218,8 +222,8 @@ str_to_repair_grammar <- function(str) {
 #' plot(ecg0606, type = "l", col = "cornflowerblue", main = "ECG 0606")
 #' lines(x=c(discords[1,2]:(discords[1,2]+100)),
 #'    y=ecg0606[discords[1,2]:(discords[1,2]+100)], col="red")
-find_discords_rra <- function(series, w_size, paa_size, a_size, nr_strategy, n_threshold = 0.01, discords_num = 3L, seed = -1L, span_cache_mb = 256) {
-    .Call('_jmotif_find_discords_rra', PACKAGE = 'jmotif', series, w_size, paa_size, a_size, nr_strategy, n_threshold, discords_num, seed, span_cache_mb)
+find_discords_rra <- function(series, w_size, paa_size, a_size, nr_strategy, n_threshold = 0.01, discords_num = 3L, seed = -1L, span_cache_mb = 256, grammar = "repair") {
+    .Call('_jmotif_find_discords_rra', PACKAGE = 'jmotif', series, w_size, paa_size, a_size, nr_strategy, n_threshold, discords_num, seed, span_cache_mb, grammar)
 }
 
 #' Converts a single time series into a bag of words.
@@ -426,6 +430,44 @@ sax_via_window <- function(ts, w_size, paa_size, a_size, nr_strategy, n_threshol
 #' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 sax_by_chunking <- function(ts, paa_size, a_size, n_threshold) {
     .Call('_jmotif_sax_by_chunking', PACKAGE = 'jmotif', ts, paa_size, a_size, n_threshold)
+}
+
+#' Runs Sequitur on a string.
+#'
+#' The grammar is the one jmotif-gi 2.2.0 (Java) infers from the same tokens, in the form
+#' of \code{\link{str_to_repair_grammar}}. Two things differ from a RePair grammar. Rules
+#' are numbered breadth first from R0: R1 is the first rule R0 names, and a rule can name a
+#' rule with a higher number. The right-hand side of a rule can hold more than two
+#' tokens.
+#'
+#' The grammar expands to the input. As in jmotif-gi, and unlike the Sequitur of the
+#' reference below, it can hold the same digram twice and, on rare inputs, a rule that is
+#' named once.
+#'
+#' @param str the input string, tokens separated by single spaces. A leading space, a
+#' trailing space, or two spaces in a row delimit an empty token, as in
+#' \code{\link{str_to_repair_grammar}}; jmotif-gi skips it. A token that contains "R",
+#' "$" or a backslash, or is an integer of 100000 or more, is an error: jmotif-gi
+#' reserves such tokens for rule names. The position in the error message is the token's
+#' 0-based position in the input, empty tokens counted.
+#' @return A list with one element per grammar rule, R0 first. Each element is a list:
+#' \describe{
+#'   \item{rule_name}{the rule's name, "R0", "R1", ...}
+#'   \item{rule_string}{the right-hand side: tokens and rule names, such as "a R2 d R2"}
+#'   \item{expanded_rule_string}{the right-hand side with every rule name expanded to
+#'     terminals}
+#'   \item{rule_interval_starts}{the 0-based token positions in the input where the rule
+#'     occurs, inside other rules included, in ascending order; -1 for R0}
+#'   \item{rule_interval_ends}{the positions of the last token of each occurrence}
+#' }
+#' @useDynLib jmotif
+#' @export
+#' @references C.G. Nevill-Manning and I.H. Witten. Identifying hierarchical structure in
+#' sequences: a linear-time algorithm. Journal of Artificial Intelligence Research 7, 1997.
+#' @examples
+#' str_to_sequitur_grammar("abc abc cba cba bac xxx abc abc cba cba bac")
+str_to_sequitur_grammar <- function(str) {
+    .Call('_jmotif_str_to_sequitur_grammar', PACKAGE = 'jmotif', str)
 }
 
 #' Get the ASCII letter by an index.

@@ -15,7 +15,8 @@ find_discords_rra(
   n_threshold = 0.01,
   discords_num = 3L,
   seed = -1L,
-  span_cache_mb = 256
+  span_cache_mb = 256,
+  grammar = "repair"
 )
 }
 \arguments{
@@ -61,6 +62,11 @@ n = 35,040). The budget is a ceiling, not an allocation: the cache grows only
 to what the search needs. When it is full, stored spans are still reused and
 new ones are computed on every call. \code{0} disables the cache and
 \code{Inf} removes the cap. The results are identical for every setting.}
+
+\item{grammar}{the grammar whose rules give the candidates: "repair" (the default) or
+"sequitur", one string in lower case. Any other value is an error. "sequitur" is
+GrammarViz's default and gives GrammarViz's discords for the same settings;
+\code{rule_id} is then a rule of \code{\link{str_to_sequitur_grammar}}.}
 }
 \description{
 The candidates are the intervals of the grammar rules and the runs of at least
