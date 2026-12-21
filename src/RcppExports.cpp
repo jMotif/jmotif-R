@@ -118,8 +118,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // find_discords_rra
-Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size, int a_size, CharacterVector nr_strategy, double n_threshold, int discords_num, int seed, double span_cache_mb);
-RcppExport SEXP _jmotif_find_discords_rra(SEXP seriesSEXP, SEXP w_sizeSEXP, SEXP paa_sizeSEXP, SEXP a_sizeSEXP, SEXP nr_strategySEXP, SEXP n_thresholdSEXP, SEXP discords_numSEXP, SEXP seedSEXP, SEXP span_cache_mbSEXP) {
+Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size, int a_size, CharacterVector nr_strategy, double n_threshold, int discords_num, int seed, double span_cache_mb, grammar_arg grammar);
+RcppExport SEXP _jmotif_find_discords_rra(SEXP seriesSEXP, SEXP w_sizeSEXP, SEXP paa_sizeSEXP, SEXP a_sizeSEXP, SEXP nr_strategySEXP, SEXP n_thresholdSEXP, SEXP discords_numSEXP, SEXP seedSEXP, SEXP span_cache_mbSEXP, SEXP grammarSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -132,7 +132,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type discords_num(discords_numSEXP);
     Rcpp::traits::input_parameter< int >::type seed(seedSEXP);
     Rcpp::traits::input_parameter< double >::type span_cache_mb(span_cache_mbSEXP);
-    rcpp_result_gen = Rcpp::wrap(find_discords_rra(series, w_size, paa_size, a_size, nr_strategy, n_threshold, discords_num, seed, span_cache_mb));
+    Rcpp::traits::input_parameter< grammar_arg >::type grammar(grammarSEXP);
+    rcpp_result_gen = Rcpp::wrap(find_discords_rra(series, w_size, paa_size, a_size, nr_strategy, n_threshold, discords_num, seed, span_cache_mb, grammar));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -252,6 +253,17 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type a_size(a_sizeSEXP);
     Rcpp::traits::input_parameter< double >::type n_threshold(n_thresholdSEXP);
     rcpp_result_gen = Rcpp::wrap(sax_by_chunking(ts, paa_size, a_size, n_threshold));
+    return rcpp_result_gen;
+END_RCPP
+}
+// str_to_sequitur_grammar
+Rcpp::List str_to_sequitur_grammar(CharacterVector str);
+RcppExport SEXP _jmotif_str_to_sequitur_grammar(SEXP strSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< CharacterVector >::type str(strSEXP);
+    rcpp_result_gen = Rcpp::wrap(str_to_sequitur_grammar(str));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -383,7 +395,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_jmotif_str_to_repair_grammar", (DL_FUNC) &_jmotif_str_to_repair_grammar, 1},
     {"_jmotif_rra_run_ends", (DL_FUNC) &_jmotif_rra_run_ends, 3},
     {"_jmotif_rra_zero_runs", (DL_FUNC) &_jmotif_rra_zero_runs, 3},
-    {"_jmotif_find_discords_rra", (DL_FUNC) &_jmotif_find_discords_rra, 9},
+    {"_jmotif_find_discords_rra", (DL_FUNC) &_jmotif_find_discords_rra, 10},
     {"_jmotif_series_to_wordbag", (DL_FUNC) &_jmotif_series_to_wordbag, 6},
     {"_jmotif_manyseries_to_wordbag", (DL_FUNC) &_jmotif_manyseries_to_wordbag, 6},
     {"_jmotif_bags_to_tfidf", (DL_FUNC) &_jmotif_bags_to_tfidf, 1},
@@ -393,6 +405,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_jmotif_series_to_string", (DL_FUNC) &_jmotif_series_to_string, 2},
     {"_jmotif_sax_via_window", (DL_FUNC) &_jmotif_sax_via_window, 6},
     {"_jmotif_sax_by_chunking", (DL_FUNC) &_jmotif_sax_by_chunking, 4},
+    {"_jmotif_str_to_sequitur_grammar", (DL_FUNC) &_jmotif_str_to_sequitur_grammar, 1},
     {"_jmotif_idx_to_letter", (DL_FUNC) &_jmotif_idx_to_letter, 1},
     {"_jmotif_letter_to_idx", (DL_FUNC) &_jmotif_letter_to_idx, 1},
     {"_jmotif_letters_to_idx", (DL_FUNC) &_jmotif_letters_to_idx, 1},

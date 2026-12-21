@@ -743,6 +743,10 @@ Rcpp::DataFrame rra_zero_runs(std::vector<int> coverage, int paa_size, int w_siz
 //' to what the search needs. When it is full, stored spans are still reused and
 //' new ones are computed on every call. \code{0} disables the cache and
 //' \code{Inf} removes the cap. The results are identical for every setting.
+//' @param grammar the grammar whose rules give the candidates: "repair" (the default) or
+//' "sequitur", one string in lower case. Any other value is an error. "sequitur" is
+//' GrammarViz's default and gives GrammarViz's discords for the same settings;
+//' \code{rule_id} is then a rule of \code{\link{str_to_sequitur_grammar}}.
 //' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
@@ -756,7 +760,8 @@ Rcpp::DataFrame rra_zero_runs(std::vector<int> coverage, int paa_size, int w_siz
 // [[Rcpp::export]]
 Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size,
   int a_size, CharacterVector nr_strategy, double n_threshold = 0.01,
-  int discords_num = 3, int seed = -1, double span_cache_mb = 256){
+  int discords_num = 3, int seed = -1, double span_cache_mb = 256,
+  grammar_arg grammar = "repair"){
 
   if (!(span_cache_mb >= 0)) {
     stop("'span_cache_mb' must be >= 0 (use Inf for no cap)");
@@ -772,6 +777,8 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   // tstart = std::chrono::system_clock::now();
 
   std::vector<double> ts = _interpolate_nan(Rcpp::as<std::vector<double>>(series), "'series'");
+  // last: _interpolate_nan above stops on a bad series
+  _check_grammar(grammar.value);
   std::vector<int> visit_array(ts.size(), -1);
 
   std::unordered_map<int, std::string> sax_map = _sax_via_window(
@@ -823,7 +830,9 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   //
   // *****
   // tstart = std::chrono::system_clock::now();
-  std::unordered_map<int, rule_record> grammar = _str_to_repair_grammar(sax_str);
+  const bool sequitur = Rcpp::as<std::string>(grammar.value) == "sequitur";
+  std::unordered_map<int, rule_record> grammar_rules =
+    sequitur ? _str_to_sequitur_grammar(sax_str) : _str_to_repair_grammar(sax_str);
 
   // ****
   // tend = std::chrono::system_clock::now();
@@ -839,17 +848,17 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   //
   std::vector<rule_interval> intervals;
   std::vector<int> coverage_array(ts.size(), 0);
-  // rules in ascending id, as Java GrammarViz iterates them: grammar is a
+  // rules in ascending id, as Java GrammarViz iterates them: grammar_rules is a
   // std::unordered_map, whose iteration order differs between standard libraries and
   // used to set the order of equally frequent candidates (and of exactly tied discords)
   std::vector<int> grammar_ids;
-  grammar_ids.reserve(grammar.size());
-  for (const auto& kv : grammar) {
+  grammar_ids.reserve(grammar_rules.size());
+  for (const auto& kv : grammar_rules) {
     grammar_ids.push_back(kv.first);
   }
   std::sort(grammar_ids.begin(), grammar_ids.end());
   for (int grammar_id : grammar_ids) {
-    auto it = grammar.find(grammar_id);
+    auto it = grammar_rules.find(grammar_id);
     if(0 == it->first){
       continue; // skip R0
     }
@@ -993,7 +1002,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
 
     // tstart = std::chrono::system_clock::now();
 
-    rra_discord_record d = find_best_rra_discord(&ts, w_size, &grammar,
+    rra_discord_record d = find_best_rra_discord(&ts, w_size, &grammar_rules,
                               &indexes, &intervals, &global_visited_positions, n_threshold,
                               &znorm_windows, &eligible, seed, span_cache_ptr);
     // Rcout << d.nn_distance;

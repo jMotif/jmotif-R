@@ -324,6 +324,19 @@ struct rra_discord_record {
 
 std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s);
 Rcpp::List str_to_repair_grammar(CharacterVector str);
+std::unordered_map<int, rule_record> _str_to_sequitur_grammar(std::string s);
+Rcpp::List str_to_sequitur_grammar(CharacterVector str);
+// the list that str_to_repair_grammar and str_to_sequitur_grammar return
+Rcpp::List _rules_to_list(std::unordered_map<int, rule_record>& rules);
+
+// The `grammar` argument of find_discords_rra as the caller gave it. A CharacterVector
+// arrives coerced: a factor or a symbol as a string, NULL or a list as an Rcpp error that
+// does not name the argument.
+struct grammar_arg {
+  Rcpp::RObject value;
+  grammar_arg(SEXP x) : value(x) {}
+  grammar_arg(const char* s) : value(Rcpp::wrap(s)) {}  // the C++ default
+};
 
 Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size,
   int a_size, CharacterVector nr_strategy, double n_threshold, int discords_num,
@@ -376,6 +389,7 @@ void _check_window_sax(int series_length, int w_size, int paa_size, int a_size);
 void _check_discords_num(int discords_num);
 void _check_threshold(double threshold, const char* name);
 void _check_nr_strategy(CharacterVector nr_strategy);
+void _check_grammar(SEXP grammar);
 void _check_chunking(int series_length, int paa_size, int a_size);
 void _check_alphabet_size(int a_size);
 // a double as R prints it in an error message: NA, NaN, Inf, -Inf, or printf's %g

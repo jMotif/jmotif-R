@@ -6,11 +6,17 @@ Description: Implements z-normalization and piecewise aggregate approximation
     (PAA) of time series, symbolic aggregate approximation (SAX) (Lin et al.
     (2007) <doi:10.1007/s10618-007-0064-z>), discord (anomaly) discovery by
     brute force and by HOT-SAX (Keogh et al. (2005) <doi:10.1109/ICDM.2005.79>),
-    RePair grammatical inference and rare rule anomaly (RRA) discovery
-    (Senin et al. (2015) <doi:10.5441/002/edbt.2015.42>), and SAX-VSM,
+    RePair and Sequitur (Nevill-Manning and Witten (1997)
+    <doi:10.1613/jair.374>) grammatical inference, rare rule anomaly (RRA)
+    discovery (Senin et al. (2015) <doi:10.5441/002/edbt.2015.42>), and SAX-VSM,
     interpretable classification with a vector space model of SAX words
     (Senin and Malinchik (2013) <doi:10.1109/ICDM.2013.52>).
-Authors@R: person("Pavel", "Senin", , "seninp@gmail.com", c("aut", "cre"))
+Authors@R: c(
+    person("Pavel", "Senin", , "seninp@gmail.com", c("aut", "cre")),
+    person("Eibe", "Frank", role = c("ctb", "cph"),
+           comment = "Java port of Sequitur, ported in src/sequitur.cpp"),
+    person("Manfred", "Lerner", role = c("ctb", "cph"),
+           comment = "adaptation of Eibe Frank's Sequitur port in jmotif-gi"))
 URL: https://github.com/jMotif/jmotif-R
 BugReports: https://github.com/jMotif/jmotif-R/issues
 Depends:

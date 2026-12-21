@@ -520,6 +520,39 @@ std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s) {
   return res;
 }
 
+// A grammar as the list that str_to_repair_grammar and str_to_sequitur_grammar return: one
+// element per rule, in ascending rule id.
+Rcpp::List _rules_to_list(std::unordered_map<int, rule_record>& rules) {
+
+  // one names vector serves every rule
+  Rcpp::CharacterVector names = Rcpp::CharacterVector::create("rule_name", "rule_string",
+    "expanded_rule_string", "rule_interval_starts", "rule_interval_ends");
+  Rcpp::List res(rules.size());
+
+  for(unsigned i = 0; i < rules.size(); ++i) {
+
+    rule_record& rr = rules.find(i)->second;
+
+    Rcpp::NumericVector rule_interval_starts(
+      rr.rule_occurrences.begin(), rr.rule_occurrences.end());
+    Rcpp::NumericVector rule_interval_ends =
+      rule_interval_starts + _count_spaces(&rr.expanded_rule_string);
+
+    Rcpp::List rule(5);
+    rule[0] = "R" + std::to_string(rr.rule_id);
+    rule[1] = rr.rule_string;
+    rule[2] = rr.expanded_rule_string;
+    rule[3] = rule_interval_starts;
+    rule[4] = rule_interval_ends;
+    rule.names() = names;
+    res[i] = rule;
+
+  }
+
+  return res;
+
+}
+
 //' Runs the repair on a string.
 //'
 //' @param str the input string, tokens separated by single spaces.
@@ -549,38 +582,7 @@ Rcpp::List str_to_repair_grammar(CharacterVector str){
   // run the c++ implementation
   std::unordered_map<int, rule_record> rules = _str_to_repair_grammar(s);
 
-  // make results
-  Rcpp::List res(rules.size());
-
-  for(unsigned i = 0; i < rules.size(); ++i) {
-
-    std::unordered_map<int, rule_record>::iterator it = rules.find(i);
-
-    std::stringstream ss;
-    ss << it->second.rule_id;
-    Rcpp::CharacterVector rule_name = "R" + ss.str();
-
-    Rcpp::CharacterVector rule_string = it->second.rule_string;
-    Rcpp::CharacterVector expanded_rule_string = it->second.expanded_rule_string;
-    Rcpp::NumericVector rule_interval_starts = Rcpp::wrap(it->second.rule_occurrences);
-    Rcpp::NumericVector rule_interval_ends(rule_interval_starts.length());
-    int spaces_count = _count_spaces(&it->second.expanded_rule_string);
-    // Rcout << "spaces: " <<spaces_count <<"\n";
-    for(int j=0; j<rule_interval_starts.length(); ++j) {
-     rule_interval_ends[j] = rule_interval_starts[j] + spaces_count;
-    }
-
-    res[it->first] = List::create(
-      _["rule_name"]  = rule_name,
-      _["rule_string"]  = rule_string,
-      _["expanded_rule_string"] = expanded_rule_string,
-      _["rule_interval_starts"] = rule_interval_starts,
-      _["rule_interval_ends"] = rule_interval_ends
-    ) ;
-
-  }
-
-  return res;
+  return _rules_to_list(rules);
 
 }
 // library(jmotif); str_to_repair_grammar("abc abc cba cba bac xxx abc abc cba cba bac")

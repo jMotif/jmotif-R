@@ -13,7 +13,7 @@
  * **[HOT-SAX](#hot-sax-algorithm-for-time-series-discord-discovery)**, exact time series discord discovery
  * **[VSM](#tfidf-weighting)** (Vector Space Model) with `TF*IDF` weighting
  * **[SAX-VSM](#sax-vsm-classifier)**, interpretable time series classification, and its parameter optimization
- * **[RePair](#grammatical-inference-with-repair)**, grammatical inference
+ * **[RePair](#grammatical-inference-with-repair)** and **[Sequitur](#grammatical-inference-with-sequitur)**, grammatical inference
  * **[Rule density curve](#rule-density-curve)**, approximate variable-length anomaly discovery based on grammatical compression (an approximation of [Kolmogorov complexity](https://en.wikipedia.org/wiki/Kolmogorov_complexity))
  * **[RRA](#rare-rule-anomaly-algorithm)** (Rare Rule Anomaly), variable-length anomaly discovery based on grammatical compression, exact over its candidate set
 
@@ -646,6 +646,42 @@ str(grammar[[2]])
 
 RePair is lossless: decompressing R0 reproduces the input, and R0 has no repeated digram. The occurrences of a digram are replaced left to right, so in a run such as `a a a` the first pair becomes the rule. When several digrams tie for the most frequent, the one whose leftmost occurrence comes first is replaced first. [Conventions shared across implementations](#conventions-shared-across-implementations) compares these rules with those of saxpy and jmotif-gi.
 
+### Grammatical inference with Sequitur
+
+Sequitur, proposed by Nevill-Manning and Witten in 1997 [10], reads the input one token at a time and keeps a grammar of what it has read. When the last two symbols of R0 form a digram that occurs elsewhere in the grammar, a rule replaces both occurrences; a rule that is then used only once is expanded in place.
+
+`str_to_sequitur_grammar()` builds the grammar and returns it in the form of `str_to_repair_grammar()`:
+
+```r
+grammar <- str_to_sequitur_grammar("a b c d b c a b c d b c")
+str(grammar[[2]])
+# List of 5
+#  $ rule_name           : chr "R1"
+#  $ rule_string         : chr "a R2 d R2"
+#  $ expanded_rule_string: chr "a b c d b c"
+#  $ rule_interval_starts: num [1:2] 0 6
+#  $ rule_interval_ends  : num [1:2] 5 11
+```
+
+The three rules:
+
+```text
+Grammar rule        Expanded grammar rule      Occurrences in the input
+R0 -> R1 R1         a b c d b c a b c d b c
+R1 -> a R2 d R2     a b c d b c                0-5, 6-11
+R2 -> b c           b c                        1-2, 4-5, 7-8, 10-11
+```
+
+Two things differ from a RePair grammar. The right-hand side of a rule can hold more than two symbols. Rules are numbered breadth first from R0: R1 is the first rule that R0 names, and a rule can name a rule with a higher number. As for RePair, the occurrences of a rule include those inside other rules: R2 occurs twice in each copy of R1.
+
+The function is a port of the Sequitur of [jmotif-gi](https://github.com/jMotif/GI), which is Eibe Frank's Java port of Sequitur as Manfred Lerner adapted it. For the same tokens it gives the grammar of jmotif-gi 2.2.0: the same rules, rule names and occurrences. As in jmotif-gi:
+
+ * A grammar can contain the same digram twice, where the Sequitur of the paper keeps every digram unique ([jMotif/GI#56](https://github.com/jMotif/GI/issues/56)). jmotif-gi does not record the digram at the right-hand end of a rule that it expands in place. In a run such as `a a a` it records one of the two overlapping digrams, and when that one is replaced it records neither. For `a b a a b a b a` the grammar is `R0 -> R1 R1 b a` with `R1 -> a b a`, and `b a` appears twice.
+ * On rare inputs a grammar keeps a rule that is used once; the paper's Sequitur expands it. In the grammar of `a a b b b a a b a b b a a b`, only R2 names R3.
+ * A token that contains `R`, `$` or a backslash, or is an integer of 100000 or more, is an error: jmotif-gi reserves such tokens for rule names. SAX words are lower-case letters, so the words of `sax_via_window()` are never rejected.
+
+The grammar always expands to the input. R0 and token splitting follow `str_to_repair_grammar()`, not jmotif-gi: R0 starts at -1 and its expansion ends with a space; tokens are split at single spaces, so a leading space, a trailing space, or two spaces in a row delimit an empty token, which jmotif-gi skips. Empty tokens count in the occurrences of the rules and in the position that an error message gives.
+
 ### Rule density curve
 
 SAX makes string algorithms available for pattern mining in time series. Senin et al. [8] showed that grammatical compression helps to find recurrent and anomalous patterns.
@@ -725,7 +761,7 @@ The figure below is not the plot this code draws: its title reads (w=100,p=6,a=6
 
 ### Rare Rule Anomaly algorithm
 
-RRA [8] extends HOT-SAX with grammatical compression. HOT-SAX takes as input the subsequences that a sliding window extracts from the time series; RRA takes the subsequences that correspond to grammar rules. `jmotif` infers the grammar with RePair from the SAX words of the sliding window.
+RRA [8] extends HOT-SAX with grammatical compression. HOT-SAX takes as input the subsequences that a sliding window extracts from the time series; RRA takes the subsequences that correspond to grammar rules. `jmotif` infers the grammar from the SAX words of the sliding window, with RePair by default or with Sequitur (`grammar = "sequitur"`).
 
 A grammar rule consists of terminal and non-terminal tokens, so the subsequences that correspond to rules vary in length. The grammatical inference algorithm compresses digrams (pairs of sliding-window subsequences), so RRA usually gets far fewer input subsequences than HOT-SAX. This reduces the number of distance calls in the outer and inner loops of the search.
 
@@ -751,6 +787,17 @@ discords
 
 RRA compares z-normalized subsequences, as HOT-SAX and the GrammarViz RRA do. On `ecg0606` its top discord spans 431 to 532, the region that HOT-SAX (whose discord starts at 430), saxpy and GrammarViz also report. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance.
 
+With `grammar = "sequitur"` the candidates come from the [Sequitur grammar](#grammatical-inference-with-sequitur), which GrammarViz uses by default, and `rule_id` is a Sequitur rule number. The discords are GrammarViz's for the same settings:
+
+```r
+find_discords_rra(ecg0606, 100, 4, 4, "exact", 0.01, 2, grammar = "sequitur")
+#   rule_id start  end length nn_distance distance_calls
+# 1       5   419  524    105  0.09949233           3416
+# 2      47  1715 1874    159  0.05121152           2007
+```
+
+With RePair the first discord of that call is 383 to 494.
+
 RRA is exact over its candidate set; the candidates come from the grammar, so RRA can miss a discord that brute force finds. The discords and their `nn_distance` equal those of an exhaustive search over the same candidates and do not depend on the visit order (`seed`); only `distance_calls` depends on it.
 
 A zero-coverage run at the start or end of the series arises where RePair leaves the first or last words outside every rule, under any numerosity reduction. Shorter than the window, it is no candidate: compared with longer subsequences resampled to its length, it looks far from everything and can rank as the top discord. On `ecg0606` with w = 100, p = 8, a = 8 and `"none"`, no rule covers the first 31 points, and the top discord is 378 to 479.
@@ -769,6 +816,8 @@ jmotif-R, [saxpy](https://github.com/seninp/saxpy) 2.2.0 and later, and [jmotif-
   * `NaN` and `NA` are imputed by linear interpolation before any other work (`interpolate_nan()`), with the same arithmetic, so the imputed values agree bit for bit; an infinite value is an error, raised before any imputation.
 
 RePair replaces digrams left to right and breaks ties by first occurrence in jmotif-R, in saxpy 2.2.0 and later, and in [jmotif-gi](https://github.com/jMotif/GI) 2.2.0, the release GrammarViz 3.1.0 bundles. On five test strings the three build the same grammar (measured 2026-12-18 with saxpy 2.4.0). jmotif-gi 2.1.1 and earlier broke ties in hash-table order, so on inputs with ties their rule numbering, and their rule count, can differ; with those releases, treat `rule_name` as local to one implementation. `rule_string` holds the right-hand side of a rule in jmotif-R and jmotif-gi, and the rule's own name in saxpy.
+
+Sequitur grammars are those of jmotif-gi 2.2.0. On 24,049 token strings (hand-written, random, and SAX strings of up to 536,577 words) `str_to_sequitur_grammar()` and jmotif-gi gave the same rules, rule names and occurrences (measured 2026-12-21 at jmotif-gi 0ecbc12, whose Sequitur is that of 2.2.0). With `grammar = "sequitur"`, RRA gave the three top discords of GrammarViz (commit 2d00ae8, with jmotif-gi 2.2.0) on 11 settings of five series: the same spans and distances, and the same rule ids where the discord is a rule interval. GrammarViz's command line infers the grammar with Sequitur by default; jmotif-R uses RePair by default.
 
 Under `"exact"` and `"mindist"` numerosity reduction, jmotif-R after 1.4.0 and jmotif-gi 2.2.0 end a rule interval at the last window that the rule's last word stands for; jmotif-R 1.4.0 and saxpy 2.4.0 and earlier end it at the first window of that word. Rule intervals differ there, and RRA's candidates, discords and distances can differ with them. With `"none"` the three agree on rule intervals.
 
@@ -851,6 +900,8 @@ The full release history is in [NEWS.md](NEWS.md); the audit evidence behind 1.4
 [8] Senin, P., Lin, J., Wang, X., Oates, T., Gandhi, S., Boedihardjo, A.P., Chen, C., Frankenstein, S., *Time series anomaly discovery with grammar-based compression*, Proceedings of the 18th International Conference on Extending Database Technology (EDBT), 481–492, 2015. https://doi.org/10.5441/002/edbt.2015.42
 
 [9] Saito, N., *Local feature extraction and its application using a library of bases*, PhD thesis, Yale University, 1994.
+
+[10] Nevill-Manning, C.G., Witten, I.H., *Identifying Hierarchical Structure in Sequences: A Linear-Time Algorithm*, Journal of Artificial Intelligence Research, 7, 67–82, 1997. https://doi.org/10.1613/jair.374
 
 ## Citing this work
 

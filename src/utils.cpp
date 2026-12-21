@@ -74,22 +74,40 @@ std::string _format_double(double value) {
   return buf;
 }
 
-// Every exported function that takes a numerosity reduction strategy calls this once,
-// before any work. Any other value used to mean "none" without a warning.
-void _check_nr_strategy(CharacterVector nr_strategy) {
+// Stops unless `value` is one of `allowed`: one string, not NA. `must` starts the message.
+static void _check_one_of(CharacterVector value, const std::vector<std::string>& allowed,
+                          const std::string& must) {
   std::string got;
-  if (nr_strategy.size() != 1) {
-    got = "a vector of length " + std::to_string(nr_strategy.size());
-  } else if (CharacterVector::is_na(nr_strategy[0])) {
+  if (value.size() != 1) {
+    got = "a vector of length " + std::to_string(value.size());
+  } else if (CharacterVector::is_na(value[0])) {
     got = "NA";
   } else {
-    std::string s = Rcpp::as<std::string>(nr_strategy[0]);
-    if (s == "none" || s == "exact" || s == "mindist") {
+    std::string s = Rcpp::as<std::string>(value[0]);
+    if (std::find(allowed.begin(), allowed.end(), s) != allowed.end()) {
       return;
     }
     got = "\"" + s + "\"";
   }
-  stop("'nr_strategy' must be one of \"none\", \"exact\" or \"mindist\", got " + got);
+  stop(must + ", got " + got);
+}
+
+// Every exported function that takes a numerosity reduction strategy calls this once,
+// before any work. Any other value used to mean "none" without a warning.
+void _check_nr_strategy(CharacterVector nr_strategy) {
+  _check_one_of(nr_strategy, {"none", "exact", "mindist"},
+                "'nr_strategy' must be one of \"none\", \"exact\" or \"mindist\"");
+}
+
+// find_discords_rra calls this once, after its other argument checks, with the argument
+// as the caller gave it (grammar_arg).
+void _check_grammar(SEXP grammar) {
+  const std::string must = "'grammar' must be one of \"repair\" or \"sequitur\"";
+  // a logical goes on, so that a plain NA is reported as NA
+  if (TYPEOF(grammar) != STRSXP && TYPEOF(grammar) != LGLSXP) {
+    stop(must + ", got an object of type " + Rf_type2char(TYPEOF(grammar)));
+  }
+  _check_one_of(grammar, {"repair", "sequitur"}, must);
 }
 
 void _check_window(int series_length, int w_size) {
