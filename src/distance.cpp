@@ -5,7 +5,6 @@
 //'
 //' @param seq1 the array 1.
 //' @param seq2 the array 2.
-//' stops and the NAN is returned.
 //' @useDynLib jmotif
 //' @export
 // [[Rcpp::export]]

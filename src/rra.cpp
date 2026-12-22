@@ -118,9 +118,10 @@ int token_run_end(const std::vector<int>& indexes, int t, int ts_size, int w_siz
 // The spans of one find_discords_rra call. RRA compares the same grammar
 // spans many times, and recomputing the PAA and z-normalization dominated the
 // cost of a distance; each (span, length) is now computed once. The arithmetic
-// is unchanged, so on x86-64 the distances are bit-identical to 1.3.2. Where
-// the compiler fuses multiply-adds (Apple clang on arm64) a distance can
-// differ from 1.3.2 in the last bit.
+// is unchanged, so on x86-64 the distances are bit-identical to 1.3.2. On
+// macOS arm64 a distance can differ from 1.3.2 in the last bit: Apple clang
+// fused the multiply-adds of 1.3.2's distance loop, and this code is built
+// without fusing (see jmotif.h).
 //
 // The cache is bounded by a memory budget: once the next span would exceed it,
 // stored spans are still reused and new ones are computed into the caller's
@@ -537,9 +538,10 @@ Rcpp::DataFrame rra_zero_runs(std::vector<int> coverage, int paa_size, int w_siz
 //' \code{rule_id} is then a rule of \code{\link{str_to_sequitur_grammar}}.
 //' @useDynLib jmotif
 //' @export
-//' @references Senin Pavel and Malinchik Sergey,
-//' SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.,
-//' Data Mining (ICDM), 2013 IEEE 13th International Conference on.
+//' @references Senin, P., Lin, J., Wang, X., Oates, T., Gandhi, S., Boedihardjo, A.P., Chen, C.,
+//' Frankenstein, S., Time series anomaly discovery with grammar-based compression.
+//' Proceedings of the 18th International Conference on Extending Database Technology (EDBT),
+//' 481-492, 2015. \doi{10.5441/002/edbt.2015.42}
 //' @examples
 //' discords = find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 1)
 //' plot(ecg0606, type = "l", col = "cornflowerblue", main = "ECG 0606")
