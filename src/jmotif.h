@@ -1,36 +1,36 @@
 #ifndef JMOTIF_h
 #define JMOTIF_h
 //
-//#include <RcppArmadillo.h>
 #include <vector>
 #include <deque>
 #include <set>
 #include <random>
 #include <Rcpp.h>
 using namespace Rcpp;
-// Enable C++11 via this plugin (Rcpp 0.10.3 or later)
-// [[Rcpp::plugins("cpp14")]]
 
 // No floating-point contraction (fused multiply-add) in jmotif's own code, so that
 // distances match jmotif-sax (Java) bit for bit on every platform. R CMD check warns
-// about -ffp-contract=off in Makevars, so the guard lives in the source. clang fuses
-// only within one expression by default, so the sources keep each product in its own
-// statement. gcc also fuses across statements (-ffp-contract=fast in GNU mode) on
-// targets with FMA, such as arm64, hence the gcc pragma. The clang pragma keeps clang
-// from fusing a + b * c should an edit write one in a single expression again.
+// about -ffp-contract=off in Makevars, so the guard lives in the source. gcc fuses
+// across statements (-ffp-contract=fast in GNU mode) on targets with FMA, such as
+// arm64, hence the gcc pragma. clang fuses only within one expression by default, and
+// the sources keep each product in its own statement; the clang pragma keeps clang from
+// fusing a + b * c should an edit write one in a single expression again. It holds at
+// clang's default and under -ffp-contract=on. Under -ffp-contract=fast clang ignores it
+// (Apple clang 21, arm64, measured), so a user who sets that flag in ~/.R/Makevars gets
+// fused results.
 //
-// src/Makevars defines JMOTIF_BUILDING, so the pragmas apply only while jmotif itself is
-// compiled, not in a package that includes this header through LinkingTo: jmotif.
-// Both apply to every function defined after this point in the translation unit:
+// Every .cpp file in src/ includes this header first; RcppExports.cpp includes it
+// through jmotif_types.h.
+// Both pragmas apply to every function defined after this point in the translation unit:
 // jmotif's own code, and the code of any header first included after jmotif.h. That
 // means a std header a .cpp file includes below jmotif.h, unless Rcpp.h or the headers
-// above already included it (with gcc 13 and Rcpp 1.1: <chrono> in repair.cpp and
-// rra.cpp, <memory> in sax.cpp). Functions defined in Rcpp.h and in the headers above
+// above already included it (with gcc 13 and Rcpp 1.1 they include every std header the
+// .cpp files name). Functions defined in Rcpp.h and in the headers above
 // keep the command-line options.
-#if defined(JMOTIF_BUILDING) && defined(__GNUC__) && !defined(__clang__)
+#if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC optimize ("fp-contract=off")
 #endif
-#if defined(JMOTIF_BUILDING) && defined(__clang__)
+#if defined(__clang__)
 #pragma clang fp contract(off)
 #endif
 
@@ -52,7 +52,7 @@ const char LETTERS[] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', '
 //
 // SAX stack
 //
-// NumericVector znorm(NumericVector ts, double threshold);
+NumericVector znorm(NumericVector ts, double threshold);
 //
 NumericVector paa(NumericVector ts, int paa_num);
 //
@@ -118,16 +118,13 @@ void _fisher_yates(int* first, size_t n, std::mt19937& g);
 //
 class VisitRegistry {
 public:
-  int size;
   std::vector<bool> registry;
   std::vector<int> indexes;
-  int unvisited_count;
-  VisitRegistry( int capacity, int seed = -1 );
+  VisitRegistry( int capacity, int seed );
   int getNextUnvisited();
   void markVisited(int idx);
   void markVisited(int start, int end);
   bool isVisited(int idx);
-  ~VisitRegistry();
 };
 //
 Rcpp::DataFrame find_discords_brute_force(NumericVector ts, int w_size, int discords_num,
@@ -178,13 +175,12 @@ public:
 class repair_rule {
 public:
   int id;
-  int rule_use;
   repair_symbol* first;
   repair_symbol* second;
   std::string expanded_rule_string;
   std::vector<int> occurrences;
   repair_rule(){
-    id = -1; rule_use = 0; first = nullptr; second = nullptr;
+    id = -1; first = nullptr; second = nullptr;
   };
   std::string get_rule_string();
 };
@@ -194,7 +190,6 @@ public:
 class repair_guard: public repair_symbol {
 public:
   repair_rule* r;
-  repair_guard();
   repair_guard(repair_rule* rule, int idx){
     r = rule;
     payload = r->get_rule_string();
@@ -289,12 +284,10 @@ public:
   repair_priority_queue() {
     max_count = 0;
   }
-  repair_digram* enqueue(repair_digram* digram);
+  void enqueue(repair_digram* digram);
   repair_digram* dequeue();
-  repair_digram* update_digram_frequency(std::string *digram_string, int new_value,
-                                         int new_first);
+  void update_digram_frequency(std::string *digram_string, int new_value, int new_first);
   bool contains_digram(std::string *digram_string);
-  std::string to_string();
 };
 
 //
@@ -307,10 +300,8 @@ public:
   std::string expanded_rule_string;
   std::vector<int> rule_occurrences;
   std::vector<std::pair<int, int>> rule_intervals;
-  // int rule_use;
   rule_record() {
     rule_id = -1;
-    // rule_use = 0;
   }
 };
 
@@ -340,24 +331,25 @@ struct grammar_arg {
 
 Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size,
   int a_size, CharacterVector nr_strategy, double n_threshold, int discords_num,
-  int seed);
+  int seed, double span_cache_mb, grammar_arg grammar);
 
 //
 // Utilities
-//
-NumericVector col_means(NumericMatrix m);
 //
 NumericVector subseries(NumericVector ts, int start, int end);
 //
 NumericVector interpolate_nan(NumericVector ts);
 //
-int armaRand();
+// exported to R for the tests only
+IntegerVector fisher_yates_order(int seed, int n);
+NumericVector uniform_below_draws(int seed, double range, int k);
+IntegerVector rra_run_ends(std::vector<int> indexes, int ts_size, int w_size);
+Rcpp::DataFrame rra_zero_runs(std::vector<int> coverage, int paa_size, int w_size);
 
 // internal high performance computing
 //
 std::vector<double> _alphabet_to_cuts(int a_size);
 int _count_spaces(std::string *s);
-double _mean(std::vector<double> *ts, int *start, int *end);
 double _stdev_pop(const double* x, int n, double mean);
 std::vector<double> _znorm(const std::vector<double>& ts, double threshold);
 void _znorm_slice(const std::vector<double>& ts, int start, int end,
@@ -365,10 +357,8 @@ void _znorm_slice(const std::vector<double>& ts, int start, int end,
 std::vector<double> _paa2(const std::vector<double>& ts, int paa_num);
 void _paa2_range(const std::vector<double>& ts, int start, int end, int paa_num,
                  std::vector<double>& out);
-double _euclidean_dist(std::vector<double>* seq1, std::vector<double>* seq2);
 double _early_abandoned_dist(std::vector<double>* seq1, std::vector<double>* seq2,
                              double upper_limit);
-std::vector<double> _subseries(std::vector<double>* ts, int start, int end);
 // stop() at the first infinite value: "series must be finite, got Inf at index N" + where
 void _check_finite(const std::vector<double>& ts, const std::string& where = "");
 // a copy of ts with NaN and NA imputed (see interpolate_nan), after _check_finite(ts, where);

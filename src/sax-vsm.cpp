@@ -37,8 +37,6 @@ Rcpp::DataFrame series_to_wordbag(
     _interpolate_nan(Rcpp::as<std::vector<double>>(ts), "'ts'"), w_size, paa_size, a_size,
     Rcpp::as<std::string>(nr_strategy), n_threshold);
 
-  // Rcout << "sax done" << "\n";
-
   std::map<std::string, int> word_bag;
   for(std::unordered_map<int, std::string>::iterator it = sax_map.begin();
       it != sax_map.end(); ++it) {
@@ -224,7 +222,6 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
   int non_zero_entries = 0;
   for(std::map<std::string, std::vector<int> >::iterator it = counts.begin();
       it != counts.end(); ++it) {
-    std::string e_key = it->first;
     std::vector<int> e_counts = it->second;
     unsigned docs_with_word = 0;
     for(unsigned k=0; k<e_counts.size(); k++){
@@ -345,7 +342,6 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
 
   std::vector<std::string> bag_words = Rcpp::as< std::vector<std::string> > (bag_df["words"]);
   std::vector<int> bag_counts = Rcpp::as< std::vector<int> > (bag_df["counts"]);
-  // .. Rcout << bag_words.size() << ": " << bag_counts.size() << "\n";
 
   std::map< std::string, int > bag;
   for(unsigned i=0;i<bag_words.size();i++){
@@ -355,10 +351,6 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
   DataFrame tfidf = (Rcpp::DataFrame) data["tfidf"];
   std::vector<std::string> tfidf_words = Rcpp::as< std::vector<std::string> > (tfidf["words"]);
   std::vector<std::string> tfidf_classes = Rcpp::as< std::vector<std::string> > (tfidf.names());
-
-  //   Rcout << "bag of " << bag.size() << " words, ";
-  //   Rcout << "and TFIDF matrix of " << tfidf_words.size() << " words, ";
-  //   Rcout << "and " << (tfidf_classes.size()-1) << " classes\n";
 
   // align the wordbag vector to tfidf one
   NumericVector wordbag_counts(tfidf_words.size());
@@ -384,8 +376,6 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
     class_names[i-1] = e_key;
 
     NumericVector tfidf_values = tfidf[e_key];
-    // std::vector<double> tfidf_values = Rcpp::as< std::vector<double> > (tfidf[new_key]);
-    // Rcout << tfidf_values.size() << "\n";
     double norm_a_squared = 0;
     double norm_b_squared = 0;
     double sum_a_dot_b = 0;

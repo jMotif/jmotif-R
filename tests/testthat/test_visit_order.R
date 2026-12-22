@@ -64,3 +64,13 @@ test_that("RRA makes the pinned distance calls, seeded or not", {
   expect_identical(d$start, c(431L, 318L, 18L, 1197L))
   expect_identical(d$distance_calls, c(14278L, 22245L, 29921L, 29039L))
 })
+
+test_that("RRA compares a same-rule occurrence that starts at the zone end", {
+  # such an occurrence lies outside the zone; skipping it changes no discord here, only
+  # the distance calls
+  set.seed(1)
+  x <- cumsum(rnorm(300))
+  d <- find_discords_rra(x, 20, 3, 3, "none", 0.01, 5, seed = 0)
+  expect_identical(d$start, c(229L, 271L, 110L, 25L, 66L))
+  expect_identical(d$distance_calls, c(1749L, 1517L, 1476L, 1517L, 1172L))
+})

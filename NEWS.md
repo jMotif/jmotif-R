@@ -36,6 +36,13 @@
 * `DESCRIPTION` credits Eibe Frank and Manfred Lerner for the Java Sequitur of
   jmotif-gi, which `src/sequitur.cpp` ports.
 
+## Interface changes
+
+* The C++ header `jmotif.h` is no longer installed; it is internal, in `src/`. A
+  package with `LinkingTo: jmotif` could use the constants and inline code of the
+  header and can no longer; the functions it declared never linked from outside.
+  The header now declares only what `src/` defines (#78).
+
 # jmotif 1.4.0
 
 In this section, jmotif-sax and saxpy mean jmotif-sax 2.1.0 and saxpy 2.2.0.

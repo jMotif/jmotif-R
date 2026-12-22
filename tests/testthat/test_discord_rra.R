@@ -53,3 +53,16 @@ test_that("RRA rejects a negative span-cache budget", {
   expect_error(find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 1,
                                  span_cache_mb = -1))
 })
+
+test_that("RRA span-cache budget does not change the results on flat stretches", {
+  # the series of "RRA z-normalizes flat, NaN and large-offset spans to zeros"; with no
+  # budget every span is computed on each call, below the threshold as zeros too
+  set.seed(1)
+  x <- cumsum(rnorm(600))
+  x[101:160] <- 5
+  x[351:400] <- -2
+  x[451:490] <- 1 + rnorm(40) * 0.004
+  ref <- find_discords_rra(x, 40, 4, 4, "none", 0.01, 3, seed = 0L)
+  expect_identical(find_discords_rra(x, 40, 4, 4, "none", 0.01, 3, seed = 0L,
+                                     span_cache_mb = 0), ref)
+})
