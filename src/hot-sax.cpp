@@ -2,19 +2,16 @@
 //
 
 // the windows come z-normalized in znorms, so no threshold is needed here
-discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size,
+static discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size,
           std::vector<std::vector<double>>* znorms,
           std::unordered_map<std::string, std::vector<int>>* word2indexes,
           std::multimap<int, std::string>* ordered_words, VisitRegistry* globalRegistry,
-          int seed = -1) {
+          int seed) {
 
   unsigned int distance_calls = 0;
 
   double best_so_far_distance = 0;
   int best_so_far_index = -1;
-
-  // one slot per window start 0..size-w_size, the last window included (matches saxpy)
-  VisitRegistry outerRegistry(ts->size() - w_size + 1, seed);
 
   // outer heuristics with the magic array
   for(std::multimap<int, std::string>::iterator it = ordered_words->begin();
@@ -31,6 +28,7 @@ discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size,
       // z-normed windows are precomputed once (same approach as brute-force).
       std::vector<double>* candidate_seq = &(znorms->at(candidate_idx));
 
+      // one slot per window start 0..size-w_size, the last window included (matches saxpy)
       VisitRegistry innerRegistry(ts->size() - w_size + 1, seed);
       bool doRandomSearch = true;
       double nnDistance = std::numeric_limits<double>::max();
@@ -60,17 +58,12 @@ discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size,
           }
         }
       }
-      // Rcout << " same word iterations finished with nnDistance " << nnDistance <<
-      //  ", best so far distance " << best_so_far_distance << "\n";
 
       if(doRandomSearch){
-        //Rcout << " doing random search... \n";
-
         int inner_idx = innerRegistry.getNextUnvisited();
 
         while(!(-1==inner_idx)){
           innerRegistry.markVisited(inner_idx);
-          //Rcout << innerRegistry.unvisited_count << ", " << inner_idx << "\n";
 
           if( std::abs(inner_idx-candidate_idx) >= w_size){
 
@@ -83,14 +76,12 @@ discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size,
               nnDistance = dist;
             }
             if(!std::isnan(dist) && dist < best_so_far_distance){
-              //Rcout << "  abandoning random search... \n";
               break;
             }
           }
           inner_idx = innerRegistry.getNextUnvisited();
         }
       }
-      //Rcout << " ended random iterations\n";
 
       // Update on a strictly larger NN distance, or on an exact tie with a
       // smaller index -- a deterministic lowest-index tie-break so the result
@@ -100,17 +91,10 @@ discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_size,
           (nnDistance == best_so_far_distance && candidate_idx < best_so_far_index))){
         best_so_far_distance = nnDistance;
         best_so_far_index = candidate_idx;
-        //Rcout << "updated discord record: "<< best_so_far_word << " at " << best_so_far_index <<
-        //  " nnDistance " << best_so_far_distance << "\n";
       }
-
-      //Rcout << "discord: "<< best_so_far_word << " at " << best_so_far_index <<
-      //  " nnDistance " << best_so_far_distance << "\n";
     }
 
   }
-
-  // Rcout << "  HOT-SAX, distance calls: " << distance_calls << std::endl;
 
   struct discord_record res;
   res.index = best_so_far_index;
@@ -168,7 +152,6 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
   std::map<int, std::string> idx2word;
   std::unordered_map<std::string, std::vector<int> > word2indexes;
 
-  CharacterVector old_str("");
   for (unsigned i = 0; i <= series.size() - w_size; i++) {
 
     std::vector<double>::const_iterator first = series.begin() + i;
@@ -187,7 +170,6 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
     }else{
       word2indexes[curr_str].push_back(i); // add the idx to an existing entry
     }
-    old_str = curr_str;
   }
 
   // this is a magic array map that is ordered by the words frequency
@@ -222,8 +204,6 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
   // positions past the last window start are never candidates; the last window is
   registry.markVisited(series.size() - w_size + 1, series.size());
 
-  // Rcout << "starting search of " << discords_num << " discords..." << "\n";
-
   int discord_counter = 0;
   while(discord_counter < discords_num){
 
@@ -238,16 +218,9 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
     distance_calls.push_back(rec.dist_calls);
 
     // exclusion zone +/-(w_size-1) around the found discord (markVisited end is
-    // exclusive), matching saxpy.
+    // exclusive, positions below 0 skipped), matching saxpy.
     int start = rec.index - w_size + 1;
-    if(start<0){
-      start = 0;
-    }
-    unsigned end = rec.index + w_size;
-    if(end>=series.size()){
-      end = series.size();
-    }
-
+    int end = rec.index + w_size;
     registry.markVisited(start, end);
     discord_counter = discord_counter + 1;
   }

@@ -62,7 +62,6 @@ IntegerVector letters_to_idx(CharacterVector str) {
 bool is_equal_str(CharacterVector a, CharacterVector b) {
   std::string ca = Rcpp::as<std::string>(a);
   std::string cb = Rcpp::as<std::string>(b);
-  // Rcout << ca << " and " << cb << "\n";
   return (ca == cb);
 }
 

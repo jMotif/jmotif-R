@@ -2,9 +2,9 @@
 
 // this finds the best discord given a time series, sliding window size, and a
 // "registry" of the position which are to be tested
-discord_record find_best_discord_brute_force(const NumericVector& series, int w_size,
-                                             std::vector<std::vector<double>>* znorms,
-                                             VisitRegistry* globalRegistry, int seed = -1) {
+static discord_record find_best_discord_brute_force(const NumericVector& series, int w_size,
+                                                    std::vector<std::vector<double>>* znorms,
+                                                    VisitRegistry* globalRegistry, int seed) {
 
   double best_so_far_distance = -1.0;
   int best_so_far_index = -1;
@@ -132,12 +132,9 @@ Rcpp::DataFrame find_discords_brute_force(
     distances.push_back(rec.nn_distance);
     distance_calls.push_back(rec.dist_calls);
 
-    // exclusion zone +/-(w_size-1) (markVisited end exclusive), matching saxpy
+    // exclusion zone +/-(w_size-1) (markVisited end exclusive, positions below 0
+    // skipped), matching saxpy
     int start = rec.index - w_size + 1;
-    if(start<0){
-      start = 0;
-    }
-
     int end = rec.index + w_size;
 
     registry.markVisited(start, end);

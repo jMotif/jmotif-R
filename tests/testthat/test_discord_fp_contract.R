@@ -48,9 +48,11 @@ test_that("HOT-SAX returns Java's discord and NN distance on near-tied windows",
 # to 0x1.27a939cc36a6cp+2 (Apple clang and gcc 15 on arm64, gcc on x86-64 with FMA).
 # 1.4.0's RRA discord, 0-6, had 0x1.b61220c4cf2d9p-3 on those builds (unfused ...dbp-3);
 # 0-6 is a start stretch shorter than the window and no longer a candidate. RRA now
-# reports 256-277, 1.4.0's second discord, with the same bits as 1.4.0; its value on a
-# fused build is not yet measured. The three cases above keep their NN bits when fused,
-# and none of them calls RRA.
+# reports 256-277, 1.4.0's second discord, with the same bits as 1.4.0. A fused build
+# (Apple clang 21 on arm64, -ffp-contract=fast, the pragma removed) gives the same RRA
+# bits, measured on 2026-12-22; that holds by the rounding of this input, not by design,
+# for that build changes 497 of 2,929 battery calls. gcc on arm64 is not measured. The
+# three cases above keep their NN bits when fused, and none of them calls RRA.
 test_that("brute force returns the unfused NN distance on walk14, RRA its pinned one", {
   ts <- fp_contract_series("walk14")
   expect_length(ts, 400)

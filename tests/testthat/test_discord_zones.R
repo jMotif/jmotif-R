@@ -58,3 +58,53 @@ test_that("the tolerance is 1e-9", {
   # the literal is rounded to 7 significant digits
   expect_equal(d$nn_distance, 3.739954e-08, tolerance = 1e-6)
 })
+
+test_that("RRA reports a discord that reaches the series end once", {
+  # 106-200 ends at the last point; its zone, 12-200, leaves the starts below 12, and the
+  # second discord is 0-59
+  x <- walk(6)
+  ref <- rra_reference_k(x, 10, 6, 6, "none", 2)
+  d <- find_discords_rra(x, 10, 6, 6, "none", 0.01, 2, seed = 0)
+  expect_true(all(ref$ties == 1L))
+  expect_identical(d$start, c(106L, 0L))
+  expect_identical(d$end, c(200L, 59L))
+  expect_identical(d$start, as.integer(ref$start))
+  expect_equal(d$nn_distance, ref$nn_distance, tolerance = 1e-9)
+})
+
+test_that("RRA's zone after a discord ends where the discord ends", {
+  # the second discord, 49-61, starts at the end of the first, 23-49
+  x <- walk(1)
+  ref <- rra_reference_k(x, 20, 3, 3, "exact", 2)
+  d <- find_discords_rra(x, 20, 3, 3, "exact", 0.01, 2, seed = 0)
+  expect_true(all(ref$ties == 1L))
+  expect_identical(d$start, c(23L, 49L))
+  expect_identical(d$end, c(49L, 61L))
+  expect_identical(d$start, as.integer(ref$start))
+  expect_equal(d$nn_distance, ref$nn_distance, tolerance = 1e-9)
+})
+
+test_that("brute force's zone after a discord near the series start begins at 0", {
+  # the second discord, 18, starts within a window of the series start: its zone is 0-57,
+  # so the third discord is 135, not 0 or 17
+  set.seed(4)
+  x <- cumsum(rnorm(200))
+  ref <- discord_reference(x, 40, 3)
+  d <- find_discords_brute_force(x, 40, 3, 0.01, seed = 1)
+  expect_identical(d$position, c(95L, 18L, 135L))
+  expect_identical(d$position, ref$position)
+  expect_equal(d$nn_distance, ref$nn_distance, tolerance = 1e-9)
+})
+
+test_that("RRA compares two uncovered runs one window long through the windows", {
+  # 112-120 is an uncovered run of w_size points; the search compares it with another run
+  # of w_size points through the z-normalized windows, which no other test reaches
+  set.seed(607)
+  x <- cumsum(rnorm(120))
+  ref <- rra_reference_k(x, 8, 4, 3, "mindist", 1)
+  d <- find_discords_rra(x, 8, 4, 3, "mindist", 0.01, 1, seed = 0)
+  expect_identical(ref$ties, 1L)
+  expect_identical(c(d$start, d$end), c(112L, 120L))
+  expect_identical(d$start, as.integer(ref$start))
+  expect_equal(d$nn_distance, ref$nn_distance, tolerance = 1e-9)
+})

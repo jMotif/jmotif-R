@@ -1,9 +1,6 @@
 #include <jmotif.h>
 
-#include <memory>
-#include <iostream>
 #include <string>
-#include <cstdio>
 #include <unordered_map>
 //
 

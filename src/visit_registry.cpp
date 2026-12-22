@@ -81,16 +81,6 @@ VisitRegistry::VisitRegistry( int capacity, int seed ) {
   }
   _fisher_yates(indexes.data(), indexes.size(), g);
 
-  unvisited_count = capacity;
-  size = capacity;
-
-}
-
-// destructor
-//
-VisitRegistry::~VisitRegistry() {
-  registry = std::vector<bool>();
-  indexes = std::vector<int>();
 }
 
 // gets next unvisited position... following the HOTSAX heuristics this need to be a random
@@ -108,16 +98,11 @@ int VisitRegistry::getNextUnvisited(){
     return random_index;
 }
 
-// marks a position visited, takes care about the counter
+// marks a position visited
 //
 void VisitRegistry::markVisited(int idx){
   if(idx>=0 && idx<(int) registry.size()){
-    if(registry[idx]){
-      return;
-    }else{
-      unvisited_count = unvisited_count - 1;
-      registry[idx] = true;
-    }
+    registry[idx] = true;
   }
 }
 
@@ -126,12 +111,7 @@ void VisitRegistry::markVisited(int idx){
 void VisitRegistry::markVisited(int start, int end){
   for(int i=start; i<end; i++){
     if(i>=0 && i<(int) registry.size()){
-      if(registry[i]){
-        continue;
-      }else{
-        unvisited_count = unvisited_count - 1;
-        registry[i] = true;
-      }
+      registry[i] = true;
     }
   }
 }

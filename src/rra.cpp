@@ -1,8 +1,6 @@
 #include <jmotif.h>
 
 #include <limits>
-#include <chrono>
-#include <ctime>
 #include <vector>
 #include <random>
 #include <algorithm> // std::stable_sort, std::max
@@ -23,15 +21,6 @@ struct sort_intervals {
   }
 };
 
-// Per-point normalized Euclidean distance between two subsequences.
-//
-// Both subsequences are Z-NORMALIZED before the distance is taken, so the
-// comparison is of shape, not amplitude/offset -- matching the HOT-SAX and
-// brute-force discord routines (hot-sax.cpp / discord.cpp both _znorm their
-// windows) and the canonical jMotif GrammarViz RRA. When the spans differ in
-// length, the longer is first PAA-reduced (_paa2) to the shorter length. The
-// result is euclidean(znorm(a), znorm(b)) / count, divided by the number of
-// compared points so spans of different lengths stay comparable.
 namespace {
 
 double slice_mean(const std::vector<double>& ts, int start, int end) {
@@ -56,74 +45,6 @@ double vec_mean(const std::vector<double>& v) {
 
 double vec_stdev_pop(const std::vector<double>& v, double mean) {
   return _stdev_pop(v.data(), v.size(), mean);
-}
-
-double znormed_rms_dist_equal(
-    const std::vector<double>& ts, int s1, int e1, int s2, int e2,
-    double n_threshold) {
-  int n = e1 - s1;
-  double m1 = slice_mean(ts, s1, e1);
-  double m2 = slice_mean(ts, s2, e2);
-  double sd1 = slice_stdev_pop(ts, s1, e1, m1);
-  double sd2 = slice_stdev_pop(ts, s2, e2, m2);
-  bool zero1 = !(sd1 >= n_threshold);
-  bool zero2 = !(sd2 >= n_threshold);
-
-  double res = 0.0;
-  for (int i = 0; i < n; i++) {
-    double a = zero1 ? 0.0 : (ts[s1 + i] - m1) / sd1;
-    double b = zero2 ? 0.0 : (ts[s2 + i] - m2) / sd2;
-    double d = a - b;
-    // Product in its own statement, so clang does not fuse it into an FMA (see jmotif.h).
-    double sq = d * d;
-    res += sq;
-  }
-  return std::sqrt(res) / n;
-}
-
-double znormed_rms_dist_slice_vec(
-    const std::vector<double>& ts, int s1, int e1,
-    const std::vector<double>& b, double n_threshold) {
-  int n = e1 - s1;
-  double m1 = slice_mean(ts, s1, e1);
-  double m2 = vec_mean(b);
-  double sd1 = slice_stdev_pop(ts, s1, e1, m1);
-  double sd2 = vec_stdev_pop(b, m2);
-  bool zero1 = !(sd1 >= n_threshold);
-  bool zero2 = !(sd2 >= n_threshold);
-
-  double res = 0.0;
-  for (int i = 0; i < n; i++) {
-    double a = zero1 ? 0.0 : (ts[s1 + i] - m1) / sd1;
-    double bv = zero2 ? 0.0 : (b[i] - m2) / sd2;
-    double d = a - bv;
-    double sq = d * d;
-    res += sq;
-  }
-  return std::sqrt(res) / n;
-}
-
-double znormed_rms_dist_vec_slice(
-    const std::vector<double>& a,
-    const std::vector<double>& ts, int s2, int e2,
-    double n_threshold) {
-  int n = a.size();
-  double m1 = vec_mean(a);
-  double m2 = slice_mean(ts, s2, e2);
-  double sd1 = vec_stdev_pop(a, m1);
-  double sd2 = slice_stdev_pop(ts, s2, e2, m2);
-  bool zero1 = !(sd1 >= n_threshold);
-  bool zero2 = !(sd2 >= n_threshold);
-
-  double res = 0.0;
-  for (int i = 0; i < n; i++) {
-    double av = zero1 ? 0.0 : (a[i] - m1) / sd1;
-    double b = zero2 ? 0.0 : (ts[s2 + i] - m2) / sd2;
-    double d = av - b;
-    double sq = d * d;
-    res += sq;
-  }
-  return std::sqrt(res) / n;
 }
 
 double znormed_rms_dist_precomputed(
@@ -158,7 +79,8 @@ struct span_key_hash {
   }
 };
 
-// The same values znormed_rms_dist_* compute on the fly, in the same order.
+// The values of span_key{start, end, len}: the span, or its PAA reduction to len,
+// z-normalized.
 void span_values(const std::vector<double>& ts, int start, int end, int len,
                  double n_threshold, std::vector<double>& out) {
   out.resize(len);
@@ -202,7 +124,7 @@ int token_run_end(const std::vector<int>& indexes, int t, int ts_size, int w_siz
 //
 // The cache is bounded by a memory budget: once the next span would exceed it,
 // stored spans are still reused and new ones are computed into the caller's
-// scratch buffer on every call, as without a cache.
+// scratch buffer on every call, as with a zero budget.
 class rra_span_cache {
 public:
   rra_span_cache(const std::vector<double>& ts, double n_threshold,
@@ -238,98 +160,49 @@ private:
   std::unordered_map<span_key, std::vector<double>, span_key_hash> spans_;
 };
 
-double _normalized_distance(int start1, int end1, int start2, int end2,
-                            const std::vector<double>& series, double n_threshold,
-                            int w_size,
-                            const std::vector<std::vector<double>>* znorm_windows,
-                            rra_span_cache* span_cache = nullptr) {
+// Per-point normalized Euclidean distance between two subsequences.
+//
+// Both subsequences are Z-NORMALIZED before the distance is taken, so the
+// comparison is of shape, not amplitude/offset -- matching the HOT-SAX and
+// brute-force discord routines (hot-sax.cpp / discord.cpp both _znorm their
+// windows) and the canonical jMotif GrammarViz RRA. When the spans differ in
+// length, the longer is first PAA-reduced (_paa2_range) to the shorter length. The
+// result is euclidean(znorm(a), znorm(b)) / count, divided by the number of
+// compared points so spans of different lengths stay comparable.
+static double _normalized_distance(int start1, int end1, int start2, int end2,
+                                   int w_size,
+                                   const std::vector<std::vector<double>>* znorm_windows,
+                                   rra_span_cache* span_cache) {
 
   int len1 = end1 - start1;
   int len2 = end2 - start2;
 
-  if (znorm_windows != nullptr && len1 == w_size && len2 == w_size &&
-      start1 >= 0 && start2 >= 0 &&
-      start1 < (int)znorm_windows->size() &&
-      start2 < (int)znorm_windows->size()) {
+  // a span of w_size points starts at a window: no interval starts below 0 or ends past
+  // the series
+  if (len1 == w_size && len2 == w_size) {
     return znormed_rms_dist_precomputed(
         znorm_windows->at(start1), znorm_windows->at(start2));
   }
 
-  if (span_cache != nullptr) {
-    static thread_local std::vector<double> scratch1, scratch2;
-    int len = std::min(len1, len2);
-    return znormed_rms_dist_precomputed(span_cache->get(start1, end1, len, scratch1),
-                                        span_cache->get(start2, end2, len, scratch2));
-  }
-
-  static thread_local std::vector<double> paa_buf;
-
-  if (len1 == len2) {
-    return znormed_rms_dist_equal(series, start1, end1, start2, end2, n_threshold);
-  }
-  if (len1 < len2) {
-    _paa2_range(series, start2, end2, len1, paa_buf);
-    return znormed_rms_dist_slice_vec(series, start1, end1, paa_buf, n_threshold);
-  }
-  _paa2_range(series, start1, end1, len2, paa_buf);
-  return znormed_rms_dist_vec_slice(paa_buf, series, start2, end2, n_threshold);
+  static thread_local std::vector<double> scratch1, scratch2;
+  int len = std::min(len1, len2);
+  return znormed_rms_dist_precomputed(span_cache->get(start1, end1, len, scratch1),
+                                      span_cache->get(start2, end2, len, scratch2));
 }
 
-double _shrinked_distance(int start1, int end1, int start2, int end2, std::vector<double> *series){
-
-  double res = 0;
-  int count = 0;
-  int len1 = end1 - start1;
-  int len2 = end2 - start2;
-
-  if(len1 == len2) {
-    for(int i=0; i<len1; i++){
-      double d = series->at(start1+i) - series->at(start2+i);
-      double sq = d * d;
-      res = res + sq;
-      count++;
-    }
-    return sqrt(res) / (double) count;
-  } else {
-    int min_length = std::min(len1, len2);
-    for(int i=0; i<min_length; i++){
-      double d = series->at(start1+i) - series->at(start2+i);
-      double sq = d * d;
-      res = res + sq;
-      count++;
-    }
-    return sqrt(res) / (double) count;
-  }
-}
-
-double _mean(std::vector<int> *ts, int *start, int *end){
-  int sum = 0;
-  for(int i=*start; i<*end; i++){
-    sum = sum + ts->at(i);
-  }
-  return (double) sum / (double) (*end - *start);
-}
-
-rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
+static rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
       std::unordered_map<int, rule_record> *grammar, std::vector<int> *indexes,
       std::vector<rule_interval> *intervals,
-      std::unordered_set<int> *global_visited_positions, double n_threshold,
+      std::unordered_set<int> *global_visited_positions,
       const std::vector<std::vector<double>>* znorm_windows,
       const std::vector<char>* eligible,
-      int seed = -1, rra_span_cache* span_cache = nullptr){
+      int seed, rra_span_cache* span_cache){
 
-  // *****
-  // std::chrono::time_point<std::chrono::system_clock> tstart0, tstart, tend;
-  // tstart0 = std::chrono::system_clock::now();
   int distance_calls_counter = 0;
 
   // One entry per candidate interval index (not ts length — grammar intervals
   // can outnumber series points and the old ts->size() buffer overflowed here).
   std::vector<int> visit_array(intervals->size(), -1);
-
-  //   for(auto it=intervals.begin(); it!=intervals.end(); ++it){
-  //     Rcout << "R" << it->rule_id << " covr " << it->cover << std::endl;
-  //   }
 
   // init variables
   int bestSoFarPosition = -1;
@@ -340,12 +213,7 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
   // outer loop over all intervals
   for(int i = 0; i < (int) intervals->size(); i++){
 
-    // ****
-    // tstart = std::chrono::system_clock::now();
-
     rule_interval c_interval = intervals->at(i);
-
-    // Rcout << c_interval.rule_id << ", " << c_interval.cover << std::endl;
 
     auto find = global_visited_positions->find(c_interval.start);
     if(find != global_visited_positions->end()){
@@ -363,9 +231,6 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
       markStart = 0;
     }
     int markEnd = c_interval.end;
-    if (markEnd > (int) ts->size()) {
-      markEnd = ts->size();
-    }
     // the same-rule occurrences compared below, so the random phase does not compare
     // them again. Up to 1.3.3 the random phase skipped every interval that shared a
     // start with one of them, including intervals of other rules and lengths, and could
@@ -378,10 +243,6 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
     // by default, we engage the random search
     bool do_random_search = true;
 
-     //Rcout << " considering interval " << c_interval.start << "-" << c_interval.end <<
-    //   " for rule " << c_interval.rule_id <<
-    //    ", best so far dist " << bestSoFarDistance << std::endl;
-
     // Same-rule occurrences come first. They are token-index pairs mapped to
     // series positions through indexes. A zero-coverage run (rule_id -1) has
     // no other occurrence: as in GrammarViz, where each run is its own rule,
@@ -393,48 +254,25 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
     }
 
     for(auto it=this_rule_occurrences.begin(); it !=this_rule_occurrences.end(); ++it) {
-      // Rcout << "0.0\n";
       int start = indexes->at(it->first);
-      // Rcout << "0.1" << start << "\n";
       int end = token_run_end(*indexes, it->second, ts->size(), w_size);
       if ((start < markStart || start >= markEnd) && compared.emplace(start, end).second) {
-        // Rcout << "    examining a candidate at " << start << "-" <<
-         // end << std::endl;
         distance_calls_counter++;
         double dist = _normalized_distance(c_interval.start, c_interval.end,
-                                          start, end, *ts, n_threshold,
+                                          start, end,
                                           w_size, znorm_windows, span_cache);
         // keep track of best so far distance
         if (dist < nn_distance) {
-          // Rcout << "    better nn distance found " << dist << std::endl;
           nn_distance = dist;
         }
         if (dist < bestSoFarDistance) {
-//           Rcout << "   R " << c_interval.rule_id << ", dist " << dist <<
-//            " is less than best so far, breaking off the search" << std::endl;
           do_random_search = false;
           break;
         }
-      } else {
-        continue;
       }
     }
 
-    // ****
-    // tend = std::chrono::system_clock::now();
-    // std::chrono::duration<double> elapsed_seconds = tend - tstart;
-    // std::cout << "    . pre-search part done in " << elapsed_seconds.count() << "s\n";
-    // tstart = std::chrono::system_clock::now();
-
     if(do_random_search){
-//       Rcout << " starting the random search ..." <<
-//         " nn dist " << nn_distance << std::endl;
-      // Rcout << "visited locations ";
-      // for(auto it=visited_locations.begin(); it != visited_locations.end(); ++it){
-      //  Rcout << *it << ", ";
-      //}
-      //Rcout << std::endl;
-
       // init the visit array
       int cIndex = 0;
       for (unsigned j = 0; j < intervals->size(); j++) {
@@ -443,9 +281,6 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
             compared.find(std::make_pair(interval.start, interval.end)) == compared.end()) {
           visit_array[cIndex] = j;
           cIndex++;
-          //} else {
-          // Rcout << "    - skipped " << interval.start << std::endl;
-          //}
         }
       }
       cIndex--;
@@ -464,27 +299,18 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
         std::mt19937 rng = (seed < 0) ? std::mt19937{} : std::mt19937{(unsigned) seed};
         _fisher_yates(visit_array.data(), (size_t) cIndex + 1, rng);
       }
-//      for (int j = cIndex; j > 0; j--) {
-//        int index = armaRand() % (j + 1);
-//        int a = visit_array[index];
-//        visit_array[index] = visit_array[j];
-//        visit_array[j] = a;
-//      }
 
       // while there are unvisited locations
       while (cIndex >= 0) {
         int idx = visit_array[cIndex];
         cIndex--;
 
-        // safety check (optional)
-        if (idx < 0 || idx >= (int) intervals->size()) continue;
-
         rule_interval randomInterval = intervals->at(idx);
 
         distance_calls_counter++;
         double dist = _normalized_distance(
           c_interval.start, c_interval.end,
-          randomInterval.start, randomInterval.end, *ts, n_threshold,
+          randomInterval.start, randomInterval.end,
           w_size, znorm_windows, span_cache
         );
 
@@ -496,38 +322,6 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
           nn_distance = dist;
         }
       }
-
-      // while there are unvisited locations
-      //while (cIndex >= 0) {
-
-        //rule_interval randomInterval = intervals->at(visit_array[cIndex]);
-        //cIndex--;
-
-        //Rcout << "    random candidate " << randomInterval.start << "-" <<
-        //  randomInterval.end << ", cindex " << cIndex << std::endl;
-
-        //distance_calls_counter++;
-        //double dist = _normalized_distance(c_interval.start, c_interval.end,
-        //                randomInterval.start, randomInterval.end, ts);
-        //if (dist < bestSoFarDistance) {
-          // Rcout << "    dist " << dist <<
-          //   " is less than best so far, breaking off the search" << std::endl;
-        //  nn_distance = dist;
-        //  break;
-        //}
-        //if (dist < nn_distance) {
-          // Rcout << "    better nn distance found " << dist << std::endl;
-        //  nn_distance = dist;
-        //}
-
-      //}
-
-      // ****
-      // tend = std::chrono::system_clock::now();
-      // std::chrono::duration<double> elapsed_seconds = tend - tstart;
-      // std::cout << "    . random search done in " << elapsed_seconds.count() << "s\n";
-      // tstart = std::chrono::system_clock::now();
-
     } // random search
 
     // nn_distance stays at max() when no neighbour was compared, or every
@@ -538,14 +332,10 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
       bestSoFarPosition = c_interval.start;
       bestSoFarLength = c_interval.end - c_interval.start;
       bestSoFarRule = c_interval.rule_id;
-      // Rcout << "    updating the discord " << nn_distance << " at " << bestSoFarPosition <<
-       // " of length " << bestSoFarLength << " for rule " << bestSoFarRule << std::endl;
     }
 
 
   }
-
-  // Rcout << "  RRA, distance calls: " << distance_calls_counter << std::endl;
 
   rra_discord_record res;
   res.rule = bestSoFarRule;
@@ -558,8 +348,8 @@ rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
 }
 
 // The zero-coverage candidates (rule_id -1) of a coverage curve, in series order.
-std::vector<rule_interval> zero_coverage_runs(const std::vector<int>& coverage,
-                                              int paa_size, int w_size) {
+static std::vector<rule_interval> zero_coverage_runs(const std::vector<int>& coverage,
+                                                    int paa_size, int w_size) {
   std::vector<rule_interval> runs;
   int start = -1;
   bool in_interval = false;
@@ -639,8 +429,6 @@ std::vector<rule_interval> zero_coverage_runs(const std::vector<int>& coverage,
         // zero-coverage candidate in the search list -- inflating the candidate
         // set and wasting distance calls on an identical interval. Insert once.
         runs.push_back(ri);
-
-        // Rcout << " zero coverage from " << start << " to " << i << std::endl;
       }
 
       // The run always closes when coverage turns positive, whether or not it
@@ -771,34 +559,12 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   _check_threshold(n_threshold, "n_threshold");
   _check_nr_strategy(nr_strategy);
 
-  // *****
-  // std::chrono::time_point<std::chrono::system_clock> tstart0, tstart, tend;
-  // tstart0 = std::chrono::system_clock::now();
-  // tstart = std::chrono::system_clock::now();
-
   std::vector<double> ts = _interpolate_nan(Rcpp::as<std::vector<double>>(series), "'series'");
   // last: _interpolate_nan above stops on a bad series
   _check_grammar(grammar.value);
-  std::vector<int> visit_array(ts.size(), -1);
 
   std::unordered_map<int, std::string> sax_map = _sax_via_window(
     ts, w_size, paa_size, a_size, Rcpp::as<std::string>(nr_strategy), n_threshold);
-
-  // ****
-  // tend = std::chrono::system_clock::now();
-  // std::chrono::duration<double> elapsed_seconds = tend - tstart;
-  // Rcout << "  sax conversion: " << elapsed_seconds.count() << "s\n";
-  // tstart = std::chrono::system_clock::now();
-
-  // not reached (the window fits the series and NaN are imputed), but an empty map
-  // would make sax_str empty below
-  if (sax_map.empty()) {
-    return Rcpp::DataFrame::create(
-      Named("rule_id") = IntegerVector(0), Named("start") = IntegerVector(0),
-      Named("end") = IntegerVector(0), Named("length") = IntegerVector(0),
-      Named("nn_distance") = NumericVector(0),
-      Named("distance_calls") = IntegerVector(0));
-  }
 
   // sax_map maps time-series positions to corresponding SAX words
   // to compose the string we need to order keys
@@ -811,8 +577,6 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   }
   sort( indexes.begin(), indexes.end() );
 
-  // Rcout << "  there are " << indexes.size() << " SAX words..." << std::endl;
-
   // now compose the string
   //
   std::string sax_str;
@@ -821,27 +585,11 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   }
   sax_str.erase( sax_str.end()-1 );
 
-  // ****
-  // tend = std::chrono::system_clock::now();
-  // elapsed_seconds = tend - tstart;
-  // Rcout << "  sax string composition: " << elapsed_seconds.count() << "s\n";
-
   // grammar
   //
-  // *****
-  // tstart = std::chrono::system_clock::now();
   const bool sequitur = Rcpp::as<std::string>(grammar.value) == "sequitur";
   std::unordered_map<int, rule_record> grammar_rules =
     sequitur ? _str_to_sequitur_grammar(sax_str) : _str_to_repair_grammar(sax_str);
-
-  // ****
-  // tend = std::chrono::system_clock::now();
-  // elapsed_seconds = tend - tstart;
-  // Rcout << "  grammar inferred in: " << elapsed_seconds.count() << "s\n";
-  // Rcout << "  there are " << grammar.size() << " RePair rules including R0..." << std::endl;
-
-  // *****
-  // tstart = std::chrono::system_clock::now();
 
   // making intervals and ranking by the rule use
   // meanwhile build the coverage curve
@@ -869,8 +617,6 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
       //
       int start = indexes[t_start];
       int end = token_run_end(indexes, t_end, ts.size(), w_size);
-      // Rcout << start << "_" << end << std::endl;
-      // Rcout << " * rule interval " << start << " " << end << std::endl;
       for(int i=start; i<end; ++i){ // rule coverage
         coverage_array[i] = coverage_array[i] + 1;
       }
@@ -908,10 +654,8 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   // NOTE -- alternative ordering: MEAN PER-POINT COVERAGE (how many rules
   // overlap each point of the span), jmotif-R's historical key. It is a local
   // density measure rather than a pattern-rarity one, and the two are nearly
-  // uncorrelated. To use coverage instead, set cover from the coverage curve
-  // with a pass like:
-  //     for(auto it=intervals.begin(); it!=intervals.end(); ++it)
-  //         it->cover = _mean(&coverage_array, &it->start, &it->end);
+  // uncorrelated. To use coverage instead, set each interval's cover to the mean of
+  // coverage_array over [start, end).
   //
   // Tie handling: the key is a small INTEGER frequency, so large tie-groups
   // form (all freq-1 rules, all freq-2 rules, ...). We use std::STABLE_sort to
@@ -926,21 +670,6 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
 
   // sort the intervals rare < frequent (stable: preserve construction order on ties)
   std::stable_sort(intervals.begin(), intervals.end(), sort_intervals());
-
-
-  // ******
-  // tend = std::chrono::system_clock::now();
-  // elapsed_seconds = tend - tstart;
-  // Rcout << "  there are " << intervals.size() <<" rule intervals inferred in "
-  //       << elapsed_seconds.count() << std::endl;
-  // Rcout << "  top coverage for interval of rule " << intervals[0].rule_id << " starting at "
-  //       << intervals[0].start << " ending at " << intervals[0].end << " : " << intervals[0].cover
-  //       << std::endl;
-  // int last_idx = intervals.size() - 1;
-  // Rcout << "  bottom coverage for interval of rule " << intervals[last_idx].rule_id
-  //       << " starting at " << intervals[last_idx].start << " ending at " << intervals[last_idx].end
-  //       << " : " << intervals[last_idx].cover << std::endl;
-  // tstart = std::chrono::system_clock::now();
 
   // A rule interval is a candidate only if some interval of the same length starts
   // outside its exclusion zone [start - length, end). Otherwise its nearest neighbour is
@@ -977,7 +706,6 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
 
   // from here on we'll be calling find best discord...
   std::unordered_set<int> global_visited_positions;
-  // global_visited_positions.reserve(ts.size());
 
   int n_windows = (int)ts.size() - w_size + 1;
   std::vector<std::vector<double>> znorm_windows(n_windows);
@@ -988,24 +716,20 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   // z-normalized spans, shared by every discord of this search
   // A zero budget stores nothing but still computes spans through the cache's
   // code (span_values into scratch), so every budget runs the same arithmetic
-  // and gives identical results on any compiler. (On macOS arm64 the older
-  // on-the-fly path differed from the cached one in the last bit: clang keeps
+  // and gives identical results on any compiler. (On macOS arm64 the on-the-fly
+  // path, since removed, differed from the cached one in the last bit: clang keeps
   // its per-element branching loop scalar and fuses every d * d + res into an
   // fmadd, one rounding per term, while the cached loop vectorizes into fmul
   // plus in-order fadd, two roundings per term as on x86-64.)
   rra_span_cache span_cache(ts, n_threshold, span_cache_mb * 1024.0 * 1024.0);
-  rra_span_cache* span_cache_ptr = &span_cache;
 
   std::vector<rra_discord_record> discords;
 
   while((int) discords.size() < discords_num){
 
-    // tstart = std::chrono::system_clock::now();
-
     rra_discord_record d = find_best_rra_discord(&ts, w_size, &grammar_rules,
-                              &indexes, &intervals, &global_visited_positions, n_threshold,
-                              &znorm_windows, &eligible, seed, span_cache_ptr);
-    // Rcout << d.nn_distance;
+                              &indexes, &intervals, &global_visited_positions,
+                              &znorm_windows, &eligible, seed, &span_cache);
 
     // no candidate left (-1), or the best one has a copy elsewhere up to round-off
     // (DISCORD_TOLERANCE): stop, as GrammarViz's RRAValidation.isValidDiscord does
@@ -1020,23 +744,10 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
       markStart = 0;
     }
     int markEnd = d.end;
-    if (markEnd > (int) ts.size()) {
-      markEnd = ts.size();
-    }
     for(int j=markStart;j<markEnd;j++){
       global_visited_positions.emplace(j);
     }
-
-    // *****
-    // tend = std::chrono::system_clock::now();
-    // elapsed_seconds = tend - tstart;
-    // Rcout << "  search for discord " << discords.size() - 1 <<" finished in "
-    //       << elapsed_seconds.count() << std::endl;
   }
-
-//   tend = std::chrono::system_clock::now();
-//   elapsed_seconds = tend - tstart;
-//   std::cout << "discord found in: " << elapsed_seconds.count() << "s\n";
 
   if (discords.empty()) {
     // no candidate is eligible (see above), or none is at 1e-9 or more from its neighbour

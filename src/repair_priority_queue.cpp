@@ -15,13 +15,9 @@ static inline void ensure_capacity(
   }
 }
 
-// enqueue a new digram; throws if the key already exists (matches prior contract)
-repair_digram* repair_priority_queue::enqueue(repair_digram* digram) {
-
-  if (nodes.find(digram->digram) != nodes.end()) {
-    throw std::range_error("Inadmissible value, key exists...");
-    return nullptr;
-  }
+// enqueue a digram that is not in the queue: the first caller walks the distinct keys of
+// the digram table into an empty queue, the other tests contains_digram first
+void repair_priority_queue::enqueue(repair_digram* digram) {
 
   int f = digram->freq;
   ensure_capacity(buckets, f);
@@ -30,23 +26,22 @@ repair_digram* repair_priority_queue::enqueue(repair_digram* digram) {
     max_count = f;
   }
   nodes.emplace(digram->digram, digram);
-  return digram;
 }
 
 // update a digram's frequency and leftmost occurrence, moving it to the proper bucket;
 // evict it if it occurs fewer than 2 times
-repair_digram* repair_priority_queue::update_digram_frequency(
+void repair_priority_queue::update_digram_frequency(
     std::string *digram_string, int new_value, int new_first) {
 
   std::unordered_map<std::string, repair_digram*>::iterator it = nodes.find(*digram_string);
   if (it == nodes.end()) {
-    return nullptr;
+    return;
   }
   repair_digram* digram = it->second;
 
   // trivial case
   if (new_value == digram->freq && new_first == digram->first) {
-    return digram;
+    return;
   }
 
   buckets[digram->freq].erase(digram);
@@ -54,7 +49,7 @@ repair_digram* repair_priority_queue::update_digram_frequency(
   // a digram occurring < 2 times is no longer a replacement candidate -- evict it
   if (2 > new_value) {
     nodes.erase(it);
-    return nullptr;
+    return;
   }
 
   digram->freq = new_value;
@@ -64,7 +59,6 @@ repair_digram* repair_priority_queue::update_digram_frequency(
   if (new_value > max_count) {
     max_count = new_value;
   }
-  return digram;
 }
 
 // pop the most frequent digram, the leftmost one among equally frequent digrams
@@ -86,16 +80,4 @@ repair_digram* repair_priority_queue::dequeue() {
 // is this digram currently in the queue?
 bool repair_priority_queue::contains_digram(std::string *digram_string) {
   return nodes.find(*digram_string) != nodes.end();
-}
-
-// print the whole queue, highest frequency first (debug)
-std::string repair_priority_queue::to_string() {
-  std::stringstream res;
-  for (int f = max_count; f >= 0; f--) {
-    if (f >= (int) buckets.size()) continue;
-    for (repair_digram* d : buckets[f]) {
-      res << d->digram << " : " << d->freq << " @" << d->first << std::endl;
-    }
-  }
-  return res.str();
 }

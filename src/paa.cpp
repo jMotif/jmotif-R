@@ -1,7 +1,5 @@
 #include <jmotif.h>
 #include <math.h>
-// #include <iomanip>
-// #include <iostream>
 //
 //' Computes a Piecewise Aggregate Approximation (PAA) for a time series.
 //'
@@ -52,7 +50,7 @@ std::vector<double> _paa2(const std::vector<double>& ts, int paa_num) {
   for(int i = 0; i < paa_num + 1; i++){
     breaks[i] = i * points_per_segment;
   }
-  breaks[paa_num] = (double) len;
+  breaks[paa_num] = (double) len;  // exact, so full_end below never exceeds len
 
   for(int i = 0; i < paa_num; i++){
 
@@ -64,9 +62,6 @@ std::vector<double> _paa2(const std::vector<double>& ts, int paa_num) {
 
     int full_begin = (int)floor(seg_start);
     int full_end = (int)ceil(seg_end);
-    if(full_end > len) {
-      full_end = len;
-    }
 
     double sum_of_elems = 0.0;
     for (int j = full_begin; j < full_end; j++) {
@@ -88,19 +83,8 @@ std::vector<double> _paa2(const std::vector<double>& ts, int paa_num) {
 void _paa2_range(const std::vector<double>& ts, int start, int end, int paa_num,
                  std::vector<double>& out) {
 
+  // span_values, the one caller, passes len > paa_num; it handles equal lengths itself
   int len = end - start;
-
-  if(len < paa_num){
-    stop("'paa_num' size is invalid");
-  }
-
-  if (len == paa_num) {
-    out.resize(paa_num);
-    for (int i = 0; i < paa_num; i++) {
-      out[i] = ts[start + i];
-    }
-    return;
-  }
 
   out.assign(paa_num, 0.0);
   double points_per_segment = (double) len / (double) paa_num;
@@ -109,7 +93,7 @@ void _paa2_range(const std::vector<double>& ts, int start, int end, int paa_num,
   for(int i = 0; i < paa_num + 1; i++){
     breaks[i] = i * points_per_segment;
   }
-  breaks[paa_num] = (double) len;
+  breaks[paa_num] = (double) len;  // exact, so full_end below never exceeds len
 
   for(int i = 0; i < paa_num; i++){
 
@@ -121,9 +105,6 @@ void _paa2_range(const std::vector<double>& ts, int start, int end, int paa_num,
 
     int full_begin = (int)floor(seg_start);
     int full_end = (int)ceil(seg_end);
-    if(full_end > len) {
-      full_end = len;
-    }
 
     double sum_of_elems = 0.0;
     for (int j = full_begin; j < full_end; j++) {

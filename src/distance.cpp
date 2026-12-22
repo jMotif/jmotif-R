@@ -21,20 +21,7 @@ double euclidean_dist(NumericVector seq1, NumericVector seq2) {
     return sqrt(res);
   } else {
     stop("arrays length are not equal");
-    return std::numeric_limits<double>::quiet_NaN();
   }
-}
-
-// this a faster version for the internal use
-//
-double _euclidean_dist(std::vector<double>* seq1, std::vector<double>* seq2) {
-  double res = 0;
-  for(unsigned i=0; i<seq1->size(); i++){
-    double d = seq1->at(i) - seq2->at(i);
-    double sq = d * d;
-    res = res + sq;
-  }
-  return sqrt(res);
 }
 
 // early-abandoned version for internal use (std::vector, no Rcpp conversion):
@@ -87,7 +74,6 @@ double early_abandoned_dist(NumericVector seq1, NumericVector seq2, double upper
       double d = seq1[i] - seq2[i];
       double sq = d * d;
       res = res + sq;
-      //Rcout << "res: " <<res <<" limit: " << limit <<"\n";
       if(res > limit){
         return std::numeric_limits<double>::quiet_NaN();
       }
@@ -95,6 +81,5 @@ double early_abandoned_dist(NumericVector seq1, NumericVector seq2, double upper
     return sqrt(res);
   } else {
     stop("arrays length are not equal");
-    return std::numeric_limits<double>::quiet_NaN();
   }
 }

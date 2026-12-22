@@ -97,3 +97,11 @@ test_that("RRA warns when it finds no discord", {
                  "found no discord")
   expect_equal(nrow(d), 0L)
 })
+
+test_that("RRA warns on a series of one SAX word", {
+  # a constant series under "exact" is one word: the grammar has no rule, and the whole
+  # series is one uncovered run with no other candidate to compare it with
+  expect_warning(d <- find_discords_rra(rep(1, 50), 10, 4, 4, "exact", 0.01, 1),
+                 "found no discord")
+  expect_equal(nrow(d), 0L)
+})

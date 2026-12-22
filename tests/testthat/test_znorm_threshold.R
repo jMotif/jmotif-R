@@ -131,3 +131,17 @@ test_that("RRA z-normalizes flat, NaN and large-offset spans to zeros", {
   expect_equal(d$nn_distance, c(0.17960640276028914, 0.17960536621768397, 0.17960531482965811),
                tolerance = 1e-9)
 })
+
+test_that("RRA zeroes the spans below n_threshold, PAA-reduced ones included", {
+  # at 0.5 some spans and some PAA reductions of longer spans fall below the threshold;
+  # the exhaustive search of helper-rra-oracle.R maps them to zeros too
+  set.seed(15)
+  x <- cumsum(rnorm(200))
+  ref <- rra_reference_k(x, 20, 4, 4, "none", 1, thr = 0.5)
+  d <- find_discords_rra(x, 20, 4, 4, "none", 0.5, 1, seed = 0)
+  expect_identical(ref$ties, 1L)
+  expect_identical(d$start, 99L)
+  expect_identical(d$end, 120L)
+  expect_identical(d$start, as.integer(ref$start))
+  expect_equal(d$nn_distance, ref$nn_distance, tolerance = 1e-9)
+})
