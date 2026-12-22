@@ -9,8 +9,7 @@ euclidean_dist(seq1, seq2)
 \arguments{
 \item{seq1}{the array 1.}
 
-\item{seq2}{the array 2.
-stops and the NAN is returned.}
+\item{seq2}{the array 2.}
 }
 \description{
 Finds the Euclidean distance between points.

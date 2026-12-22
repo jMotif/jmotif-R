@@ -92,7 +92,8 @@ lines(x=c(discords[1,2]:(discords[1,2]+100)),
    y=ecg0606[discords[1,2]:(discords[1,2]+100)], col="red")
 }
 \references{
-Senin Pavel and Malinchik Sergey,
-SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.,
-Data Mining (ICDM), 2013 IEEE 13th International Conference on.
+Senin, P., Lin, J., Wang, X., Oates, T., Gandhi, S., Boedihardjo, A.P., Chen, C.,
+Frankenstein, S., Time series anomaly discovery with grammar-based compression.
+Proceedings of the 18th International Conference on Extending Database Technology (EDBT),
+481-492, 2015. \doi{10.5441/002/edbt.2015.42}
 }

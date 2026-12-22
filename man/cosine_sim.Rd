@@ -2,7 +2,7 @@
 % Please edit documentation in R/RcppExports.R
 \name{cosine_sim}
 \alias{cosine_sim}
-\title{Computes the cosine distance value between a bag of words and a set of TF-IDF weight vectors.}
+\title{Computes the cosine similarity between a bag of words and a set of TF-IDF weight vectors.}
 \usage{
 cosine_sim(data)
 }
@@ -10,7 +10,7 @@ cosine_sim(data)
 \item{data}{the list containing a word-bag and the TF-IDF object.}
 }
 \description{
-Computes the cosine distance value between a bag of words and a set of TF-IDF weight vectors.
+Computes the cosine similarity between a bag of words and a set of TF-IDF weight vectors.
 }
 \examples{
 data(CBF)

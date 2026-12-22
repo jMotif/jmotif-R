@@ -43,6 +43,16 @@
   header and can no longer; the functions it declared never linked from outside.
   The header now declares only what `src/` defines (#78).
 
+## Documentation
+
+* The help page of `find_discords_rra()` cites the RRA paper (Senin et al., EDBT
+  2015); it cited the SAX-VSM paper (#82).
+* The help page of `cosine_sim()` says cosine similarity where it said cosine
+  distance (#82).
+* The help page of `euclidean_dist()` no longer says "stops and the NAN is returned"
+  under `seq2`; the text belongs to `early_abandoned_dist()` (#82).
+* The README says which saxpy versions hold a rule's own name in `rule_string` (#82).
+
 # jmotif 1.4.0
 
 In this section, jmotif-sax and saxpy mean jmotif-sax 2.1.0 and saxpy 2.2.0.
