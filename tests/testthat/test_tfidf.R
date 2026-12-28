@@ -23,3 +23,7 @@ test_that("test tfidf #1", {
   expect_equal(a, tfidf[tfidf$words == "a", 2])
 
 })
+
+test_that("bags_to_tfidf preserves class names", {
+  expect_identical(names(tfidf), c("words", names(ll)))
+})
