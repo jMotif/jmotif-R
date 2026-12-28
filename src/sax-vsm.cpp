@@ -1,4 +1,5 @@
 #include <jmotif.h>
+#include <cstring>
 
 //' Converts a single time series into a bag of words.
 //'
@@ -386,11 +387,26 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
   // words, which contribute to the norm but not the dot product.
   NumericVector wordbag_counts(n_words);
   double norm_a_squared = 0;
-  std::string key;
+  // The bag is a std::map: its keys come in byte order, which is the order of strcmp,
+  // since no key holds a NUL. bags_to_tfidf writes the model's words in that order. While
+  // the model's words do not decrease, step through the bag beside them; from the first
+  // word out of order, search the bag for each word. A matched entry is not stepped over,
+  // so a repeated word meets it again and stops below.
+  auto it = bag.begin();
+  bool ordered = true;
   for (R_xlen_t i = 0; i < n_words; i++) {
-    key.assign(CHAR(wptr[i]));
-    auto it = bag.find(key);
-    if (it != bag.end()) {
+    const char* key = CHAR(wptr[i]);
+    if (ordered && i > 0 && std::strcmp(CHAR(wptr[i - 1]), key) > 0) {
+      ordered = false;
+    }
+    if (ordered) {
+      while (it != bag.end() && std::strcmp(it->first.c_str(), key) < 0) {
+        ++it;
+      }
+    } else {
+      it = bag.find(key);
+    }
+    if (it != bag.end() && std::strcmp(it->first.c_str(), key) == 0) {
       if (it->second.row > 0) {
         stop("the TF-IDF model holds word \"" + it->first + "\" in rows " +
              std::to_string(it->second.row) + " and " + std::to_string(i + 1) +
