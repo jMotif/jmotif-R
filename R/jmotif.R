@@ -76,6 +76,13 @@ min_dist <- function(str1, str2, alphabet_size, compression_ratio = 1) {
 
 #' Computes the cosine distance between numeric vectors (1 minus cosine similarity).
 #'
+#' @details For a row norm above about 1.34e154 its square overflows: identical rows
+#' give \code{NaN}, and such a row paired with another gives distance 1 when their dot
+#' product stays finite. Entries below about 1.5e-154 have subnormal squares, and the
+#' distance loses accuracy (for example, rows \code{(x, 0)} and \code{(3x, 4x)}, whose
+#' distance is 0.4, give 0.3936 at \code{x = 1e-161} and 0.5528 at \code{x = 2e-162}).
+#' From about 1.57e-162 down an entry's square is zero, and identical rows of such
+#' entries give distance 1.
 #' @param m the data matrix (rows are vectors).
 #' @return A \code{dist} object of pairwise cosine distances.
 #' @export
@@ -85,8 +92,18 @@ min_dist <- function(str1, str2, alphabet_size, compression_ratio = 1) {
 #' sim <- cosine_dist(rbind(a,b))
 cosine_dist <- function(m) {
   norms_sq <- rowSums(m ^ 2)
-  denom <- sqrt(norms_sq %*% t(norms_sq))
-  sim <- m %*% t(m) / denom
-  sim[denom == 0] <- 0
+  product <- norms_sq %*% t(norms_sq)
+  dot <- m %*% t(m)
+  sim <- dot / sqrt(product)
+  sim[product == 0] <- 0
+  # Preserve ordinary rounding. A product can overflow or underflow even
+  # when both squared norms are representable.
+  pairs <- which(is.infinite(product) | product < .Machine$double.xmin, arr.ind = TRUE)
+  if (nrow(pairs)) {
+    norms <- sqrt(norms_sq)
+    positive <- norms[pairs[, 1]] > 0 & norms[pairs[, 2]] > 0
+    pairs <- pairs[positive, , drop = FALSE]
+    sim[pairs] <- dot[pairs] / norms[pairs[, 1]] / norms[pairs[, 2]]
+  }
   stats::as.dist(1 - sim)
 }

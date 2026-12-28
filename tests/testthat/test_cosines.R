@@ -34,3 +34,38 @@ test_that("cosine_sim returns 0 for zero-norm bag", {
   expect_equal(cosines$cosines, c(0, 0))
 
 })
+
+test_that("cosine_sim keeps class names and counts words outside the model", {
+  train <- list("1" = data.frame(words = c("a", "b"), counts = c(3, 1)),
+                "class-3" = data.frame(words = c("b", "c"), counts = c(1, 3)))
+  model <- bags_to_tfidf(train)
+  plain <- list(words = c("a", "c"), "1" = c(1, 0), "class-3" = c(0, 1))
+  cases <- list(
+    list(c(a = 2L, b = 1L), c(2, 0) / sqrt(5)),
+    list(c(a = 2L, c = 1L), c(2, 1) / sqrt(5)),
+    list(c(a = 2L, b = 3L), c(0.55470019622522915, 0)),
+    list(c(a = 2L, x = 1L, y = 1L), c(0.81649658092772615, 0))
+  )
+  for (tf in list(model, plain)) {
+    for (case in cases) {
+      counts <- case[[1]]
+      bag <- data.frame(words = names(counts), counts = unname(counts))
+      result <- cosine_sim(list(bag = bag, tfidf = tf))
+      expect_identical(result$classes, names(train))
+      expect_equal(result$cosines, case[[2]])
+      expect_identical(result$classes[which.max(result$cosines)], "1")
+    }
+  }
+  bag <- data.frame(words = "c", counts = 2L)
+  expect_identical(cosine_sim(list(bag = bag, tfidf = model))$cosines, c(0, 1))
+  names(train)[2] <- "words"
+  result <- cosine_sim(list(bag = bag, tfidf = bags_to_tfidf(train)))
+  expect_identical(result$classes, names(train))
+  expect_identical(result$cosines, c(0, 1))
+})
+
+test_that("cosine_sim sums the query norm in model row order", {
+  tf <- data.frame(words = c("c", "b", "a"), x = c(1, 2, 3))
+  bag <- data.frame(words = c("a", "b", "c"), counts = c(1947538863, 260506171, 598887316))
+  expect_identical(cosine_sim(list(bag = bag, tfidf = tf))$cosines, 0.90588891399096561)
+})

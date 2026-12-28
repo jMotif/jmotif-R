@@ -15,6 +15,15 @@ A \code{dist} object of pairwise cosine distances.
 \description{
 Computes the cosine distance between numeric vectors (1 minus cosine similarity).
 }
+\details{
+For a row norm above about 1.34e154 its square overflows: identical rows
+give \code{NaN}, and such a row paired with another gives distance 1 when their dot
+product stays finite. Entries below about 1.5e-154 have subnormal squares, and the
+distance loses accuracy (for example, rows \code{(x, 0)} and \code{(3x, 4x)}, whose
+distance is 0.4, give 0.3936 at \code{x = 1e-161} and 0.5528 at \code{x = 2e-162}).
+From about 1.57e-162 down an entry's square is zero, and identical rows of such
+entries give distance 1.
+}
 \examples{
 a <- c(2, 1, 0, 2, 0, 1, 1, 1)
 b <- c(2, 1, 1, 1, 1, 0, 1, 1)

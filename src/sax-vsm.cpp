@@ -131,11 +131,42 @@ Rcpp::DataFrame manyseries_to_wordbag(
 
 }
 
+struct BagCount {
+  int count = 0;
+  R_xlen_t row = 0;
+};
+
+// Check column lengths and counts, then sum duplicate words in training and query bags.
+static std::map<std::string, BagCount> read_bag(DataFrame df, const std::string& where) {
+  std::vector<std::string> words = Rcpp::as<std::vector<std::string> >(df["words"]);
+  std::vector<double> counts = Rcpp::as<std::vector<double> >(df["counts"]);
+  if (words.size() != counts.size()) {
+    stop("the words and counts in " + where + " must have the same length");
+  }
+  std::map<std::string, BagCount> bag;
+  for (size_t i = 0; i < words.size(); i++) {
+    double c = counts[i];
+    if (!(std::isfinite(c) && c == std::floor(c) && c >= 0)) {
+      stop("the counts in " + where + " must be whole numbers >= 0, got " +
+           _format_double(c));
+    }
+    int& total = bag[words[i]].count;
+    if (c > INT_MAX - total) {
+      stop("the total for word \"" + words[i] + "\" in " + where +
+           " must be at most " + std::to_string(INT_MAX));
+    }
+    total = total + (int) c;
+  }
+  return bag;
+}
+
 //' Computes a TF-IDF weight vectors for a set of word bags.
 //'
 //' @param data the list containing the input word bags, one per class, each named by its
 //' class. Two bags with the same name are an error, and so is a count that is negative or
-//' not a whole number.
+//' not a whole number. Each bag must have equally long \code{words} and \code{counts}
+//' columns. Counts for duplicate words are summed. A total above
+//' \code{.Machine$integer.max} for any word in a bag is an error.
 //' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
@@ -175,46 +206,13 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
   std::map<std::string, std::vector<int> > counts;
   for(unsigned i = 0; i < class_names.size(); i++) {
 
-    // get a current class' wordbag
-    std::string current_class_name = class_names[i];
-    Rcpp::DataFrame df = (Rcpp::DataFrame) data[current_class_name];
-
-    // its words and counts; a count that is not a whole number used to be truncated, and a
-    // negative one was added in
-    std::vector<std::string> bag_words = Rcpp::as< std::vector<std::string> > (df["words"]);
-    std::vector<double> raw_counts = Rcpp::as< std::vector<double> > (df["counts"]);
-    std::vector<int> bag_counts(raw_counts.size());
-    for (unsigned j = 0; j < raw_counts.size(); j++) {
-      double c = raw_counts[j];
-      if (!(std::isfinite(c) && c == std::floor(c) && c >= 0 && c <= INT_MAX)) {
-        stop("the counts in bag \"" + current_class_name + "\" must be whole numbers >= 0, got " +
-             _format_double(c));
+    Rcpp::DataFrame df = (Rcpp::DataFrame) data[class_names[i]];
+    for (const auto& entry : read_bag(df, "bag \"" + class_names[i] + "\"")) {
+      std::vector<int>& row = counts[entry.first];
+      if (row.empty()) {
+        row.resize(class_names.size());
       }
-      bag_counts[j] = (int) c;
-    }
-
-    // iterate over words
-    for(unsigned j=0; j<bag_words.size(); j++) {
-
-      // cirrent word and its count
-      std::string curr_word = bag_words[j];
-      int curr_count = bag_counts[j];
-
-      // try to find the word in the res map
-      std::map<std::string,std::vector<int> >::iterator entry_it = counts.find(curr_word);
-      if (entry_it == counts.end()){
-        // if not found, create one
-        std::vector<int> empty_counts(class_names.size());
-        empty_counts[i] = curr_count;
-        std::string new_key = curr_word;
-        counts.insert(std::make_pair(new_key, empty_counts));
-      } else {
-        // if it was found, update the count array
-        std::vector<int> entry = entry_it->second;
-        entry[i] = entry[i] + curr_count;
-        entry_it->second = entry;
-      }
-
+      row[i] = entry.second.count;
     }
   }
 
@@ -304,19 +302,24 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
     df_names[k+1] = class_name_copy;
   }
 
-  pre_res.names() = df_names;
-
   tfidf.clear();
 
   // and return the results
   DataFrame df = Rcpp::DataFrame::create(pre_res, Rcpp::Named("stringsAsFactors")=false);
 
+  // Set names after conversion so data.frame does not make class labels syntactic.
+  df.names() = df_names;
   return df;
 }
 
 //' Computes the cosine similarity between a bag of words and a set of TF-IDF weight vectors.
 //'
-//' @param data the list containing a word-bag and the TF-IDF object.
+//' @param data the list containing a word-bag and the TF-IDF object. The bag must
+//' have equally long \code{words} and \code{counts} columns. Counts must be finite,
+//' non-negative whole numbers. Counts for duplicate words are summed. A total
+//' above \code{.Machine$integer.max} for any word is an error. Each TF-IDF column
+//' must have the same length as the model's words. Each word must occur only
+//' once in the model. Words outside the model contribute to the query norm.
 //' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
@@ -339,33 +342,75 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
 Rcpp::DataFrame cosine_sim(Rcpp::List data) {
 
   DataFrame bag_df = (Rcpp::DataFrame) data["bag"];
+  auto bag = read_bag(bag_df, "'bag'");
 
-  std::vector<std::string> bag_words = Rcpp::as< std::vector<std::string> > (bag_df["words"]);
-  std::vector<int> bag_counts = Rcpp::as< std::vector<int> > (bag_df["counts"]);
-
-  std::map< std::string, int > bag;
-  for(unsigned i=0;i<bag_words.size();i++){
-    bag[bag_words[i]] = bag_counts[i];
+  // A plain list must keep its class names too.
+  Rcpp::List tfidf = (Rcpp::List) data["tfidf"];
+  SEXP words_sexp = tfidf["words"];
+  if (!Rf_isString(words_sexp)) {
+    throw Rcpp::not_compatible("Expecting a string vector: [type=%s; required=STRSXP].",
+                               Rf_type2char(TYPEOF(words_sexp)));
   }
-
-  DataFrame tfidf = (Rcpp::DataFrame) data["tfidf"];
-  std::vector<std::string> tfidf_words = Rcpp::as< std::vector<std::string> > (tfidf["words"]);
+  Rcpp::CharacterVector words(words_sexp);
+  const SEXP* wptr = RCPP_STRING_PTR(words);
+  R_xlen_t n_words = words.size();
+  for (R_xlen_t i = 0; i < n_words; i++) {
+    if (wptr[i] == NA_STRING) {
+      stop("the TF-IDF model holds a missing word in row " + std::to_string(i + 1) +
+           "; model words must be unique strings");
+    }
+  }
+  R_xlen_t dup = Rf_any_duplicated(words, FALSE);
+  if (dup > 0) {
+    SEXP target = wptr[dup - 1];
+    R_xlen_t first = 0;
+    bool check_utf8 = (Rf_getCharCE(target) != CE_BYTES);
+    std::string target_utf8 = check_utf8 ? Rf_translateCharUTF8(target) : "";
+    for (R_xlen_t j = 0; j < dup - 1; j++) {
+      SEXP candidate = wptr[j];
+      if (candidate == target ||
+          (check_utf8 && Rf_getCharCE(candidate) != CE_BYTES &&
+           target_utf8 == Rf_translateCharUTF8(candidate))) {
+        first = j + 1;
+        break;
+      }
+    }
+    std::string word = check_utf8 ? target_utf8 : std::string(CHAR(target));
+    stop("the TF-IDF model holds word \"" + word + "\" in rows " +
+         std::to_string(first) + " and " + std::to_string(dup) +
+         "; model words must be unique");
+  }
   std::vector<std::string> tfidf_classes = Rcpp::as< std::vector<std::string> > (tfidf.names());
 
-  // align the wordbag vector to tfidf one
-  NumericVector wordbag_counts(tfidf_words.size());
-  for(unsigned i=0; i<tfidf_words.size(); i++){
-
-    std::string curr_word = tfidf_words[i];
-
-    std::map<std::string, int >::iterator entry_it = bag.find(curr_word);
-    if (entry_it == bag.end()){
-      wordbag_counts[i] = 0.0;
-    } else {
-      wordbag_counts[i] = (double) entry_it -> second;
+  // Sum in model row order to preserve rounding, then add the remaining
+  // words, which contribute to the norm but not the dot product.
+  NumericVector wordbag_counts(n_words);
+  double norm_a_squared = 0;
+  std::string key;
+  for (R_xlen_t i = 0; i < n_words; i++) {
+    key.assign(CHAR(wptr[i]));
+    auto it = bag.find(key);
+    if (it != bag.end()) {
+      if (it->second.row > 0) {
+        stop("the TF-IDF model holds word \"" + it->first + "\" in rows " +
+             std::to_string(it->second.row) + " and " + std::to_string(i + 1) +
+             "; model words must be unique");
+      }
+      it->second.row = i + 1;
+      double a = it->second.count;
+      wordbag_counts[i] = a;
+      double aa = a * a;
+      norm_a_squared = norm_a_squared + aa;
     }
-
   }
+  for (const auto& entry : bag) {
+    if (entry.second.row == 0) {
+      double a = entry.second.count;
+      double aa = a * a;
+      norm_a_squared = norm_a_squared + aa;
+    }
+  }
+  double norm_a = sqrt(norm_a_squared);
 
   // computing cosines
   NumericVector cosines(tfidf_classes.size()-1);
@@ -375,8 +420,10 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
     std::string e_key = tfidf_classes[i];
     class_names[i-1] = e_key;
 
-    NumericVector tfidf_values = tfidf[e_key];
-    double norm_a_squared = 0;
+    NumericVector tfidf_values = tfidf[i];
+    if (tfidf_values.size() != wordbag_counts.size()) {
+      stop("the TF-IDF column \"" + e_key + "\" must have the same length as words");
+    }
     double norm_b_squared = 0;
     double sum_a_dot_b = 0;
     for(int j=0;j<wordbag_counts.size();j++){
@@ -384,13 +431,10 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
       double b = tfidf_values[j];
       // Products in their own statements, so clang does not fuse them into an FMA (see jmotif.h).
       double ab = a * b;
-      double aa = a * a;
       double bb = b * b;
       sum_a_dot_b = sum_a_dot_b + ab;
-      norm_a_squared = norm_a_squared + aa;
       norm_b_squared = norm_b_squared + bb;
     }
-    double norm_a = sqrt(norm_a_squared);
     double norm_b = sqrt(norm_b_squared);
     if (norm_a == 0.0 || norm_b == 0.0) {
       cosines[i-1] = 0.0;

@@ -20,6 +20,30 @@
   "exact" and "mindist" the longer intervals vary more in length, so fewer qualify:
   `set.seed(136); x <- cumsum(rnorm(800))` with w 100, p 3, a 3 and "exact"
   gave the 5 discords asked for and now gives none (#75).
+* `bags_to_tfidf()` and `cosine_sim()` keep class labels such as `"1"` and
+  `"class-3"`. They came back as `"X1"` and `"class.3"`.
+* `cosine_sim()` includes words outside the model in the query norm, as
+  sax-vsm and saxpy do. For the bag with two a's and one b in #81, the first
+  cosine changes from 1 to 0.894427190999916 (#81). A word in every class
+  has zero weight and is outside the model. Over eight parameter sets on
+  CBF and Gun_Point, cosines changed for 3,848 of 4,200 test series and
+  no prediction changed.
+* Rounding can break an exact tie. For classes A `{a:1,z:1}`, B `{a:2,z:1}`
+  and C `{z:1}` and query `{a:1,z:1}`, 1.4.0 gave 1, 1, 0 and chose A.
+  The cosines are now 0.70710678118654746, 0.70710678118654757 and 0,
+  choosing B as sax-vsm and saxpy do.
+* `cosine_sim()` sums counts for duplicate words, as `bags_to_tfidf()`
+  already did. It used to keep the last count (#83).
+* `cosine_dist()` divides by each norm separately when the product of the
+  squared norms overflows or underflows. Two identical rows `c(1e80, 0)`
+  or `c(1e-90, 0)` gave distance 1 and now give 0. For a row norm above
+  about 1.34e154 its square overflows: identical rows give `NaN`, and such
+  a row paired with another gives distance 1 when their dot product stays
+  finite. Entries below about 1.5e-154 have subnormal squares, and the
+  distance loses accuracy (for example, rows `(x, 0)` and `(3x, 4x)`, whose
+  distance is 0.4, give 0.3936 at `x = 1e-161` and 0.5528 at `x = 2e-162`).
+  From about 1.57e-162 down an entry's square is zero, and identical rows
+  of such entries give distance 1.
 
 ## Now an error
 
@@ -36,6 +60,21 @@
   byte position. In 1.4.0 RePair counted empty tokens and gave three rules for
   `"a  b a  b"`. jmotif-gi 2.2.0 skips the extra spaces. The empty string
   still gives just R0 (#83).
+* Unequal lengths of `words` and `counts` (#85) or a total above 2147483647
+  for a word (#83) in `bags_to_tfidf()` or `cosine_sim()`. Unequal lengths
+  could give a wrong result or crash R, and an overflowing total could
+  give a NaN weight.
+* Missing, non-finite, negative or fractional counts in `cosine_sim()`.
+  A missing count could give a cosine of -1 and 1.7 counted as 1 (#81, #83).
+* A TF-IDF column of a different length from `words` in `cosine_sim()` (#85).
+  In a plain list, 1.4.0 recycled a single weight across all words.
+  With `list(words = c("a", "b", "c"), k = 1)` and bag `{a:2,b:1}`, the
+  cosine was 0.7745966692414834.
+* A word on two rows of the TF-IDF model in `cosine_sim()`. With weights
+  1 and 2 for `a` and bag `{a:1}`, the cosine was 0.9486833 in 1.4.0.
+  The error names the word and both rows.
+* A missing word (`NA`) in the TF-IDF model in `cosine_sim()`. In 1.4.0 it
+  was read as the word `"NA"`.
 
 ## New features
 

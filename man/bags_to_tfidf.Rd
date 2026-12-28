@@ -9,7 +9,9 @@ bags_to_tfidf(data)
 \arguments{
 \item{data}{the list containing the input word bags, one per class, each named by its
 class. Two bags with the same name are an error, and so is a count that is negative or
-not a whole number.}
+not a whole number. Each bag must have equally long \code{words} and \code{counts}
+columns. Counts for duplicate words are summed. A total above
+\code{.Machine$integer.max} for any word in a bag is an error.}
 }
 \description{
 Computes a TF-IDF weight vectors for a set of word bags.
