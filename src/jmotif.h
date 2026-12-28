@@ -44,12 +44,6 @@ using namespace Rcpp;
 const double DISCORD_TOLERANCE = 1e-9;
 
 //
-// Define the letters array
-//
-const char LETTERS[] = {'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p',
-                        'q', 'r', 's', 't', 'u',  'v', 'w', 'x', 'y', 'z'};
-
-//
 // SAX stack
 //
 NumericVector znorm(NumericVector ts, double threshold);
@@ -344,6 +338,9 @@ NumericVector interpolate_nan(NumericVector ts);
 // exported to R for the tests only
 IntegerVector fisher_yates_order(int seed, int n);
 NumericVector uniform_below_draws(int seed, double range, int k);
+std::vector<double> rra_span_values(std::vector<double> ts, int len, double n_threshold);
+LogicalVector rra_cached(std::vector<double> ts, IntegerVector starts, int len,
+                         double n_threshold, double span_cache_mb);
 IntegerVector rra_run_ends(std::vector<int> indexes, int ts_size, int w_size);
 Rcpp::DataFrame rra_zero_runs(std::vector<int> coverage, int paa_size, int w_size);
 

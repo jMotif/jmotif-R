@@ -12,4 +12,4 @@ repository root. The header comment of each script says what it needs.
 | `span_budget.R` | regenerates the README table of RRA time by `span_cache_mb` | none |
 
 `check_declarations.sh` needs gcc; it stops when `g++` is clang, as with Apple's command line
-tools. Tested with gcc 13.3 (Linux) and Homebrew g++-16 (macOS arm64).
+tools. Tested with GCC 13 on Linux.

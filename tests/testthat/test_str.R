@@ -1,4 +1,5 @@
 test_that("idx to letter", {
+  expect_identical(vapply(1:26, idx_to_letter, ""), letters)
   expect_true(is.character(idx_to_letter(3)))
   expect_equal(idx_to_letter(3), "c")
   expect_error(idx_to_letter(0))

@@ -16,7 +16,6 @@ static discord_record find_best_discord_brute_force(const NumericVector& series,
 
   while(!(-1==outer_idx)){ // while there is a position to try
 
-    outerRegistry.markVisited(outer_idx);
     if(globalRegistry->isVisited(outer_idx)){
       outer_idx = outerRegistry.getNextUnvisited();
       continue; // break the loop
@@ -31,7 +30,6 @@ static discord_record find_best_discord_brute_force(const NumericVector& series,
 
     int inner_idx = innerRegistry.getNextUnvisited();
     while(!(-1==inner_idx)){
-      innerRegistry.markVisited(inner_idx);
       // non-overlap: |i - j| >= w_size (>= matches saxpy)
       if(std::abs(inner_idx - outer_idx) >= w_size) {
         std::vector<double>* curr_seq = &(znorms->at(inner_idx));

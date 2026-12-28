@@ -63,8 +63,6 @@ static discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_si
         int inner_idx = innerRegistry.getNextUnvisited();
 
         while(!(-1==inner_idx)){
-          innerRegistry.markVisited(inner_idx);
-
           if( std::abs(inner_idx-candidate_idx) >= w_size){
 
             std::vector<double>* curr_seq = &(znorms->at(inner_idx));

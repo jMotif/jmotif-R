@@ -91,6 +91,34 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// rra_span_values
+std::vector<double> rra_span_values(std::vector<double> ts, int len, double n_threshold);
+RcppExport SEXP _jmotif_rra_span_values(SEXP tsSEXP, SEXP lenSEXP, SEXP n_thresholdSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< std::vector<double> >::type ts(tsSEXP);
+    Rcpp::traits::input_parameter< int >::type len(lenSEXP);
+    Rcpp::traits::input_parameter< double >::type n_threshold(n_thresholdSEXP);
+    rcpp_result_gen = Rcpp::wrap(rra_span_values(ts, len, n_threshold));
+    return rcpp_result_gen;
+END_RCPP
+}
+// rra_cached
+LogicalVector rra_cached(std::vector<double> ts, IntegerVector starts, int len, double n_threshold, double span_cache_mb);
+RcppExport SEXP _jmotif_rra_cached(SEXP tsSEXP, SEXP startsSEXP, SEXP lenSEXP, SEXP n_thresholdSEXP, SEXP span_cache_mbSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< std::vector<double> >::type ts(tsSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type starts(startsSEXP);
+    Rcpp::traits::input_parameter< int >::type len(lenSEXP);
+    Rcpp::traits::input_parameter< double >::type n_threshold(n_thresholdSEXP);
+    Rcpp::traits::input_parameter< double >::type span_cache_mb(span_cache_mbSEXP);
+    rcpp_result_gen = Rcpp::wrap(rra_cached(ts, starts, len, n_threshold, span_cache_mb));
+    return rcpp_result_gen;
+END_RCPP
+}
 // rra_run_ends
 IntegerVector rra_run_ends(std::vector<int> indexes, int ts_size, int w_size);
 RcppExport SEXP _jmotif_rra_run_ends(SEXP indexesSEXP, SEXP ts_sizeSEXP, SEXP w_sizeSEXP) {
@@ -393,6 +421,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_jmotif_find_discords_hotsax", (DL_FUNC) &_jmotif_find_discords_hotsax, 7},
     {"_jmotif_paa", (DL_FUNC) &_jmotif_paa, 2},
     {"_jmotif_str_to_repair_grammar", (DL_FUNC) &_jmotif_str_to_repair_grammar, 1},
+    {"_jmotif_rra_span_values", (DL_FUNC) &_jmotif_rra_span_values, 3},
+    {"_jmotif_rra_cached", (DL_FUNC) &_jmotif_rra_cached, 5},
     {"_jmotif_rra_run_ends", (DL_FUNC) &_jmotif_rra_run_ends, 3},
     {"_jmotif_rra_zero_runs", (DL_FUNC) &_jmotif_rra_zero_runs, 3},
     {"_jmotif_find_discords_rra", (DL_FUNC) &_jmotif_find_discords_rra, 10},

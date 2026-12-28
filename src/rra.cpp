@@ -117,11 +117,9 @@ int token_run_end(const std::vector<int>& indexes, int t, int ts_size, int w_siz
 
 // The spans of one find_discords_rra call. RRA compares the same grammar
 // spans many times, and recomputing the PAA and z-normalization dominated the
-// cost of a distance; each (span, length) is now computed once. The arithmetic
-// is unchanged, so on x86-64 the distances are bit-identical to 1.3.2. On
-// macOS arm64 a distance can differ from 1.3.2 in the last bit: Apple clang
-// fused the multiply-adds of 1.3.2's distance loop, and this code is built
-// without fusing (see jmotif.h).
+// cost of a distance. Caching leaves the arithmetic unchanged, so on x86-64
+// the distances are bit-identical to 1.3.2. The pragma in jmotif.h disables
+// contraction on Apple clang unless the user sets -ffp-contract=fast.
 //
 // The cache is bounded by a memory budget: once the next span would exceed it,
 // stored spans are still reused and new ones are computed into the caller's
@@ -129,8 +127,8 @@ int token_run_end(const std::vector<int>& indexes, int t, int ts_size, int w_siz
 class rra_span_cache {
 public:
   rra_span_cache(const std::vector<double>& ts, double n_threshold,
-                 double budget_bytes)
-      : ts_(ts), n_threshold_(n_threshold), budget_(budget_bytes), used_(0) {}
+                 double span_cache_mb)
+      : ts_(ts), n_threshold_(n_threshold), budget_(span_cache_mb * 1024.0 * 1024.0), used_(0) {}
 
   const std::vector<double>& get(int start, int end, int len,
                                  std::vector<double>& scratch) {
@@ -452,6 +450,30 @@ static std::vector<rule_interval> zero_coverage_runs(const std::vector<int>& cov
   return runs;
 }
 
+// Internal, for tests/testthat/test_rra_spans.R: normalize a span directly,
+// before any sliding-window normalization. Inputs are trusted.
+// [[Rcpp::export(".rra_span_values")]]
+std::vector<double> rra_span_values(std::vector<double> ts, int len, double n_threshold) {
+  std::vector<double> out;
+  span_values(ts, 0, (int) ts.size(), len, n_threshold, out);
+  return out;
+}
+
+// Internal, for tests/testthat/test_rra_spans.R: which requests use the cache
+// instead of scratch space, for trusted starts and a common span length.
+// [[Rcpp::export(".rra_cached")]]
+LogicalVector rra_cached(std::vector<double> ts, IntegerVector starts, int len,
+                         double n_threshold, double span_cache_mb) {
+  rra_span_cache cache(ts, n_threshold, span_cache_mb);
+  std::vector<double> scratch;
+  LogicalVector cached(starts.size());
+  for (int i = 0; i < starts.size(); i++) {
+    int start = starts[i];
+    cached[i] = &cache.get(start, start + len, len, scratch) != &scratch;
+  }
+  return cached;
+}
+
 // Internal, for tests/testthat/test_rra_run_end.R: the span ends find_discords_rra
 // gives each token, for given 0-based ascending token positions. The input is trusted
 // (test-only), so it is not checked.
@@ -723,7 +745,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   // its per-element branching loop scalar and fuses every d * d + res into an
   // fmadd, one rounding per term, while the cached loop vectorizes into fmul
   // plus in-order fadd, two roundings per term as on x86-64.)
-  rra_span_cache span_cache(ts, n_threshold, span_cache_mb * 1024.0 * 1024.0);
+  rra_span_cache span_cache(ts, n_threshold, span_cache_mb);
 
   std::vector<rra_discord_record> discords;
 
