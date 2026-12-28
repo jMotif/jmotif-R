@@ -21,6 +21,17 @@
   `set.seed(136); x <- cumsum(rnorm(800))` with w 100, p 3, a 3 and "exact"
   gave the 5 discords asked for and now gives none (#75).
 
+## Now an error
+
+* `str_to_repair_grammar()` rejects tokens containing `R`, `$` or a backslash,
+  and integers of 100000 or more, as jmotif-gi does. In 1.4.0, tokens with
+  `$`, a backslash or such an integer gave valid grammars. Only a token that
+  was itself a rule name, such as `R1`, could give wrong intervals or crash R
+  (#80).
+* `NA_character_` in `str_to_repair_grammar()`, which treated it as the
+  token `"NA"` in 1.4.0. The new `str_to_sequitur_grammar()` also rejects
+  `NA_character_` (#83).
+
 ## New features
 
 * `str_to_sequitur_grammar()` infers a Sequitur grammar from a string of tokens and

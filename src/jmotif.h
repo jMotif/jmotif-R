@@ -313,6 +313,7 @@ struct rra_discord_record {
   int distance_calls;
 };
 
+std::string _grammar_input(CharacterVector str);
 std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s);
 Rcpp::List str_to_repair_grammar(CharacterVector str);
 std::unordered_map<int, rule_record> _str_to_sequitur_grammar(std::string s);

@@ -42,9 +42,8 @@ bool is_integer_of_100000_or_more(const std::string& token) {
   return token.size() - i >= 6;
 }
 
-// stop() on a token that jmotif-gi rejects (GIUtils.checkTokens). jmotif-gi keeps tokens
-// and rule names in one string and reserves these; this port does not need them, and
-// rejects them so that the implementations agree and "R1" in a rule string is a rule.
+// Keep rule names such as "R1" unambiguous. Reject "$", backslashes and large
+// integers too so both grammars agree with jmotif-gi (GIUtils.checkTokens).
 void check_token(const std::string& token, size_t position) {
   const char* reason = nullptr;
   if (token.find('R') != std::string::npos) {
@@ -56,7 +55,7 @@ void check_token(const std::string& token, size_t position) {
   }
   if (reason != nullptr) {
     stop("'str' token \"" + token + "\" at position " + std::to_string(position) + " " +
-         reason + ": Sequitur reserves such tokens for rule names");
+         reason + ": jmotif-gi reserves such tokens for rule names");
   }
 }
 
@@ -288,6 +287,22 @@ private:
 
 } // namespace
 
+// Check the entire input before either algorithm starts. RRA supplies its own SAX words.
+std::string _grammar_input(CharacterVector str) {
+  if (str.size() == 1 && CharacterVector::is_na(str[0])) {
+    stop("'str' must not be NA");
+  }
+  std::string s = Rcpp::as<std::string>(str);
+  size_t position = 0;
+  size_t start = 0;
+  while (start < s.size()) {
+    size_t end = std::min(s.find(' ', start), s.size());
+    check_token(s.substr(start, end - start), position++);
+    start = end + 1;
+  }
+  return s;
+}
+
 std::unordered_map<int, rule_record> _str_to_sequitur_grammar(std::string s) {
   // the tokens, split at single spaces as _str_to_repair_grammar splits them, with ids in
   // order of first appearance
@@ -301,7 +316,6 @@ std::unordered_map<int, rule_record> _str_to_sequitur_grammar(std::string s) {
     const std::string token = s.substr(start, end - start);
     auto it = ids.find(token);
     if (it == ids.end()) {
-      check_token(token, tokens.size());
       it = ids.emplace(token, (int) names.size()).first;
       names.push_back(token);
     }
@@ -361,6 +375,6 @@ std::unordered_map<int, rule_record> _str_to_sequitur_grammar(std::string s) {
 // [[Rcpp::export]]
 Rcpp::List str_to_sequitur_grammar(CharacterVector str) {
   std::unordered_map<int, rule_record> rules =
-    _str_to_sequitur_grammar(Rcpp::as<std::string>(str));
+    _str_to_sequitur_grammar(_grammar_input(str));
   return _rules_to_list(rules);
 }

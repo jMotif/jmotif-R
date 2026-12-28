@@ -348,7 +348,10 @@ Rcpp::List _rules_to_list(std::unordered_map<int, rule_record>& rules) {
 
 //' Runs the repair on a string.
 //'
-//' @param str the input string, tokens separated by single spaces.
+//' @param str the input string, with a single space between tokens.
+//' A token containing "R", "$" or a backslash, or an integer of 100000 or more,
+//' is an error because jmotif-gi reserves such tokens for rule names. The error
+//' names the token and its 0-based token position.
 //' @return A list with one element per grammar rule, R0 first. Each element is a list:
 //' \describe{
 //'   \item{rule_name}{the rule's name, "R0", "R1", ...}
@@ -369,8 +372,7 @@ Rcpp::List _rules_to_list(std::unordered_map<int, rule_record>& rules) {
 // [[Rcpp::export]]
 Rcpp::List str_to_repair_grammar(CharacterVector str){
 
-  // convert the string
-  std::string s = Rcpp::as<std::string>(str);
+  std::string s = _grammar_input(str);
 
   // run the c++ implementation
   std::unordered_map<int, rule_record> rules = _str_to_repair_grammar(s);

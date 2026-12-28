@@ -7,7 +7,10 @@
 str_to_repair_grammar(str)
 }
 \arguments{
-\item{str}{the input string, tokens separated by single spaces.}
+\item{str}{the input string, with a single space between tokens.
+A token containing "R", "$" or a backslash, or an integer of 100000 or more,
+is an error because jmotif-gi reserves such tokens for rule names. The error
+names the token and its 0-based token position.}
 }
 \value{
 A list with one element per grammar rule, R0 first. Each element is a list:
