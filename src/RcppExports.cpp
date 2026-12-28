@@ -365,6 +365,17 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// series_length_probe
+void series_length_probe(SEXP x, std::string method);
+RcppExport SEXP _jmotif_series_length_probe(SEXP xSEXP, SEXP methodSEXP) {
+BEGIN_RCPP
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< SEXP >::type x(xSEXP);
+    Rcpp::traits::input_parameter< std::string >::type method(methodSEXP);
+    series_length_probe(x, method);
+    return R_NilValue;
+END_RCPP
+}
 // interpolate_nan
 NumericVector interpolate_nan(NumericVector ts);
 RcppExport SEXP _jmotif_interpolate_nan(SEXP tsSEXP) {
@@ -442,6 +453,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_jmotif_is_equal_str", (DL_FUNC) &_jmotif_is_equal_str, 2},
     {"_jmotif_is_equal_mindist", (DL_FUNC) &_jmotif_is_equal_mindist, 2},
     {"_jmotif_subseries", (DL_FUNC) &_jmotif_subseries, 3},
+    {"_jmotif_series_length_probe", (DL_FUNC) &_jmotif_series_length_probe, 2},
     {"_jmotif_interpolate_nan", (DL_FUNC) &_jmotif_interpolate_nan, 1},
     {"_jmotif_fisher_yates_order", (DL_FUNC) &_jmotif_fisher_yates_order, 2},
     {"_jmotif_uniform_below_draws", (DL_FUNC) &_jmotif_uniform_below_draws, 3},

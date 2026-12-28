@@ -110,7 +110,16 @@ void _check_grammar(SEXP grammar) {
   _check_one_of(grammar, {"repair", "sequitur"}, must);
 }
 
-void _check_window(int series_length, int w_size) {
+// Window starts and PAA offsets use int. Check before narrowing the length.
+static void _check_series_length(R_xlen_t series_length) {
+  if (series_length > INT_MAX) {
+    stop("series length must be at most " + std::to_string(INT_MAX) + ", got " +
+         std::to_string(series_length));
+  }
+}
+
+void _check_window(R_xlen_t series_length, int w_size) {
+  _check_series_length(series_length);
   _check_not_na(w_size, "w_size");
   if (w_size < 1 || w_size > series_length) {
     stop("'w_size' must be between 1 and the series length (" +
@@ -118,7 +127,7 @@ void _check_window(int series_length, int w_size) {
   }
 }
 
-void _check_window_sax(int series_length, int w_size, int paa_size, int a_size) {
+void _check_window_sax(R_xlen_t series_length, int w_size, int paa_size, int a_size) {
   _check_window(series_length, w_size);
   _check_not_na(paa_size, "paa_size");
   _check_not_na(a_size, "a_size");
@@ -146,7 +155,8 @@ void _check_finite(const std::vector<double>& ts, const std::string& where) {
 }
 
 // argument checks for sax_by_chunking(), worded as in _check_window_sax()
-void _check_chunking(int series_length, int paa_size, int a_size) {
+void _check_chunking(R_xlen_t series_length, int paa_size, int a_size) {
+  _check_series_length(series_length);
   _check_not_na(paa_size, "paa_size");
   _check_not_na(a_size, "a_size");
   if (paa_size < 1 || paa_size > series_length) {
@@ -154,6 +164,22 @@ void _check_chunking(int series_length, int paa_size, int a_size) {
          std::to_string(series_length) + "), got " + std::to_string(paa_size));
   }
   _check_alphabet_size(a_size);
+}
+
+// Internal, for tests/testthat/test_long_series.R: compact sequences exercise
+// the length guards directly and leave the six vector call sites untested.
+// [[Rcpp::export(".series_length_probe")]]
+void series_length_probe(SEXP x, std::string method) {
+  R_xlen_t n = Rf_xlength(x);
+  if (method == "window") {
+    _check_window(n, 4);
+  } else if (method == "sax") {
+    _check_window_sax(n, 4, 2, 3);
+  } else if (method == "chunking") {
+    _check_chunking(n, 2, 3);
+  } else {
+    stop("unknown length check: " + method);
+  }
 }
 
 void _check_alphabet_size(int a_size) {

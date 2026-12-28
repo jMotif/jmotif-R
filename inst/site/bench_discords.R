@@ -4,7 +4,7 @@
 # Usage:
 #   Rscript bench_discords.R [label] [out_csv]
 #
-# Example before/after on poptiplex:
+# Example before/after on a Linux desktop:
 #   git checkout 37353dc && R CMD INSTALL --library=$HOME/R/library .
 #   Rscript inst/site/bench_discords.R pre-phase2
 #   git checkout master && R CMD INSTALL --library=$HOME/R/library .
