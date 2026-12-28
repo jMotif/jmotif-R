@@ -1,106 +1,184 @@
 #!/usr/bin/env bash
 # Checks that the internal headers src/jmotif.h and src/jmotif_types.h agree with the
-# definitions in src/ (issue #78):
-#  1. every non-static function that a .cpp file in src/ defines is declared before, with
-#     the same signature (gcc -Wmissing-declarations, as errors; gcc accepts a declaration
-#     anywhere before the definition, in a header or in the .cpp file);
-#  2. every function and member function that the two headers declare has a definition:
-#     one translation unit that includes the headers and every .cpp file of src/ is dumped
-#     by gcc (-fdump-lang-raw), and a declaration from the headers whose body stays
-#     undefined there is reported. A canary, one declaration without a definition in a
-#     scratch header, must be reported too, and the step fails when it is not or when the
-#     dump shows no declaration from the headers: a change of the dump format cannot pass.
-# RcppExports.cpp is generated and declares the exported functions itself, so it is left out.
-# Needs gcc: clang has no -fdump-lang-raw, and its -Wmissing-declarations is another warning.
-# Tested with gcc 13.3 (Ubuntu 24.04) and Homebrew g++-16 (macOS arm64).
+# definitions in src/ (issues #78 and #84).
+# Internal headers may not declare a variable without an initializer at namespace scope.
+#  1. Compile each source except RcppExports.cpp with -Werror=missing-declarations.
+#     GCC accepts a prior declaration in the same source and skips inline functions.
+#  2. Only if step 1 passes, compare GCC's raw dumps of the headers alone and the
+#     headers with all sources, including RcppExports.cpp. Reject namespace-scope
+#     header variables without an initializer and functions left undefined in the
+#     combined dump.
+#     Count external non-member definitions and header declarations by name, so
+#     extra overloads are detected even with inline or source-only declarations.
+#     Skip templates and compiler-generated nodes. A variable in the first
+#     dump and an undefined function in the second serve as canaries. Both must
+#     be detected along with real header declarations to guard against dump changes.
+# Needs gcc: clang has no -fdump-lang-raw, and its -Wmissing-declarations differs.
+# Tested with GCC 13 on Linux.
 #
-# Usage: tools/check_declarations.sh   (from the package root; needs g++ that is gcc, python3,
-# R, Rcpp)
-# Exit: 0 the headers and the sources agree, 1 they do not, 2 g++ is not gcc.
+# Usage: tools/check_declarations.sh   (from the package root, with g++, python3, R, Rcpp)
+# Exit: 0 the headers and sources agree, 1 a mismatch or compilation error,
+#       2 a broken setup (including clang) or unreadable dump format.
 set -euo pipefail
-pkg=$(pwd)
-tmp=$(mktemp -d)
+if ! command -v python3 >/dev/null; then
+  echo "python3 not found" >&2
+  exit 2
+fi
+tmp=$(mktemp -d) || exit 2
 trap 'rm -rf "$tmp"' EXIT
-rcpp=$(Rscript -e 'cat(system.file("include", package = "Rcpp"))')
-flags="-std=gnu++17 $(R CMD config --cppflags) -I$rcpp -I$pkg/src"
-status=0
-case $(g++ -dM -E -x c++ /dev/null) in
+rcpp=$(Rscript -e 'cat(system.file("include", package = "Rcpp"))') || exit 2
+if [[ ! -d "$rcpp" ]]; then
+  echo "Rcpp include directory not found" >&2
+  exit 2
+fi
+compiler=$(g++ -dM -E -x c++ /dev/null) || exit 2
+case $compiler in
   *__clang__*)
     echo "g++ is clang here; this check needs gcc (such as Homebrew g++-16, first on PATH as g++)"
     exit 2 ;;
 esac
+rinclude=$(Rscript -e 'cat(R.home("include"))') || exit 2
+cxx=$(R CMD config CXX) || exit 2
+flags=(-I"$rinclude" -I"$rcpp" -I"$PWD/src" -fsyntax-only)
+read -r -a options <<< "$cxx"
+for flag in "${options[@]}"; do
+  if [[ $flag == -std=* ]]; then flags+=("$flag"); fi
+done
 
 echo "1. definitions without a matching declaration"
-for f in "$pkg"/src/*.cpp; do
-  case $f in *RcppExports.cpp) continue ;; esac
-  # shellcheck disable=SC2086  # flags is a word list
-  if ! g++ $flags -fsyntax-only -Werror=missing-declarations "$f" 2> "$tmp/err.txt"; then
+status=0
+for f in src/*.cpp; do
+  # The generated C wrappers need no declaration in jmotif.h.
+  if [[ $f == src/RcppExports.cpp ]]; then continue; fi
+  if ! g++ "${flags[@]}" -Werror=missing-declarations "$f" 2> "$tmp/err.txt"; then
     grep -E "error" "$tmp/err.txt" || cat "$tmp/err.txt"
     status=1
   fi
 done
+# GCC identifies the exact overload. Do not follow up with a name-count
+# diagnostic that could point at a different overload.
+if (( status )); then echo "FAIL"; exit 1; fi
 
-echo "2. declarations in src/jmotif.h or src/jmotif_types.h without a definition in src/"
-echo "int jmotif_check_canary(int x);" > "$tmp/canary.h"
-{
-  echo "#include \"canary.h\""
-  echo "#include \"jmotif_types.h\""
-  for f in "$pkg"/src/*.cpp; do
-    case $f in *RcppExports.cpp) continue ;; esac
-    echo "#include \"$f\""
-  done
-} > "$tmp/all.cpp"
-# In all.cpp the .cpp files count as headers, so gcc warns (-Wsubobject-linkage) about their
-# types that use a type of internal linkage; in their own translation units that is fine.
-# shellcheck disable=SC2086
-(cd "$tmp" && g++ $flags -fsyntax-only -Wno-subobject-linkage -fdump-lang-raw=all.raw all.cpp)
-python3 - "$tmp/all.raw" <<'EOF' || status=1
+echo "2. declarations in the headers and RcppExports.cpp against definitions in src/"
+echo 'int jmotif_check_canary(int);' > "$tmp/canary.h"
+echo 'extern int jmotif_variable_canary;' >> "$tmp/canary.h"
+printf '#include "canary.h"\n#include "jmotif_types.h"\n' > "$tmp/headers.cpp"
+cp "$tmp/headers.cpp" "$tmp/all.cpp"
+for f in src/*.cpp; do
+  echo "#include \"${f##*/}\"" >> "$tmp/all.cpp"
+done
+# Including the sources as headers can trigger -Wsubobject-linkage for types
+# that use a type of internal linkage. In their own translation units that is fine.
+for unit in headers all; do
+  g++ "${flags[@]}" -Wno-subobject-linkage "-fdump-lang-raw=$tmp/$unit.raw" "$tmp/$unit.cpp"
+done
+
+python3 - "$tmp" <<'PY' || status=$?
+from collections import Counter, defaultdict
+from pathlib import Path
 import re, sys
-names, decls, node = {}, [], None
-def flush(n):
-    if n and n[1] == "function_decl":
-        decls.append(n)
-for line in open(sys.argv[1], errors="replace"):
-    m = re.match(r"@(\d+)\s+(\w+)\s+(.*)", line)
-    if m:
-        flush(node)
-        node = [m.group(1), m.group(2), m.group(3)]
-        if m.group(2) == "identifier_node":
-            s = re.search(r"strg: (\S+)", m.group(3))
-            if s:
-                names[m.group(1)] = s.group(1)
-    elif node:
-        node[2] += " " + line.strip()
-flush(node)
-# a constructor or destructor is defined if one of its clones (orig: @id) has a body
-cloned = set()
-for _, _, text in decls:
-    o = re.search(r"orig: @(\d+)", text)
-    if o and re.search(r"body: @", text):
-        cloned.add(o.group(1))
-headers = ("jmotif.h", "jmotif_types.h")
-bad, seen, canary = [], 0, False
-for nid, _, text in decls:
-    src = re.search(r"srcp: (\S+):(\d+)", text)
-    if not src or not src.group(1).endswith(headers + ("canary.h",)):
-        continue
-    undefined = "body: undefined" in text and "note: artificial" not in text and nid not in cloned
-    if src.group(1).endswith("canary.h"):
-        canary = canary or undefined
-        continue
-    seen += 1
-    if undefined:
-        name = re.search(r"name: @(\d+)", text)
-        name = names.get(name.group(1), "?") if name else "?"
-        bad.append((src.group(1).split("/")[-1], int(src.group(2)), name))
-for f, line, name in sorted(set(bad)):
-    print("  %s:%d %s" % (f, line, name))
-print("  %d function declarations from the headers in the dump" % seen)
-if seen == 0 or not canary:
-    print("  canary or headers not found: the dump format is not the one this script reads")
-sys.exit(1 if bad or seen == 0 or not canary else 0)
-EOF
 
+tmp = Path(sys.argv[1])
+headers = {"jmotif.h", "jmotif_types.h"}
+files = headers | {"canary.h"} | {p.name for p in Path("src").glob("*.cpp")}
+
+def nodes(path):
+    node = None
+    with path.open(errors="replace") as dump:
+        for line in dump:
+            if line.startswith("@"):
+                if node:
+                    yield node
+                fields = line.split(None, 2)
+                node = fields if len(fields) == 3 else None
+            elif node:
+                node[2] += " " + line.strip()
+    if node:
+        yield node
+
+def declarations(unit):
+    names, scopes, decls, clones, templates = {}, set(), [], set(), set()
+    for nid, kind, text in nodes(tmp / (unit + ".raw")):
+        if kind == "identifier_node":
+            name = re.search(r"strg: (\S+)", text)
+            if name:
+                names[nid] = name[1]
+        elif kind in ("translation_unit_decl", "namespace_decl"):
+            scopes.add(nid)
+        elif kind in ("function_decl", "var_decl", "template_decl"):
+            src = re.search(r"srcp: (.+?):(\d+)\b", text)
+            name = re.search(r"name: (@\d+)", text)
+            if not src or not name or Path(src[1]).name not in files:
+                continue
+            location = (Path(src[1]).name, int(src[2]), name[1])
+            # Both the template and its instantiations refer to this location.
+            if kind == "template_decl":
+                templates.add(location)
+                continue
+            # A constructor or destructor may have a body only on a clone.
+            orig = re.search(r"orig: (@\d+)", text)
+            if orig and "body: @" in text:
+                clones.add(orig[1])
+            decls.append((nid, kind, text, location))
+    for nid, kind, text, location in decls:
+        if location in templates or "note: artificial" in text:
+            continue
+        file, line, name = location
+        scpe = re.search(r"scpe: (@\d+)", text)
+        yield (file, line, names.get(name, "?"), kind, text,
+               nid in clones, bool(scpe and scpe[1] in scopes))
+
+def external(text):
+    return "link: extern" in text and "note: member" not in text
+
+bad, canaries = set(), set()
+declared = Counter()
+inventory = 0
+for file, line, name, kind, text, _, namespace_scope in declarations("headers"):
+    if kind == "var_decl" and namespace_scope and "init: @" not in text:
+        if file == "canary.h":
+            canaries.add(name)
+        elif file in headers:
+            bad.add((file, line, name,
+                     "variable declared in an internal header: not supported by this check"))
+    elif kind == "function_decl" and file in headers:
+        inventory += 1
+        if external(text):
+            declared[name] += 1
+print(f"  {inventory} non-template function declarations in the headers-only dump "
+      "(excluding artificial nodes)")
+
+# GCC merges matching signatures, leaving one node per overload.
+definitions = defaultdict(list)
+for file, line, name, kind, text, has_clone, _ in declarations("all"):
+    if kind != "function_decl":
+        continue
+    # GCC can give an inline definition both "body: undefined" and "body: @id".
+    if "body: undefined" in text and "body: @" not in text and not has_clone:
+        if file == "canary.h":
+            canaries.add(name)
+        else:
+            bad.add((file, line, name, "undefined function"))
+    elif external(text) and file != "RcppExports.cpp":
+        definitions[name].append((file, line))
+
+if not inventory or canaries != {"jmotif_variable_canary", "jmotif_check_canary"}:
+    print("  canaries or headers missing: unexpected gcc dump format")
+    sys.exit(2)
+for file, line, name, issue in sorted(bad):
+    print(f"  {file}:{line} {name}: {issue}")
+
+# The counts cannot identify which overload lacks a declaration.
+status = int(bool(bad))
+for name, locations in sorted(definitions.items()):
+    count, expected = len(locations), declared[name]
+    if count > expected:
+        where = ", ".join(f"{file}:{line}" for file, line in sorted(locations))
+        print(f"  {name}: {count} external definition{'s' if count != 1 else ''} "
+              f"({where}), {expected} header declaration{'s' if expected != 1 else ''}")
+        status = 1
+sys.exit(status)
+PY
 if [ "$status" -eq 0 ]; then
   echo "OK: src/jmotif.h, src/jmotif_types.h and src/ agree"
 else

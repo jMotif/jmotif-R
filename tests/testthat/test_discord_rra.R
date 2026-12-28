@@ -49,9 +49,12 @@ test_that("RRA span-cache budget does not change the results", {
   }
 })
 
-test_that("RRA rejects a negative span-cache budget", {
-  expect_error(find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 1,
-                                 span_cache_mb = -1))
+test_that("RRA rejects negative and missing span-cache budgets", {
+  for (b in c(-1, NaN, NA_real_)) {
+    expect_error(find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 1,
+                                   span_cache_mb = b),
+                 "'span_cache_mb' must be >= 0", fixed = TRUE)
+  }
 })
 
 test_that("RRA span-cache budget does not change the results on flat stretches", {

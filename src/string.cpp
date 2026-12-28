@@ -14,6 +14,7 @@ char idx_to_letter(int idx) {
   if (idx < 1 || idx > 26) {
     stop("'idx' is out of range [1, 26]");
   }
+  static const char LETTERS[] = "abcdefghijklmnopqrstuvwxyz";
   return LETTERS[idx - 1];
 }
 

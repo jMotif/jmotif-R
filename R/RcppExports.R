@@ -150,6 +150,14 @@ str_to_repair_grammar <- function(str) {
     .Call('_jmotif_str_to_repair_grammar', PACKAGE = 'jmotif', str)
 }
 
+.rra_span_values <- function(ts, len, n_threshold) {
+    .Call('_jmotif_rra_span_values', PACKAGE = 'jmotif', ts, len, n_threshold)
+}
+
+.rra_cached <- function(ts, starts, len, n_threshold, span_cache_mb) {
+    .Call('_jmotif_rra_cached', PACKAGE = 'jmotif', ts, starts, len, n_threshold, span_cache_mb)
+}
+
 .rra_run_ends <- function(indexes, ts_size, w_size) {
     .Call('_jmotif_rra_run_ends', PACKAGE = 'jmotif', indexes, ts_size, w_size)
 }
