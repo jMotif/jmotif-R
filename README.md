@@ -644,6 +644,8 @@ str(grammar[[2]])
 #  $ rule_interval_ends  : num [1:2] 1 7
 ```
 
+Like `str_to_sequitur_grammar()`, `str_to_repair_grammar()` rejects tokens that contain `R`, `$` or a backslash or that are integers of 100000 or more.
+
 RePair is lossless: decompressing R0 reproduces the input, and R0 has no repeated digram. The occurrences of a digram are replaced left to right, so in a run such as `a a a` the first pair becomes the rule. When several digrams tie for the most frequent, the one whose leftmost occurrence comes first is replaced first. [Conventions shared across implementations](#conventions-shared-across-implementations) compares these rules with those of saxpy and jmotif-gi.
 
 ### Grammatical inference with Sequitur
