@@ -69,3 +69,12 @@ test_that("cosine_sim sums the query norm in model row order", {
   bag <- data.frame(words = c("a", "b", "c"), counts = c(1947538863, 260506171, 598887316))
   expect_identical(cosine_sim(list(bag = bag, tfidf = tf))$cosines, 0.90588891399096561)
 })
+
+test_that("cosine_sim finds bag words after a model word out of byte order, and words above 0x7F", {
+  tf <- data.frame(words = c("c", "b", "d"), x = c(1, 2, 3))
+  bag <- data.frame(words = c("c", "d"), counts = c(1L, 1L))
+  expect_identical(cosine_sim(list(bag = bag, tfidf = tf))$cosines, 0.7559289460184544)
+  tf <- data.frame(words = "\u00e9", x = 1)
+  bag <- data.frame(words = c("a", "\u00e9"), counts = c(1L, 1L))
+  expect_identical(cosine_sim(list(bag = bag, tfidf = tf))$cosines, 0.70710678118654746)
+})
