@@ -123,7 +123,9 @@ paa <- function(ts, paa_num) {
 
 #' Runs the repair on a string.
 #'
-#' @param str the input string, with a single space between tokens.
+#' @param str the input string, with a single space between tokens. The empty
+#' string gives just R0. A leading, trailing or repeated space is an error at
+#' that space's 0-based byte position. jmotif-gi 2.2.0 skips such spaces.
 #' A token containing "R", "$" or a backslash, or an integer of 100000 or more,
 #' is an error because jmotif-gi reserves such tokens for rule names. The error
 #' names the token and its 0-based token position.
@@ -447,12 +449,12 @@ sax_by_chunking <- function(ts, paa_size, a_size, n_threshold) {
 #' reference below, it can hold the same digram twice and, on rare inputs, a rule that is
 #' named once.
 #'
-#' @param str the input string, tokens separated by single spaces. A leading space, a
-#' trailing space, or two spaces in a row delimit an empty token, as in
-#' \code{\link{str_to_repair_grammar}}; jmotif-gi skips it. A token that contains "R",
-#' "$" or a backslash, or is an integer of 100000 or more, is an error: jmotif-gi
-#' reserves such tokens for rule names. The position in the error message is the token's
-#' 0-based position in the input, empty tokens counted.
+#' @param str the input string, with a single space between tokens. The empty
+#' string gives just R0. A leading, trailing or repeated space is an error at
+#' that space's 0-based byte position. jmotif-gi 2.2.0 skips such spaces.
+#' A token containing "R", "$" or a backslash, or an integer of 100000 or more,
+#' is an error because jmotif-gi reserves such tokens for rule names. The error
+#' names the token and its 0-based token position.
 #' @return A list with one element per grammar rule, R0 first. Each element is a list:
 #' \describe{
 #'   \item{rule_name}{the rule's name, "R0", "R1", ...}

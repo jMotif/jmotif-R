@@ -31,6 +31,11 @@
 * `NA_character_` in `str_to_repair_grammar()`, which treated it as the
   token `"NA"` in 1.4.0. The new `str_to_sequitur_grammar()` also rejects
   `NA_character_` (#83).
+* A leading, trailing or repeated space in `str_to_repair_grammar()` or the
+  new `str_to_sequitur_grammar()`. The error gives the space's 0-based
+  byte position. In 1.4.0 RePair counted empty tokens and gave three rules for
+  `"a  b a  b"`. jmotif-gi 2.2.0 skips the extra spaces. The empty string
+  still gives just R0 (#83).
 
 ## New features
 

@@ -33,9 +33,8 @@ namespace {
 // As in jmotif-gi's GIUtils.checkTokens: ASCII digits after an optional plus sign, six or
 // more of them once the leading zeros are skipped.
 bool is_integer_of_100000_or_more(const std::string& token) {
-  // token[0] of an empty token is '\0'
   size_t i = token[0] == '+' ? 1 : 0;
-  if (i == token.size() || token.find_first_not_of("0123456789", i) != std::string::npos) {
+  if (token.find_first_not_of("0123456789", i) != std::string::npos) {
     return false;
   }
   i = std::min(token.find_first_not_of('0', i), token.size());
@@ -293,6 +292,12 @@ std::string _grammar_input(CharacterVector str) {
     stop("'str' must not be NA");
   }
   std::string s = Rcpp::as<std::string>(str);
+  // Check spacing first. The offset in a multibyte string counts bytes.
+  for (size_t i = 0; i < s.size(); i++) {
+    if (s[i] == ' ' && (i == 0 || s[i - 1] == ' ' || i + 1 == s.size())) {
+      stop("'str' has an unexpected space at byte position " + std::to_string(i));
+    }
+  }
   size_t position = 0;
   size_t start = 0;
   while (start < s.size()) {
@@ -304,8 +309,7 @@ std::string _grammar_input(CharacterVector str) {
 }
 
 std::unordered_map<int, rule_record> _str_to_sequitur_grammar(std::string s) {
-  // the tokens, split at single spaces as _str_to_repair_grammar splits them, with ids in
-  // order of first appearance
+  // Tokens have one space between them. Assign ids in order of first appearance.
   std::vector<std::string> names;
   std::vector<int> tokens;
   std::unordered_map<std::string, int> ids;
@@ -350,12 +354,12 @@ std::unordered_map<int, rule_record> _str_to_sequitur_grammar(std::string s) {
 //' reference below, it can hold the same digram twice and, on rare inputs, a rule that is
 //' named once.
 //'
-//' @param str the input string, tokens separated by single spaces. A leading space, a
-//' trailing space, or two spaces in a row delimit an empty token, as in
-//' \code{\link{str_to_repair_grammar}}; jmotif-gi skips it. A token that contains "R",
-//' "$" or a backslash, or is an integer of 100000 or more, is an error: jmotif-gi
-//' reserves such tokens for rule names. The position in the error message is the token's
-//' 0-based position in the input, empty tokens counted.
+//' @param str the input string, with a single space between tokens. The empty
+//' string gives just R0. A leading, trailing or repeated space is an error at
+//' that space's 0-based byte position. jmotif-gi 2.2.0 skips such spaces.
+//' A token containing "R", "$" or a backslash, or an integer of 100000 or more,
+//' is an error because jmotif-gi reserves such tokens for rule names. The error
+//' names the token and its 0-based token position.
 //' @return A list with one element per grammar rule, R0 first. Each element is a list:
 //' \describe{
 //'   \item{rule_name}{the rule's name, "R0", "R1", ...}
