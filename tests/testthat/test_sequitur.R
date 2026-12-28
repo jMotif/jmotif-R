@@ -3,8 +3,6 @@
 # The expected grammars are the output of jmotif-gi 0ecbc12, whose Sequitur is that of
 # 2.2.0: SequiturFactory.runSequitur(str).toGrammarRulesData(). R0 is written as
 # str_to_repair_grammar() writes it: from -1 to the last token, the input plus a space.
-# The last row has only empty tokens, which jmotif-gi skips: it is the R0 that
-# str_to_repair_grammar() gives.
 # The expected discords are those of GrammarViz 2d00ae8 with jmotif-gi 2.2.0, seed 0:
 # SequiturFactory.series2SequiturRules(), RRAIntervalBuilder.buildFromGrammarRules() and
 # RRAImplementation.series2RRAAnomalies().
@@ -54,10 +52,7 @@ grammars <- list(
   list(str = "a b a a a b b b a a a", rules = list(
     rule("R0", "R1 R2 R1 b b R2 a", "a b a a a b b b a a a ", -1, 10),
     rule("R1", "a b", "a b", c(0, 4), c(1, 5)),
-    rule("R2", "a a", "a a", c(2, 8), c(3, 9)))),
-  # one space is two empty tokens, as in str_to_repair_grammar()
-  list(str = " ", rules = list(
-    rule("R0", " ", "  ", -1, 1)))
+    rule("R2", "a a", "a a", c(2, 8), c(3, 9))))
 )
 
 test_that("str_to_sequitur_grammar() gives the grammars of jmotif-gi", {
@@ -119,10 +114,9 @@ test_that("grammar and the tokens of a Sequitur string are checked", {
   expect_error(rra("none", "Sequitur", rep(NA_real_, 300)),
                "'series' holds only NaN or NA", fixed = TRUE)
 
-  # the tokens jmotif-gi rejects (GIUtils.checkTokens). Position 3 counts the empty token
-  # between the two spaces; jmotif-gi skips it and reports 2.
+  # The tokens jmotif-gi rejects (GIUtils.checkTokens).
   reserved <- c("aR$ a" = "token \"aR$\" at position 0 contains R",
-                "a a  $b" = "token \"$b\" at position 3 contains $ or \\",
+                "a a $b" = "token \"$b\" at position 2 contains $ or \\",
                 "a\\b c" = "token \"a\\b\" at position 0 contains $ or \\",
                 "+0100000 a" =
                   "token \"+0100000\" at position 0 is an integer of 100000 or more")

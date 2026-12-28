@@ -7,7 +7,9 @@
 str_to_repair_grammar(str)
 }
 \arguments{
-\item{str}{the input string, with a single space between tokens.
+\item{str}{the input string, with a single space between tokens. The empty
+string gives just R0. A leading, trailing or repeated space is an error at
+that space's 0-based byte position. jmotif-gi 2.2.0 skips such spaces.
 A token containing "R", "$" or a backslash, or an integer of 100000 or more,
 is an error because jmotif-gi reserves such tokens for rule names. The error
 names the token and its 0-based token position.}

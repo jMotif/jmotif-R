@@ -682,7 +682,7 @@ The function is a port of the Sequitur of [jmotif-gi](https://github.com/jMotif/
  * On rare inputs a grammar keeps a rule that is used once; the paper's Sequitur expands it. In the grammar of `a a b b b a a b a b b a a b`, only R2 names R3.
  * A token that contains `R`, `$` or a backslash, or is an integer of 100000 or more, is an error: jmotif-gi reserves such tokens for rule names. SAX words are lower-case letters, so the words of `sax_via_window()` are never rejected.
 
-The grammar always expands to the input. R0 and token splitting follow `str_to_repair_grammar()`, not jmotif-gi: R0 starts at -1 and its expansion ends with a space; tokens are split at single spaces, so a leading space, a trailing space, or two spaces in a row delimit an empty token, which jmotif-gi skips. Empty tokens count in the occurrences of the rules and in the position that an error message gives.
+The grammar always expands to the input. As in `str_to_repair_grammar()`, R0 starts at -1 and its expansion ends with a space. Both functions accept the empty string and require a single space between tokens. A leading, trailing or repeated space is an error at the space's 0-based byte position. jmotif-gi 2.2.0 skips such spaces.
 
 ### Rule density curve
 
