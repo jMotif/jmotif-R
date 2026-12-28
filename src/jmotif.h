@@ -336,6 +336,7 @@ NumericVector subseries(NumericVector ts, int start, int end);
 NumericVector interpolate_nan(NumericVector ts);
 //
 // exported to R for the tests only
+void series_length_probe(SEXP x, std::string method);
 IntegerVector fisher_yates_order(int seed, int n);
 NumericVector uniform_below_draws(int seed, double range, int k);
 std::vector<double> rra_span_values(std::vector<double> ts, int len, double n_threshold);
@@ -372,13 +373,13 @@ std::unordered_map<int, std::string> _sax_via_window(
     std::string nr_strategy, double n_threshold);
 //
 // argument checks for the sliding-window entry points (stop() on failure)
-void _check_window(int series_length, int w_size);
-void _check_window_sax(int series_length, int w_size, int paa_size, int a_size);
+void _check_window(R_xlen_t series_length, int w_size);
+void _check_window_sax(R_xlen_t series_length, int w_size, int paa_size, int a_size);
 void _check_discords_num(int discords_num);
 void _check_threshold(double threshold, const char* name);
 void _check_nr_strategy(CharacterVector nr_strategy);
 void _check_grammar(SEXP grammar);
-void _check_chunking(int series_length, int paa_size, int a_size);
+void _check_chunking(R_xlen_t series_length, int paa_size, int a_size);
 void _check_alphabet_size(int a_size);
 // a double as R prints it in an error message: NA, NaN, Inf, -Inf, or printf's %g
 std::string _format_double(double value);

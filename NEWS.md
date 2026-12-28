@@ -75,6 +75,11 @@
   The error names the word and both rows.
 * A missing word (`NA`) in the TF-IDF model in `cosine_sim()`. In 1.4.0 it
   was read as the word `"NA"`.
+* `sax_via_window()`, `sax_by_chunking()`, `series_to_wordbag()`,
+  `find_discords_brute_force()`, `find_discords_hotsax()` and
+  `find_discords_rra()` reject a series longer than 2147483647 points.
+  In 1.4.0 the length could wrap, so 4294967306 points passed the
+  length check as 10 (#85).
 
 ## New features
 

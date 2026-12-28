@@ -565,6 +565,10 @@ subseries <- function(ts, start, end) {
     .Call('_jmotif_subseries', PACKAGE = 'jmotif', ts, start, end)
 }
 
+.series_length_probe <- function(x, method) {
+    invisible(.Call('_jmotif_series_length_probe', PACKAGE = 'jmotif', x, method))
+}
+
 #' Imputes NaN and NA in a time series by linear interpolation.
 #'
 #' Every function that takes a raw series (\code{sax_via_window}, \code{sax_by_chunking},
