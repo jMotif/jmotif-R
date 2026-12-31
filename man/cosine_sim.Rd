@@ -11,8 +11,9 @@ cosine_sim(data)
 have equally long \code{words} and \code{counts} columns. Counts must be finite,
 non-negative whole numbers. Counts for duplicate words are summed. A total
 above \code{.Machine$integer.max} for any word is an error. Each TF-IDF column
-must have the same length as the model's words. Each word must occur only
-once in the model. Words outside the model contribute to the query norm.}
+must have the same length as the model's words. Each word of the model must
+occur only once, and must not be missing or marked as \code{"bytes"}.
+Words outside the model contribute to the query norm.}
 }
 \description{
 Computes the cosine similarity between a bag of words and a set of TF-IDF weight vectors.

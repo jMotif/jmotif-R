@@ -41,6 +41,8 @@ test_that("training and query bags require matching columns and valid totals", {
   Encoding(w_utf8) <- "UTF-8"
   w_bytes <- w_raw
   Encoding(w_bytes) <- "bytes"
+  w_extra <- rawToChar(as.raw(c(0x78, 0xff)))
+  Encoding(w_extra) <- "bytes"
   w_latin1 <- rawToChar(as.raw(c(0x63, 0x61, 0x66, 0xe9)))
   Encoding(w_latin1) <- "latin1"
   bag_na <- data.frame(words = "NA", counts = 1, stringsAsFactors = FALSE)
@@ -68,8 +70,32 @@ test_that("training and query bags require matching columns and valid totals", {
          "the TF-IDF model holds a missing word in row 2; model words must be unique strings",
          bag_a),
     list(list(words = c(w_utf8, w_bytes), x = c(1, 2)),
-         paste0('the TF-IDF model holds word "', w_raw, '" in rows 1 and 2; model words must be unique'),
+         "the TF-IDF model holds a word marked as bytes in row 2; model words must be unique strings",
          bag_utf8),
+    list(list(words = w_bytes, x = 1),
+         "the TF-IDF model holds a word marked as bytes in row 1; model words must be unique strings",
+         other),
+    list(list(words = c(w_bytes, "a", "a"), x = c(1, 2, 3)),
+         "the TF-IDF model holds a word marked as bytes in row 1; model words must be unique strings",
+         bag_a),
+    list(list(words = c("a", w_bytes), x = c(1, 2)),
+         "the TF-IDF model holds a word marked as bytes in row 2; model words must be unique strings",
+         data.frame(words = character(0), counts = numeric(0), stringsAsFactors = FALSE)),
+    list(list(words = c("a", "b", w_bytes), x = c(1, 2, 3)),
+         "the TF-IDF model holds a word marked as bytes in row 3; model words must be unique strings",
+         bag_a),
+    list(list(words = c(w_bytes, NA_character_), x = c(1, 2)),
+         "the TF-IDF model holds a word marked as bytes in row 1; model words must be unique strings",
+         bag_na),
+    list(list(words = c(NA_character_, w_bytes), x = c(1, 2)),
+         "the TF-IDF model holds a missing word in row 1; model words must be unique strings",
+         bag_na),
+    # With a bytes word in the model, R's duplicate search finds the word repeated in rows 2
+    # and 3 in some processes only.
+    list(data.frame(words = c(w_extra, w_utf8, w_latin1, "a", "b", "c", "d", "e"),
+                    c1 = as.numeric(1:8), c2 = as.numeric(8:1), stringsAsFactors = FALSE),
+         "the TF-IDF model holds a word marked as bytes in row 1; model words must be unique strings",
+         data.frame(words = c("a", "q"), counts = 1:2, stringsAsFactors = FALSE)),
     list(list(words = c(w_utf8, w_raw), x = c(1, 2)),
          paste0('the TF-IDF model holds word "', w_raw, '" in rows 1 and 2; model words must be unique'),
          bag_utf8),
