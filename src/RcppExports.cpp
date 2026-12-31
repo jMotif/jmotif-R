@@ -219,6 +219,17 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// check_tfidf
+Rcpp::List check_tfidf(Rcpp::List tfidf);
+RcppExport SEXP _jmotif_check_tfidf(SEXP tfidfSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::List >::type tfidf(tfidfSEXP);
+    rcpp_result_gen = Rcpp::wrap(check_tfidf(tfidf));
+    return rcpp_result_gen;
+END_RCPP
+}
 // alphabet_to_cuts
 NumericVector alphabet_to_cuts(int a_size);
 RcppExport SEXP _jmotif_alphabet_to_cuts(SEXP a_sizeSEXP) {
@@ -441,6 +452,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_jmotif_manyseries_to_wordbag", (DL_FUNC) &_jmotif_manyseries_to_wordbag, 6},
     {"_jmotif_bags_to_tfidf", (DL_FUNC) &_jmotif_bags_to_tfidf, 1},
     {"_jmotif_cosine_sim", (DL_FUNC) &_jmotif_cosine_sim, 1},
+    {"_jmotif_check_tfidf", (DL_FUNC) &_jmotif_check_tfidf, 1},
     {"_jmotif_alphabet_to_cuts", (DL_FUNC) &_jmotif_alphabet_to_cuts, 1},
     {"_jmotif_series_to_chars", (DL_FUNC) &_jmotif_series_to_chars, 2},
     {"_jmotif_series_to_string", (DL_FUNC) &_jmotif_series_to_string, 2},

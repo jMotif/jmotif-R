@@ -74,13 +74,9 @@
   In a plain list, 1.4.0 recycled a single weight across all words.
   With `list(words = c("a", "b", "c"), k = 1)` and bag `{a:2,b:1}`, the
   cosine was 0.7745966692414834.
-* A word on two rows of the TF-IDF model in `cosine_sim()`. With weights
-  1 and 2 for `a` and bag `{a:1}`, the cosine was 0.9486833 in 1.4.0.
-  The error names the word and both rows.
-* A missing word (`NA`) in the TF-IDF model in `cosine_sim()`. In 1.4.0 it
-  was read as the word `"NA"`.
-* A word marked as `"bytes"` in the TF-IDF model in `cosine_sim()`. In 1.4.0
-  it matched a bag word with the same bytes.
+* `bags_to_tfidf()` and `cosine_sim()` reject words in bags and in the
+  TF-IDF model that are missing (`NA`), empty or non-ASCII. In 1.4.0,
+  `cosine_sim()` read a missing model word as `"NA"`.
 * `sax_via_window()`, `sax_by_chunking()`, `series_to_wordbag()`,
   `find_discords_brute_force()`, `find_discords_hotsax()` and
   `find_discords_rra()` reject a series longer than 2147483647 points.
@@ -89,6 +85,12 @@
 
 ## New features
 
+* `check_tfidf()` checks the words of a TF-IDF model that `bags_to_tfidf()` did not
+  build. It stops on the words `cosine_sim()` rejects, on a word on two rows of
+  the model, naming the word and both rows, and on an ASCII word marked as
+  `"bytes"`, which a file in a save format from before R 1.4.0 can hold.
+  `cosine_sim()` looks for neither of the last two: it uses a repeated word on
+  both rows, and the result is then not a cosine.
 * `str_to_sequitur_grammar()` infers a Sequitur grammar from a string of tokens and
   returns it in the form of `str_to_repair_grammar()`. For the same tokens it gives
   the grammar of jmotif-gi 2.2.0: the same rules, rule names and occurrences. As in

@@ -299,7 +299,8 @@ manyseries_to_wordbag <- function(data, w_size, paa_size, a_size, nr_strategy, n
 #' @param data the list containing the input word bags, one per class, each named by its
 #' class. Two bags with the same name are an error, and so is a count that is negative or
 #' not a whole number. Each bag must have equally long \code{words} and \code{counts}
-#' columns. Counts for duplicate words are summed. A total above
+#' columns. Each word must be a non-missing, non-empty ASCII string.
+#' Counts for duplicate words are summed. A total above
 #' \code{.Machine$integer.max} for any word in a bag is an error.
 #' @useDynLib jmotif
 #' @export
@@ -331,8 +332,11 @@ bags_to_tfidf <- function(data) {
 #' have equally long \code{words} and \code{counts} columns. Counts must be finite,
 #' non-negative whole numbers. Counts for duplicate words are summed. A total
 #' above \code{.Machine$integer.max} for any word is an error. Each TF-IDF column
-#' must have the same length as the model's words. Each word of the model must
-#' occur only once, and must not be missing or marked as \code{"bytes"}.
+#' must have the same length as the model's words. Each word in the bag or model
+#' must be a non-missing, non-empty ASCII string. Nothing else about the model's
+#' words is checked: a word on two rows of the model is used on both, and the
+#' result is then not a cosine. \code{\link{check_tfidf}} checks a model that
+#' \code{\link{bags_to_tfidf}} did not build.
 #' Words outside the model contribute to the query norm.
 #' @useDynLib jmotif
 #' @export
@@ -354,6 +358,31 @@ bags_to_tfidf <- function(data) {
 #' cosine_sim(list(bag = bag, tfidf = tfidf))
 cosine_sim <- function(data) {
     .Call('_jmotif_cosine_sim', PACKAGE = 'jmotif', data)
+}
+
+#' Checks the words of a TF-IDF model.
+#'
+#' \code{\link{cosine_sim}} checks only that each word of a model is a non-missing,
+#' non-empty ASCII string. This function also stops on a word that is on two rows
+#' of the model, and on an ASCII word marked \code{"bytes"}: R code cannot make one,
+#' but a file in a save format from before R 1.4.0 can hold one. A model from
+#' \code{\link{bags_to_tfidf}} passes; check a model that was built by hand or read
+#' from a file.
+#'
+#' @param tfidf the TF-IDF model: a data frame or a list with a character column
+#' \code{words}.
+#' @return \code{tfidf}, invisibly. A model that fails is an error that names the row
+#' or rows.
+#' @useDynLib jmotif
+#' @export
+#' @examples
+#' bag1 <- data.frame(words = c("a", "b"), counts = c(1, 2), stringsAsFactors = FALSE)
+#' bag2 <- data.frame(words = c("a", "c"), counts = c(3, 1), stringsAsFactors = FALSE)
+#' tfidf <- check_tfidf(bags_to_tfidf(list(one = bag1, two = bag2)))
+#' twice <- list(words = c("b", "b"), one = c(1, 2))
+#' try(check_tfidf(twice))
+check_tfidf <- function(tfidf) {
+    invisible(.Call('_jmotif_check_tfidf', PACKAGE = 'jmotif', tfidf))
 }
 
 #' Translates an alphabet size into the array of corresponding SAX cut-lines built using the Normal distribution.
