@@ -319,8 +319,9 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
 //' have equally long \code{words} and \code{counts} columns. Counts must be finite,
 //' non-negative whole numbers. Counts for duplicate words are summed. A total
 //' above \code{.Machine$integer.max} for any word is an error. Each TF-IDF column
-//' must have the same length as the model's words. Each word must occur only
-//' once in the model. Words outside the model contribute to the query norm.
+//' must have the same length as the model's words. Each word of the model must
+//' occur only once, and must not be missing or marked as \code{"bytes"}.
+//' Words outside the model contribute to the query norm.
 //' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
@@ -358,6 +359,13 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
   for (R_xlen_t i = 0; i < n_words; i++) {
     if (wptr[i] == NA_STRING) {
       stop("the TF-IDF model holds a missing word in row " + std::to_string(i + 1) +
+           "; model words must be unique strings");
+    }
+    // A word marked "bytes" is not text. It also makes Rf_any_duplicated below hash
+    // every word by its address, so that a word repeated in two encodings is found in
+    // some processes and missed in others.
+    if (Rf_getCharCE(wptr[i]) == CE_BYTES) {
+      stop("the TF-IDF model holds a word marked as bytes in row " + std::to_string(i + 1) +
            "; model words must be unique strings");
     }
   }

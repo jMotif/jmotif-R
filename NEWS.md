@@ -75,6 +75,8 @@
   The error names the word and both rows.
 * A missing word (`NA`) in the TF-IDF model in `cosine_sim()`. In 1.4.0 it
   was read as the word `"NA"`.
+* A word marked as `"bytes"` in the TF-IDF model in `cosine_sim()`. In 1.4.0
+  it matched a bag word with the same bytes.
 * `sax_via_window()`, `sax_by_chunking()`, `series_to_wordbag()`,
   `find_discords_brute_force()`, `find_discords_hotsax()` and
   `find_discords_rra()` reject a series longer than 2147483647 points.
