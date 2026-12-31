@@ -25,9 +25,13 @@
 * `cosine_sim()` includes words outside the model in the query norm, as
   sax-vsm and saxpy do. For the bag with two a's and one b in #81, the first
   cosine changes from 1 to 0.894427190999916 (#81). A word in every class
-  has zero weight and is outside the model. Over eight parameter sets on
-  CBF and Gun_Point, cosines changed for 3,848 of 4,200 test series and
-  no prediction changed.
+  has zero weight and is outside the model. Over 4,200 classifications (the
+  900 CBF and the 150 Gun_Point test series, under four parameter sets
+  each), the cosines changed in 3,848 and no prediction changed. The sets
+  are given as `w_size`, `paa_size`, `a_size` and `nr_strategy`, all with
+  `n_threshold` 0.01. On CBF: 60, 6, 6, "exact"; 40, 5, 4, "mindist";
+  30, 4, 3, "none"; 100, 8, 8, "exact". On Gun_Point: 33, 17, 15, "exact";
+  40, 8, 5, "mindist"; 20, 4, 3, "none"; 60, 6, 4, "exact".
 * Rounding can break an exact tie. For classes A `{a:1,z:1}`, B `{a:2,z:1}`
   and C `{z:1}` and query `{a:1,z:1}`, 1.4.0 gave 1, 1, 0 and chose A.
   The cosines are now 0.70710678118654746, 0.70710678118654757 and 0,

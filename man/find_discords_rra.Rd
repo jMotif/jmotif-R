@@ -56,9 +56,9 @@ identical either way -- only the search trajectory depends on it.}
 
 \item{span_cache_mb}{the memory budget, in MiB, for caching z-normalized
 grammar spans during the search (default 256). RRA compares the same spans
-many times; caching them makes the search 1.5--3.4x faster on the test series
-at a cost of memory (about 2 KiB per series point, e.g. 64 MiB at
-n = 35,040). The budget is a ceiling, not an allocation: the cache grows only
+many times; caching them makes the search faster at a cost of memory: 82 MiB
+on a series of 35,040 points, about 2.4 KiB per point. The budget is a
+ceiling, not an allocation: the cache grows only
 to what the search needs. When it is full, stored spans are still reused and
 new ones are computed on every call. \code{0} disables the cache and
 \code{Inf} removes the cap. The results are identical for every setting.}
