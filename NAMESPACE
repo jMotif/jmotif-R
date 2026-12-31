@@ -2,6 +2,7 @@
 
 export(alphabet_to_cuts)
 export(bags_to_tfidf)
+export(check_tfidf)
 export(cosine_dist)
 export(cosine_sim)
 export(early_abandoned_dist)

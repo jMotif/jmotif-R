@@ -98,13 +98,10 @@ test_that(
   )
 })
 
-test_that("cosine_sim finds bag words after a model word out of byte order, and words above 0x7F", {
+test_that("cosine_sim finds bag words after a model word out of byte order", {
   tf <- data.frame(words = c("c", "b", "d"), x = c(1, 2, 3))
   bag <- data.frame(words = c("c", "d"), counts = c(1L, 1L))
   expect_identical(cosine_sim(list(bag = bag, tfidf = tf))$cosines, 0.7559289460184544)
-  tf <- data.frame(words = "\u00e9", x = 1)
-  bag <- data.frame(words = c("a", "\u00e9"), counts = c(1L, 1L))
-  expect_identical(cosine_sim(list(bag = bag, tfidf = tf))$cosines, 0.70710678118654746)
 })
 
 test_that("cosine_sim: NA against NaN, counts of 0, row.names, model words the bag lacks", {
@@ -114,10 +111,10 @@ test_that("cosine_sim: NA against NaN, counts of 0, row.names, model words the b
   r2 <- cosine_sim(list(bag = b1, tfidf = list(words = c("a", "b"), v = c(NaN, NA_real_))))$cosines
   expect_true(is.nan(r1))
   expect_true(is.na(r2) && !is.nan(r2))
-  # NA_character_ and "NA" in a bag merge under byte key "NA".
+  # A missing word must not merge with the literal "NA".
   tf_na <- data.frame(words = c("NA", "b"), x = c(1, 0))
   bag_na <- data.frame(words = c(NA_character_, "NA", "out"), counts = c(2L, 1L, 4L))
-  expect_identical(cosine_sim(list(bag = bag_na, tfidf = tf_na))$cosines, 0.59999999999999998)
+  expect_error(cosine_sim(list(bag = bag_na, tfidf = tf_na)), word_error("'bag'", 1L), fixed = TRUE)
   # Logical counts (FALSE is 0).
   tf_ab <- data.frame(words = c("a", "b"), x = c(1, 0))
   bag_l <- data.frame(words = c("a", "b", "out"), counts = c(TRUE, FALSE, TRUE))
@@ -143,21 +140,24 @@ test_that("cosine_sim: NA against NaN, counts of 0, row.names, model words the b
   )
 })
 
-test_that("cosine_sim matches equal bytes across distinct CHARSXPs (pre-1.4.0 save format)", {
+test_that("words loaded from a pre-1.4.0 save file are read by their bytes", {
   skip_if(getRversion() >= "4.7.0", "R >= 4.7.0 does not read save formats from before R 1.4.0")
   p <- tempfile()
   on.exit(unlink(p), add = TRUE)
-  # "a" in R's ASCII save format from before R 1.4.0 (magic 1976): one symbol, three nodes
+  # A word in R's ASCII save format from before R 1.4.0 (magic 1976): one symbol, three nodes
   # (CHARSXP, STRSXP, tagged pairlist), root 40. R loads the CHARSXP as an object of its own.
   # decl is the length the file declares for the CHARSXP: with 3 the object is longer than
   # its text, and a word still ends at its first NUL.
-  decl <- 3L
-  writeLines(c("1976", "1 3 2", '0 10 "oldword"', "1 20 2 30 3 40",
-               sprintf('1 9 0 0 -1 %d "a"', decl),
-               '2 16 0 0 -1 1 20', '3 2 0 0 -1 30 -1 10', '40'), p)
-  e <- new.env(parent = emptyenv())
-  suppressWarnings(load(p, envir = e))
-  oldword <- get("oldword", envir = e)
+  # levels is the CHARSXP's flag field: 2 "bytes", 4 latin1, 8 UTF-8, 32 cached, 64 ASCII.
+  load_word <- function(text, decl, levels = 0L) {
+    writeLines(c("1976", "1 3 2", '0 10 "oldword"', "1 20 2 30 3 40",
+                 sprintf('1 9 0 %d -1 %d "%s"', levels, decl, text),
+                 '2 16 0 0 -1 1 20', '3 2 0 0 -1 30 -1 10', '40'), p, useBytes = TRUE)
+    e <- new.env(parent = emptyenv())
+    suppressWarnings(load(p, envir = e))
+    get("oldword", envir = e)
+  }
+  oldword <- load_word("a", 3L)
   expect_identical(
     cosine_sim(list(bag = data.frame(words = "a", counts = 1L),
                     tfidf = list(words = oldword, x = 1)))$cosines,
@@ -173,4 +173,41 @@ test_that("cosine_sim matches equal bytes across distinct CHARSXPs (pre-1.4.0 sa
                     tfidf = list(words = "a", x = 1)))$cosines,
     1
   )
+  # R leaves the bytes after the NUL in the old "NA" untouched. In most processes the
+  # tails differ, so a hash that reads past the NUL splits the words (cosine 0.218).
+  bag <- data.frame(words = c(load_word("NA", 7L), "NA", "out"), counts = c(2L, 1L, 4L))
+  tf <- list(words = "NA", x = 1)
+  expect_identical(cosine_sim(list(bag = bag, tfidf = tf))$cosines, 3 / 5)
+
+  one <- data.frame(words = "b", counts = 1L)
+  # A longer declared length and latin1 (4) or UTF-8 (8) marks leave the word unchanged.
+  copies <- c(load_word("a", 3L, 4L), load_word("a", 1L, 8L), "a")
+  mixed <- data.frame(words = copies, counts = 1:3)
+  plain <- data.frame(words = "a", counts = 6L)
+  expect_identical(bags_to_tfidf(list(one = one, two = mixed)),
+                   bags_to_tfidf(list(one = one, two = plain)))
+
+  # The old format can mark an ASCII word as "bytes" (flag 2). cosine_sim reads its bytes;
+  # check_tfidf stops on the mark.
+  marked <- load_word("a", 1L, 2L)
+  two <- data.frame(words = c("b", marked), counts = 3:4)
+  expect_identical(cosine_sim(list(bag = two, tfidf = list(words = marked, x = 1)))$cosines, 4 / 5)
+  # Flag 6 is the mark beside the latin1 flag.
+  for (flags in c(2L, 6L)) {
+    expect_error(check_tfidf(list(words = c("b", load_word("a", 1L, flags)), x = c(1, 2))),
+                 "the word in row 2 of the TF-IDF model is marked as bytes", fixed = TRUE)
+  }
+
+  # An empty word stays empty when the file declares 3 bytes. The ASCII flag (64) does not make
+  # e9 ASCII.
+  for (word in list(load_word("", 3L), load_word("\xe9", 1L, 64L))) {
+    two$words[2] <- word
+    expect_error(cosine_sim(list(bag = two, tfidf = tf)), word_error("'bag'"), fixed = TRUE)
+  }
+
+  # R's duplicate search misses a copy flagged cached (32); check_tfidf compares bytes.
+  tf <- list(words = c(load_word("ab", 2L, 32L), "ab"), x = c(1, 2))
+  expect_error(check_tfidf(tf),
+               'the TF-IDF model holds word "ab" in rows 1 and 2; model words must be unique',
+               fixed = TRUE)
 })

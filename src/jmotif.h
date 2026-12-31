@@ -94,6 +94,8 @@ Rcpp::DataFrame manyseries_to_wordbag(NumericMatrix data, int w_size, int paa_si
 Rcpp::DataFrame bags_to_tfidf(Rcpp::List data);
 //
 Rcpp::DataFrame cosine_sim(Rcpp::List data);
+//
+Rcpp::List check_tfidf(Rcpp::List tfidf);
 
 //
 // Discord

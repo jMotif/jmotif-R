@@ -11,8 +11,11 @@ cosine_sim(data)
 have equally long \code{words} and \code{counts} columns. Counts must be finite,
 non-negative whole numbers. Counts for duplicate words are summed. A total
 above \code{.Machine$integer.max} for any word is an error. Each TF-IDF column
-must have the same length as the model's words. Each word of the model must
-occur only once, and must not be missing or marked as \code{"bytes"}.
+must have the same length as the model's words. Each word in the bag or model
+must be a non-missing, non-empty ASCII string. Nothing else about the model's
+words is checked: a word on two rows of the model is used on both, and the
+result is then not a cosine. \code{\link{check_tfidf}} checks a model that
+\code{\link{bags_to_tfidf}} did not build.
 Words outside the model contribute to the query norm.}
 }
 \description{

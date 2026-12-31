@@ -132,17 +132,49 @@ Rcpp::DataFrame manyseries_to_wordbag(
 
 }
 
+static CharacterVector word_column(SEXP x) {
+  if (!Rf_isString(x)) {
+    throw Rcpp::not_compatible("Expecting a string vector: [type=%s; required=STRSXP].",
+                               Rf_type2char(TYPEOF(x)));
+  }
+  return CharacterVector(x);
+}
+
+// A word is a non-missing, non-empty string of ASCII bytes. It ends at the first NUL even
+// if an old save file declares more bytes.
+static void stop_bad_word(R_xlen_t i, const char* where) {
+  stop("the word in row " + std::to_string(i + 1) + " of " + where +
+       " must be a non-missing, non-empty ASCII string");
+}
+
+// The checked word, for callers that do not hash it; ByteBag::locate checks as it hashes.
+static std::string checked_word(SEXP word, R_xlen_t i, const char* where) {
+  const char* p = CHAR(word);
+  size_t len = std::strlen(p);
+  unsigned char bits = 0;
+  for (size_t k = 0; k < len; k++) bits |= (unsigned char) p[k];
+  if (word == NA_STRING || len == 0 || bits > 0x7f) stop_bad_word(i, where);
+  return std::string(p, len);
+}
+
 struct BagCount {
   int count = 0;
   R_xlen_t row = 0;
 };
 
-// Check column lengths and counts, then sum duplicate words in training and query bags.
+// Checks a training bag's column lengths, words and counts, then sums the counts of each word.
 static std::map<std::string, BagCount> read_bag(DataFrame df, const std::string& where) {
-  std::vector<std::string> words = Rcpp::as<std::vector<std::string> >(df["words"]);
+  CharacterVector column = word_column(df["words"]);
+  const SEXP* wptr = RCPP_STRING_PTR(column);
   std::vector<double> counts = Rcpp::as<std::vector<double> >(df["counts"]);
-  if (words.size() != counts.size()) {
+  if (column.size() != (R_xlen_t) counts.size()) {
     stop("the words and counts in " + where + " must have the same length");
+  }
+  // Words are checked and copied in a pass of their own: it is faster than one mixed loop.
+  std::vector<std::string> words;
+  words.reserve(counts.size());
+  for (R_xlen_t i = 0; i < column.size(); i++) {
+    words.push_back(checked_word(wptr[i], i, where.c_str()));
   }
   std::map<std::string, BagCount> bag;
   for (size_t i = 0; i < words.size(); i++) {
@@ -166,7 +198,8 @@ static std::map<std::string, BagCount> read_bag(DataFrame df, const std::string&
 //' @param data the list containing the input word bags, one per class, each named by its
 //' class. Two bags with the same name are an error, and so is a count that is negative or
 //' not a whole number. Each bag must have equally long \code{words} and \code{counts}
-//' columns. Counts for duplicate words are summed. A total above
+//' columns. Each word must be a non-missing, non-empty ASCII string.
+//' Counts for duplicate words are summed. A total above
 //' \code{.Machine$integer.max} for any word in a bag is an error.
 //' @useDynLib jmotif
 //' @export
@@ -317,7 +350,11 @@ static const uint64_t EXACT_DOUBLE_INT_MAX = (uint64_t) 1 << 53;
 
 // 64-bit hash of a word, eight bytes at a time; the multipliers are those of splitmix64.
 // It has no seed: only the order of the slots depends on it, and no result depends on that.
-static inline uint64_t hash_bytes(const char* p, size_t len) {
+// ORs the bytes read into bits, so the caller can test the word's high bits (HIGH_BITS)
+// without a second pass.
+static const uint64_t HIGH_BITS = 0x8080808080808080ULL;
+
+static inline uint64_t hash_bytes(const char* p, size_t len, uint64_t& bits) {
   uint64_t h = 0x9e3779b97f4a7c15ULL ^ (uint64_t) len;
   while (len > 0) {
     uint64_t v = 0;
@@ -329,6 +366,7 @@ static inline uint64_t hash_bytes(const char* p, size_t len) {
       for (size_t i = 0; i < len; i++) v = (v << 8) | (unsigned char) p[i];
       len = 0;
     }
+    bits |= v;
     h ^= v;
     h *= 0xbf58476d1ce4e5b9ULL;
     h ^= h >> 31;
@@ -341,14 +379,12 @@ static inline uint64_t hash_bytes(const char* p, size_t len) {
 // The query bag as a hash table: a lookup per model word is most of cosine_sim's time.
 // A key is a word's bytes (CHAR up to the first NUL): R strings with equal bytes are one word.
 // Slot::ptr points into the bag's strings, kept alive by words; null marks an empty slot
-// (CHAR is never null, also for ""). The table has at least two slots per bag row, so it
-// never fills or grows. Slot::row is the 1-based model row that matched, 0 for none.
-// Slot::hash is 32 bits of the word's hash; comparing it first spares a string compare
-// at nearly every occupied slot a lookup passes.
+// (CHAR is never null). The table has at least two slots per bag row, so it never fills
+// or grows. Slot::hash is 32 bits of the word's hash; comparing it first spares a string
+// compare at nearly every occupied slot a lookup passes.
 struct ByteBag {
   struct Slot {
     const char* ptr = nullptr;
-    R_xlen_t row = 0;
     int count = 0;
     uint32_t hash = 0;
   };
@@ -358,9 +394,14 @@ struct ByteBag {
   uint64_t total_sq = 0;
   bool exact_norm = true;
 
-  // The slot that holds p, or the empty slot where p belongs; insert claims an empty one.
-  Slot& locate(const char* p, bool insert = false) {
-    uint64_t h64 = hash_bytes(p, std::strlen(p));
+  // The slot that holds the word s of row i, or the empty slot where it belongs; insert
+  // claims an empty one. Stops if s is missing, empty or non-ASCII (see stop_bad_word).
+  Slot& locate(SEXP s, R_xlen_t i, const char* where, bool insert = false) {
+    const char* p = CHAR(s);
+    size_t len = std::strlen(p);
+    uint64_t bits = 0;
+    uint64_t h64 = hash_bytes(p, len, bits);
+    if (s == NA_STRING || len == 0 || (bits & HIGH_BITS)) stop_bad_word(i, where);
     uint32_t h32 = (uint32_t) (h64 ^ (h64 >> 32));
     size_t idx = (size_t) h64 & mask;
     while (slots[idx].ptr != nullptr) {
@@ -374,11 +415,10 @@ struct ByteBag {
     return slots[idx];
   }
 
-  void add(SEXP s, double c, const std::string& where) {
-    const char* p = CHAR(s);
-    Slot& slot = locate(p, true);
+  void add(SEXP s, R_xlen_t i, double c, const std::string& where) {
+    Slot& slot = locate(s, i, where.c_str(), true);
     if (c > INT_MAX - slot.count) {
-      stop("the total for word \"" + std::string(p) + "\" in " + where +
+      stop("the total for word \"" + std::string(CHAR(s)) + "\" in " + where +
            " must be at most " + std::to_string(INT_MAX));
     }
     int old_c = slot.count;
@@ -393,12 +433,7 @@ struct ByteBag {
   }
 
   void build(DataFrame df, const std::string& where) {
-    SEXP ws = df["words"];
-    if (!Rf_isString(ws)) {
-      throw Rcpp::not_compatible("Expecting a string vector: [type=%s; required=STRSXP].",
-                                 Rf_type2char(TYPEOF(ws)));
-    }
-    words = Rcpp::CharacterVector(ws);
+    words = word_column(df["words"]);
     const SEXP* wptr = RCPP_STRING_PTR(words);
     R_xlen_t n = words.size();
     std::vector<double> counts = Rcpp::as<std::vector<double> >(df["counts"]);
@@ -415,30 +450,25 @@ struct ByteBag {
         stop("the counts in " + where + " must be whole numbers >= 0, got " +
              _format_double(c));
       }
-      add(wptr[i], c, where);
+      add(wptr[i], i, c, where);
     }
   }
 
-  // Writes the bag's count of each model word to wc (zeroed by the caller), stops at a
-  // model word met twice, and returns the squared query norm. Up to 2^53 the norm is the
-  // integer sum from build(): every partial sum is exact in a double, so order does not
-  // matter. Above it the sum is in doubles and its last bits depend on the order, which is
-  // part of the result: matched words in model row order, then the rest in strcmp order.
-  // Call once: it marks the matched slots.
+  // Writes the bag's count of each model word to wc (zeroed by the caller) and returns the
+  // squared query norm. Up to 2^53 the norm is the integer sum from build(): every partial
+  // sum is exact in a double, so order does not matter. Above it the sum is in doubles and
+  // its last bits depend on the order, which is part of the result: matched words in model
+  // row order, then the rest in strcmp order.
   double fill_counts(const SEXP* wptr, R_xlen_t n_words, double* wc) {
     double norm_a_squared = exact_norm ? (double) total_sq : 0.0;
+    std::vector<char> matched(exact_norm ? 0 : slots.size(), 0);
     for (R_xlen_t i = 0; i < n_words; i++) {
-      Slot& slot = locate(CHAR(wptr[i]));
+      Slot& slot = locate(wptr[i], i, "the TF-IDF model");
       if (slot.ptr != nullptr) {
-        if (slot.row > 0) {
-          stop("the TF-IDF model holds word \"" + std::string(slot.ptr) +
-               "\" in rows " + std::to_string(slot.row) + " and " +
-               std::to_string(i + 1) + "; model words must be unique");
-        }
-        slot.row = i + 1;
         double a = (double) slot.count;
         wc[i] = a;
         if (!exact_norm) {
+          matched[&slot - slots.data()] = 1;
           double aa = a * a;
           norm_a_squared = norm_a_squared + aa;
         }
@@ -446,8 +476,8 @@ struct ByteBag {
     }
     if (!exact_norm) {
       std::vector<const Slot*> rest;
-      for (const auto& slot : slots) {
-        if (slot.ptr != nullptr && slot.row == 0) rest.push_back(&slot);
+      for (size_t j = 0; j < slots.size(); j++) {
+        if (slots[j].ptr != nullptr && !matched[j]) rest.push_back(&slots[j]);
       }
       std::sort(rest.begin(), rest.end(), [](const Slot* a, const Slot* b) {
         return std::strcmp(a->ptr, b->ptr) < 0;
@@ -468,8 +498,11 @@ struct ByteBag {
 //' have equally long \code{words} and \code{counts} columns. Counts must be finite,
 //' non-negative whole numbers. Counts for duplicate words are summed. A total
 //' above \code{.Machine$integer.max} for any word is an error. Each TF-IDF column
-//' must have the same length as the model's words. Each word of the model must
-//' occur only once, and must not be missing or marked as \code{"bytes"}.
+//' must have the same length as the model's words. Each word in the bag or model
+//' must be a non-missing, non-empty ASCII string. Nothing else about the model's
+//' words is checked: a word on two rows of the model is used on both, and the
+//' result is then not a cosine. \code{\link{check_tfidf}} checks a model that
+//' \code{\link{bags_to_tfidf}} did not build.
 //' Words outside the model contribute to the query norm.
 //' @useDynLib jmotif
 //' @export
@@ -498,52 +531,15 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
 
   // A plain list must keep its class names too.
   Rcpp::List tfidf = (Rcpp::List) data["tfidf"];
-  SEXP words_sexp = tfidf["words"];
-  if (!Rf_isString(words_sexp)) {
-    throw Rcpp::not_compatible("Expecting a string vector: [type=%s; required=STRSXP].",
-                               Rf_type2char(TYPEOF(words_sexp)));
-  }
-  Rcpp::CharacterVector words(words_sexp);
+  CharacterVector words = word_column(tfidf["words"]);
   const SEXP* wptr = RCPP_STRING_PTR(words);
   R_xlen_t n_words = words.size();
-  for (R_xlen_t i = 0; i < n_words; i++) {
-    if (wptr[i] == NA_STRING) {
-      stop("the TF-IDF model holds a missing word in row " + std::to_string(i + 1) +
-           "; model words must be unique strings");
-    }
-    // A word marked "bytes" is not text. It also makes Rf_any_duplicated below hash
-    // every word by its address, so that a word repeated in two encodings is found in
-    // some processes and missed in others.
-    if (Rf_getCharCE(wptr[i]) == CE_BYTES) {
-      stop("the TF-IDF model holds a word marked as bytes in row " + std::to_string(i + 1) +
-           "; model words must be unique strings");
-    }
-  }
-  R_xlen_t dup = Rf_any_duplicated(words, FALSE);
-  if (dup > 0) {
-    SEXP target = wptr[dup - 1];
-    R_xlen_t first = 0;
-    bool check_utf8 = (Rf_getCharCE(target) != CE_BYTES);
-    std::string target_utf8 = check_utf8 ? Rf_translateCharUTF8(target) : "";
-    for (R_xlen_t j = 0; j < dup - 1; j++) {
-      SEXP candidate = wptr[j];
-      if (candidate == target ||
-          (check_utf8 && Rf_getCharCE(candidate) != CE_BYTES &&
-           target_utf8 == Rf_translateCharUTF8(candidate))) {
-        first = j + 1;
-        break;
-      }
-    }
-    std::string word = check_utf8 ? target_utf8 : std::string(CHAR(target));
-    stop("the TF-IDF model holds word \"" + word + "\" in rows " +
-         std::to_string(first) + " and " + std::to_string(dup) +
-         "; model words must be unique");
-  }
-  std::vector<std::string> tfidf_classes = Rcpp::as< std::vector<std::string> > (tfidf.names());
-
   std::vector<double> wordbag_counts((size_t) n_words, 0.0);
   double* wc = wordbag_counts.data();
   double norm_a_squared = bag.fill_counts(wptr, n_words, wc);
+
+  std::vector<std::string> tfidf_classes = Rcpp::as< std::vector<std::string> > (tfidf.names());
+
   double norm_a = sqrt(norm_a_squared);
 
   // computing cosines
@@ -604,4 +600,51 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
     : IntegerVector::create(NA_INTEGER, -(int) class_names.size());
   return Rcpp::DataFrame(res);
 
+}
+
+//' Checks the words of a TF-IDF model.
+//'
+//' \code{\link{cosine_sim}} checks only that each word of a model is a non-missing,
+//' non-empty ASCII string. This function also stops on a word that is on two rows
+//' of the model, and on an ASCII word marked \code{"bytes"}: R code cannot make one,
+//' but a file in a save format from before R 1.4.0 can hold one. A model from
+//' \code{\link{bags_to_tfidf}} passes; check a model that was built by hand or read
+//' from a file.
+//'
+//' @param tfidf the TF-IDF model: a data frame or a list with a character column
+//' \code{words}.
+//' @return \code{tfidf}, invisibly. A model that fails is an error that names the row
+//' or rows.
+//' @useDynLib jmotif
+//' @export
+//' @examples
+//' bag1 <- data.frame(words = c("a", "b"), counts = c(1, 2), stringsAsFactors = FALSE)
+//' bag2 <- data.frame(words = c("a", "c"), counts = c(3, 1), stringsAsFactors = FALSE)
+//' tfidf <- check_tfidf(bags_to_tfidf(list(one = bag1, two = bag2)))
+//' twice <- list(words = c("b", "b"), one = c(1, 2))
+//' try(check_tfidf(twice))
+// [[Rcpp::export(invisible = true)]]
+Rcpp::List check_tfidf(Rcpp::List tfidf) {
+  CharacterVector words = word_column(tfidf["words"]);
+  const SEXP* wptr = RCPP_STRING_PTR(words);
+  // Encoding() also reports the mark beside a latin1 or UTF-8 flag; Rf_getCharCE does not.
+  Rcpp::Function encoding = Rcpp::Environment::base_env()["Encoding"];
+  CharacterVector marks = encoding(words);
+  std::map<std::string, R_xlen_t> rows;
+  for (R_xlen_t i = 0; i < words.size(); i++) {
+    std::string word = checked_word(wptr[i], i, "the TF-IDF model");
+    if (marks[i] == "bytes") {
+      stop("the word in row " + std::to_string(i + 1) +
+           " of the TF-IDF model is marked as bytes");
+    }
+    // Compared by bytes: R's duplicate search can miss a repeat among strings from an
+    // old save file.
+    auto seen = rows.emplace(word, i + 1);
+    if (!seen.second) {
+      stop("the TF-IDF model holds word \"" + word + "\" in rows " +
+           std::to_string(seen.first->second) + " and " + std::to_string(i + 1) +
+           "; model words must be unique");
+    }
+  }
+  return tfidf;
 }
