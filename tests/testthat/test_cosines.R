@@ -144,6 +144,7 @@ test_that("cosine_sim: NA against NaN, counts of 0, row.names, model words the b
 })
 
 test_that("cosine_sim matches equal bytes across distinct CHARSXPs (pre-1.4.0 save format)", {
+  skip_if(getRversion() >= "4.7.0", "R >= 4.7.0 does not read save formats from before R 1.4.0")
   p <- tempfile()
   on.exit(unlink(p), add = TRUE)
   # "a" in R's ASCII save format from before R 1.4.0 (magic 1976): one symbol, three nodes
