@@ -530,7 +530,7 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
   bag.build(bag_df, "'bag'");
 
   // A plain list must keep its class names too.
-  Rcpp::List tfidf = (Rcpp::List) data["tfidf"];
+  Rcpp::List tfidf = data["tfidf"];
   CharacterVector words = word_column(tfidf["words"]);
   const SEXP* wptr = RCPP_STRING_PTR(words);
   R_xlen_t n_words = words.size();
