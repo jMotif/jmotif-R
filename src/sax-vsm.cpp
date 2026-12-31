@@ -313,6 +313,155 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
   return df;
 }
 
+static const uint64_t EXACT_DOUBLE_INT_MAX = (uint64_t) 1 << 53;
+
+// 64-bit hash of a word, eight bytes at a time; the multipliers are those of splitmix64.
+// It has no seed: only the order of the slots depends on it, and no result depends on that.
+static inline uint64_t hash_bytes(const char* p, size_t len) {
+  uint64_t h = 0x9e3779b97f4a7c15ULL ^ (uint64_t) len;
+  while (len > 0) {
+    uint64_t v = 0;
+    if (len >= 8) {
+      std::memcpy(&v, p, 8);
+      p += 8;
+      len -= 8;
+    } else {
+      for (size_t i = 0; i < len; i++) v = (v << 8) | (unsigned char) p[i];
+      len = 0;
+    }
+    h ^= v;
+    h *= 0xbf58476d1ce4e5b9ULL;
+    h ^= h >> 31;
+  }
+  h *= 0x94d049bb133111ebULL;
+  h ^= h >> 31;
+  return h;
+}
+
+// The query bag as a hash table: a lookup per model word is most of cosine_sim's time.
+// A key is a word's bytes (CHAR up to the first NUL): R strings with equal bytes are one word.
+// Slot::ptr points into the bag's strings, kept alive by words; null marks an empty slot
+// (CHAR is never null, also for ""). The table has at least two slots per bag row, so it
+// never fills or grows. Slot::row is the 1-based model row that matched, 0 for none.
+// Slot::hash is 32 bits of the word's hash; comparing it first spares a string compare
+// at nearly every occupied slot a lookup passes.
+struct ByteBag {
+  struct Slot {
+    const char* ptr = nullptr;
+    R_xlen_t row = 0;
+    int count = 0;
+    uint32_t hash = 0;
+  };
+  Rcpp::CharacterVector words;
+  std::vector<Slot> slots;
+  size_t mask = 0;
+  uint64_t total_sq = 0;
+  bool exact_norm = true;
+
+  // The slot that holds p, or the empty slot where p belongs; insert claims an empty one.
+  Slot& locate(const char* p, bool insert = false) {
+    uint64_t h64 = hash_bytes(p, std::strlen(p));
+    uint32_t h32 = (uint32_t) (h64 ^ (h64 >> 32));
+    size_t idx = (size_t) h64 & mask;
+    while (slots[idx].ptr != nullptr) {
+      if (slots[idx].hash == h32 && std::strcmp(slots[idx].ptr, p) == 0) break;
+      idx = (idx + 1) & mask;
+    }
+    if (insert && slots[idx].ptr == nullptr) {
+      slots[idx].ptr = p;
+      slots[idx].hash = h32;
+    }
+    return slots[idx];
+  }
+
+  void add(SEXP s, double c, const std::string& where) {
+    const char* p = CHAR(s);
+    Slot& slot = locate(p, true);
+    if (c > INT_MAX - slot.count) {
+      stop("the total for word \"" + std::string(p) + "\" in " + where +
+           " must be at most " + std::to_string(INT_MAX));
+    }
+    int old_c = slot.count;
+    int new_c = old_c + (int) c;
+    slot.count = new_c;
+    if (exact_norm) {
+      uint64_t delta = (uint64_t) new_c * (uint64_t) new_c -
+                       (uint64_t) old_c * (uint64_t) old_c;
+      if (delta > EXACT_DOUBLE_INT_MAX - total_sq) exact_norm = false;
+      else total_sq += delta;
+    }
+  }
+
+  void build(DataFrame df, const std::string& where) {
+    SEXP ws = df["words"];
+    if (!Rf_isString(ws)) {
+      throw Rcpp::not_compatible("Expecting a string vector: [type=%s; required=STRSXP].",
+                                 Rf_type2char(TYPEOF(ws)));
+    }
+    words = Rcpp::CharacterVector(ws);
+    const SEXP* wptr = RCPP_STRING_PTR(words);
+    R_xlen_t n = words.size();
+    std::vector<double> counts = Rcpp::as<std::vector<double> >(df["counts"]);
+    if ((R_xlen_t) counts.size() != n) {
+      stop("the words and counts in " + where + " must have the same length");
+    }
+    size_t cap = 16;
+    while (cap < (size_t) n * 2) cap <<= 1;
+    slots.assign(cap, Slot());
+    mask = cap - 1;
+    for (R_xlen_t i = 0; i < n; i++) {
+      double c = counts[i];
+      if (!(std::isfinite(c) && c == std::floor(c) && c >= 0)) {
+        stop("the counts in " + where + " must be whole numbers >= 0, got " +
+             _format_double(c));
+      }
+      add(wptr[i], c, where);
+    }
+  }
+
+  // Writes the bag's count of each model word to wc (zeroed by the caller), stops at a
+  // model word met twice, and returns the squared query norm. Up to 2^53 the norm is the
+  // integer sum from build(): every partial sum is exact in a double, so order does not
+  // matter. Above it the sum is in doubles and its last bits depend on the order, which is
+  // part of the result: matched words in model row order, then the rest in strcmp order.
+  // Call once: it marks the matched slots.
+  double fill_counts(const SEXP* wptr, R_xlen_t n_words, double* wc) {
+    double norm_a_squared = exact_norm ? (double) total_sq : 0.0;
+    for (R_xlen_t i = 0; i < n_words; i++) {
+      Slot& slot = locate(CHAR(wptr[i]));
+      if (slot.ptr != nullptr) {
+        if (slot.row > 0) {
+          stop("the TF-IDF model holds word \"" + std::string(slot.ptr) +
+               "\" in rows " + std::to_string(slot.row) + " and " +
+               std::to_string(i + 1) + "; model words must be unique");
+        }
+        slot.row = i + 1;
+        double a = (double) slot.count;
+        wc[i] = a;
+        if (!exact_norm) {
+          double aa = a * a;
+          norm_a_squared = norm_a_squared + aa;
+        }
+      }
+    }
+    if (!exact_norm) {
+      std::vector<const Slot*> rest;
+      for (const auto& slot : slots) {
+        if (slot.ptr != nullptr && slot.row == 0) rest.push_back(&slot);
+      }
+      std::sort(rest.begin(), rest.end(), [](const Slot* a, const Slot* b) {
+        return std::strcmp(a->ptr, b->ptr) < 0;
+      });
+      for (const Slot* slot : rest) {
+        double a = (double) slot->count;
+        double aa = a * a;
+        norm_a_squared = norm_a_squared + aa;
+      }
+    }
+    return norm_a_squared;
+  }
+};
+
 //' Computes the cosine similarity between a bag of words and a set of TF-IDF weight vectors.
 //'
 //' @param data the list containing a word-bag and the TF-IDF object. The bag must
@@ -344,7 +493,8 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
 Rcpp::DataFrame cosine_sim(Rcpp::List data) {
 
   DataFrame bag_df = (Rcpp::DataFrame) data["bag"];
-  auto bag = read_bag(bag_df, "'bag'");
+  ByteBag bag;
+  bag.build(bag_df, "'bag'");
 
   // A plain list must keep its class names too.
   Rcpp::List tfidf = (Rcpp::List) data["tfidf"];
@@ -391,49 +541,9 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
   }
   std::vector<std::string> tfidf_classes = Rcpp::as< std::vector<std::string> > (tfidf.names());
 
-  // Sum in model row order to preserve rounding, then add the remaining
-  // words, which contribute to the norm but not the dot product.
-  NumericVector wordbag_counts(n_words);
-  double norm_a_squared = 0;
-  // The bag is a std::map: its keys come in byte order, which is the order of strcmp,
-  // since no key holds a NUL. bags_to_tfidf writes the model's words in that order. While
-  // the model's words do not decrease, step through the bag beside them; from the first
-  // word out of order, search the bag for each word. A matched entry is not stepped over,
-  // so a repeated word meets it again and stops below.
-  auto it = bag.begin();
-  bool ordered = true;
-  for (R_xlen_t i = 0; i < n_words; i++) {
-    const char* key = CHAR(wptr[i]);
-    if (ordered && i > 0 && std::strcmp(CHAR(wptr[i - 1]), key) > 0) {
-      ordered = false;
-    }
-    if (ordered) {
-      while (it != bag.end() && std::strcmp(it->first.c_str(), key) < 0) {
-        ++it;
-      }
-    } else {
-      it = bag.find(key);
-    }
-    if (it != bag.end() && std::strcmp(it->first.c_str(), key) == 0) {
-      if (it->second.row > 0) {
-        stop("the TF-IDF model holds word \"" + it->first + "\" in rows " +
-             std::to_string(it->second.row) + " and " + std::to_string(i + 1) +
-             "; model words must be unique");
-      }
-      it->second.row = i + 1;
-      double a = it->second.count;
-      wordbag_counts[i] = a;
-      double aa = a * a;
-      norm_a_squared = norm_a_squared + aa;
-    }
-  }
-  for (const auto& entry : bag) {
-    if (entry.second.row == 0) {
-      double a = entry.second.count;
-      double aa = a * a;
-      norm_a_squared = norm_a_squared + aa;
-    }
-  }
+  std::vector<double> wordbag_counts((size_t) n_words, 0.0);
+  double* wc = wordbag_counts.data();
+  double norm_a_squared = bag.fill_counts(wptr, n_words, wc);
   double norm_a = sqrt(norm_a_squared);
 
   // computing cosines
@@ -445,19 +555,34 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
     class_names[i-1] = e_key;
 
     NumericVector tfidf_values = tfidf[i];
-    if (tfidf_values.size() != wordbag_counts.size()) {
+    if (tfidf_values.size() != n_words) {
       stop("the TF-IDF column \"" + e_key + "\" must have the same length as words");
     }
+    const double* tv = tfidf_values.begin();
     double norm_b_squared = 0;
     double sum_a_dot_b = 0;
-    for(int j=0;j<wordbag_counts.size();j++){
-      double a = (double) wordbag_counts[j];
-      double b = tfidf_values[j];
+    for (R_xlen_t j = 0; j < n_words; j++) {
+      double a = wc[j];
+      double b = tv[j];
       // Products in their own statements, so clang does not fuse them into an FMA (see jmotif.h).
       double ab = a * b;
       double bb = b * b;
       sum_a_dot_b = sum_a_dot_b + ab;
       norm_b_squared = norm_b_squared + bb;
+    }
+    if (std::isnan(sum_a_dot_b) || std::isnan(norm_b_squared)) {
+      // A NaN or NA weight makes the sums NaN. Which of the two returns is the payload of the
+      // last NaN product in row order; the loop above leaves that to the compiler. Sum by rule.
+      sum_a_dot_b = 0;
+      norm_b_squared = 0;
+      for (R_xlen_t j = 0; j < n_words; j++) {
+        double a = wc[j];
+        double b = tv[j];
+        double ab = a * b;
+        double bb = b * b;
+        sum_a_dot_b = std::isnan(ab) ? ab : (sum_a_dot_b + ab);
+        norm_b_squared = std::isnan(bb) ? bb : (norm_b_squared + bb);
+      }
     }
     double norm_b = sqrt(norm_b_squared);
     if (norm_a == 0.0 || norm_b == 0.0) {
@@ -467,11 +592,16 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
     }
   }
 
-  // make results
-  return Rcpp::DataFrame::create(
+  // DataFrame::create calls R's as.data.frame, half the time of a call on a small model.
+  // Set what it sets: the class, and row.names c(NA, -n), or integer(0) for no rows.
+  Rcpp::List res = Rcpp::List::create(
     Named("classes") = class_names,
-    Named("cosines") = cosines,
-    Named("stringsAsFactors") = false
+    Named("cosines") = cosines
   );
+  res.attr("class") = "data.frame";
+  res.attr("row.names") = class_names.empty()
+    ? IntegerVector(0)
+    : IntegerVector::create(NA_INTEGER, -(int) class_names.size());
+  return Rcpp::DataFrame(res);
 
 }
