@@ -29,6 +29,10 @@ test_that("training and query bags require matching columns and valid totals", {
     for (n in c(10, .Machine$integer.max - 1)) {
       expect_identical(use(dup(n)), use(data.frame(words = c("a", "c"), counts = c(n + 1, 1))))
     }
+    expect_error(use(data.frame(words = factor("a"), counts = 1)),
+                 "Expecting a string vector: [type=integer; required=STRSXP].", fixed = TRUE)
+    expect_error(use(frame(1:2, c(1, 1))),
+                 "Expecting a string vector: [type=integer; required=STRSXP].", fixed = TRUE)
   }
   for (n in list(1, 1:3)) {
     bad <- structure(list(words = c("a", "c"), one = n), class = "data.frame", row.names = 1L)
