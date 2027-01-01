@@ -60,16 +60,17 @@ min_dist <- function(str1, str2, alphabet_size, compression_ratio = 1) {
   if (length(str1) != length(str2)) {
     stop("error: the strings must have equal length")
   } else {
-    if (any(letters_to_idx(str1) > alphabet_size) ||
-          any(letters_to_idx(str2) > alphabet_size) ||
-          any(letters_to_idx(str1) < 1) ||
-          any(letters_to_idx(str2) < 1)) {
+    # str2 is converted only when str1 is in range, so an error in str1 comes first
+    i1 <- letters_to_idx(str1)
+    if (any(i1 > alphabet_size) ||
+          any((i2 <- letters_to_idx(str2)) > alphabet_size) ||
+          any(i1 < 1) || any(i2 < 1)) {
       stop("error: some symbol(s) in the string(s) exceed(s) the alphabet size!")
     } else {
       # the lookup table already holds squared distances
       dist_table <- sax_distance_matrix(alphabet_size)
       sqrt(compression_ratio *
-             sum(dist_table[cbind(letters_to_idx(str1), letters_to_idx(str2))]))
+             sum(dist_table[cbind(i1, i2)]))
     }
   }
 }
