@@ -189,8 +189,8 @@ static double _normalized_distance(int start1, int end1, int start2, int end2,
                                       span_cache->get(start2, end2, len, scratch2));
 }
 
-static rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_size,
-      std::unordered_map<int, rule_record> *grammar, std::vector<int> *indexes,
+static rra_discord_record find_best_rra_discord(int w_size,
+      const std::unordered_map<int, rule_record>& grammar,
       std::vector<rule_interval> *intervals,
       std::unordered_set<int> *global_visited_positions,
       const std::vector<std::vector<double>>* znorm_windows,
@@ -199,8 +199,7 @@ static rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_s
 
   int distance_calls_counter = 0;
 
-  // One entry per candidate interval index (not ts length — grammar intervals
-  // can outnumber series points and the old ts->size() buffer overflowed here).
+  // One entry per candidate interval: grammar intervals can outnumber series points.
   std::vector<int> visit_array(intervals->size(), -1);
 
   // init variables
@@ -242,31 +241,24 @@ static rra_discord_record find_best_rra_discord(std::vector<double> *ts, int w_s
     // by default, we engage the random search
     bool do_random_search = true;
 
-    // Same-rule occurrences come first. They are token-index pairs mapped to
-    // series positions through indexes. A zero-coverage run (rule_id -1) has
-    // no other occurrence: as in GrammarViz, where each run is its own rule,
-    // its only occurrence is itself, so it goes straight to the random phase,
-    // which compares series intervals directly.
-    std::vector<std::pair<int, int>> this_rule_occurrences;
+    // Compare the other spans of this rule first. An uncovered run has no peers.
     if (c_interval.rule_id >= 0) {
-      this_rule_occurrences = grammar->at(c_interval.rule_id).rule_intervals;
-    }
-
-    for(auto it=this_rule_occurrences.begin(); it !=this_rule_occurrences.end(); ++it) {
-      int start = indexes->at(it->first);
-      int end = token_run_end(*indexes, it->second, ts->size(), w_size);
-      if ((start < markStart || start >= markEnd) && compared.emplace(start, end).second) {
-        distance_calls_counter++;
-        double dist = _normalized_distance(c_interval.start, c_interval.end,
-                                          start, end,
-                                          w_size, znorm_windows, span_cache);
-        // keep track of best so far distance
-        if (dist < nn_distance) {
-          nn_distance = dist;
-        }
-        if (dist < bestSoFarDistance) {
-          do_random_search = false;
-          break;
+      for (const auto& span : grammar.at(c_interval.rule_id).spans) {
+        int start = span.first;
+        int end = span.second;
+        if ((start < markStart || start >= markEnd) && compared.emplace(start, end).second) {
+          distance_calls_counter++;
+          double dist = _normalized_distance(c_interval.start, c_interval.end,
+                                            start, end,
+                                            w_size, znorm_windows, span_cache);
+          // keep track of best so far distance
+          if (dist < nn_distance) {
+            nn_distance = dist;
+          }
+          if (dist < bestSoFarDistance) {
+            do_random_search = false;
+            break;
+          }
         }
       }
     }
@@ -500,6 +492,87 @@ Rcpp::DataFrame rra_zero_runs(std::vector<int> coverage, int paa_size, int w_siz
   return Rcpp::DataFrame::create(Named("start") = start, Named("end") = end);
 }
 
+// Both callers check the window first so RRA can check discords_num next.
+// Return the imputed series in ts for RRA's distance calculations.
+static std::unordered_map<int, rule_record> series_grammar(
+    NumericVector series, int w_size, int paa_size, int a_size, CharacterVector nr_strategy,
+    double n_threshold, grammar_arg grammar, std::vector<double>& ts) {
+  _check_threshold(n_threshold, "n_threshold");
+  _check_nr_strategy(nr_strategy);
+  ts = _interpolate_nan(Rcpp::as<std::vector<double>>(series), "'series'");
+  _check_grammar(grammar.value);
+
+  const auto sax = _sax_via_window(ts, w_size, paa_size, a_size,
+                                  Rcpp::as<std::string>(nr_strategy), n_threshold);
+  std::vector<int> indexes;
+  indexes.reserve(sax.size());
+  for (const auto& word : sax) {
+    indexes.push_back(word.first);
+  }
+  std::sort(indexes.begin(), indexes.end());
+  std::string words;
+  for (int start : indexes) {
+    words.append(sax.at(start)).append(" ");
+  }
+  words.pop_back();
+
+  const bool sequitur = Rcpp::as<std::string>(grammar.value) == "sequitur";
+  auto rules = sequitur ? _str_to_sequitur_grammar(words) : _str_to_repair_grammar(words);
+  for (auto& entry : rules) {
+    rule_record& rule = entry.second;
+    if (rule.rule_id == 0) continue;
+    // An occurrence's last token is its first plus the spaces in the expansion,
+    // as in _rules_to_list.
+    int offset = _count_spaces(&rule.expanded_rule_string);
+    rule.spans.reserve(rule.rule_occurrences.size());
+    for (int t : rule.rule_occurrences) {
+      rule.spans.emplace_back(indexes[t], token_run_end(indexes, t + offset, ts.size(), w_size));
+    }
+  }
+  return rules;
+}
+
+//' Find recurring patterns in a time series with RePair or Sequitur
+//'
+//' Builds a grammar from the words of \code{\link{sax_via_window}} in time order.
+//' Each occurrence of a rule spans the series from the start of its first window
+//' through the last window represented by its last word. Under "exact" or
+//' "mindist", that window starts one point before the next word's window, or
+//' is the final window of the series if there is no next word.
+//'
+//' @inheritParams find_discords_rra
+//' @param grammar the grammar to build: "repair" (the default) or "sequitur", one string
+//'   in lower case. Any other value is an error.
+//' @return The list of rules from \code{\link{str_to_repair_grammar}} or
+//'   \code{\link{str_to_sequitur_grammar}}, including R0. The token intervals
+//'   are 0-based with both ends included. Each rule also has integer vectors
+//'   \code{span_starts} and \code{span_ends}. For every rule other than R0 they hold
+//'   one value per element of \code{rule_interval_starts} and in its order: 0-based
+//'   series positions with the end excluded, as in \code{\link{find_discords_rra}},
+//'   so occurrence i is \code{series[(span_starts[i] + 1):span_ends[i]]}. R0, whose
+//'   \code{rule_interval_starts} is -1, has \code{integer(0)} in both.
+//'   The runs that no rule covers, which \code{find_discords_rra} reports with
+//'   \code{rule_id} -1, are not in the list.
+//' @useDynLib jmotif
+//' @export
+//' @examples
+//' rules <- series_to_grammar(ecg0606, 100, 4, 4, "exact")
+//' counts <- vapply(rules, function(r) length(r$span_starts), integer(1))
+//' names(counts) <- vapply(rules, function(r) r$rule_name, character(1))
+//' head(sort(counts, decreasing = TRUE))
+//' top <- rules[[which.max(counts)]]
+//' plot(ecg0606[(top$span_starts[1] + 1):top$span_ends[1]], type = "l")
+// [[Rcpp::export]]
+Rcpp::List series_to_grammar(NumericVector series, int w_size, int paa_size,
+  int a_size, CharacterVector nr_strategy, double n_threshold = 0.01,
+  grammar_arg grammar = "repair") {
+  _check_window_sax(series.length(), w_size, paa_size, a_size);
+  std::vector<double> ts;
+  auto rules = series_grammar(series, w_size, paa_size, a_size, nr_strategy,
+                              n_threshold, grammar, ts);
+  return _rules_to_list(rules, true);
+}
+
 //' Finds a discord with RRA (Rare Rule Anomaly) algorithm.
 //' Usually works the best with higher than that for HOT-SAX sizes of discretization parameters
 //' (i.e., PAA and Alphabet sizes).
@@ -580,72 +653,27 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   }
   _check_window_sax(series.length(), w_size, paa_size, a_size);
   _check_discords_num(discords_num);
-  _check_threshold(n_threshold, "n_threshold");
-  _check_nr_strategy(nr_strategy);
-
-  std::vector<double> ts = _interpolate_nan(Rcpp::as<std::vector<double>>(series), "'series'");
-  // last: _interpolate_nan above stops on a bad series
-  _check_grammar(grammar.value);
-
-  std::unordered_map<int, std::string> sax_map = _sax_via_window(
-    ts, w_size, paa_size, a_size, Rcpp::as<std::string>(nr_strategy), n_threshold);
-
-  // sax_map maps time-series positions to corresponding SAX words
-  // to compose the string we need to order keys
-  //
-  std::vector<int> indexes(sax_map.size());
-  int i=0;
-  for(auto it = sax_map.begin(); it != sax_map.end(); ++it) {
-    indexes[i] = it->first;
-    i++;
-  }
-  sort( indexes.begin(), indexes.end() );
-
-  // now compose the string
-  //
-  std::string sax_str;
-  for(unsigned i=0; i<indexes.size(); i++){
-    sax_str.append(sax_map[ indexes[i] ]).append(" ");
-  }
-  sax_str.erase( sax_str.end()-1 );
-
-  // grammar
-  //
-  const bool sequitur = Rcpp::as<std::string>(grammar.value) == "sequitur";
-  std::unordered_map<int, rule_record> grammar_rules =
-    sequitur ? _str_to_sequitur_grammar(sax_str) : _str_to_repair_grammar(sax_str);
+  std::vector<double> ts;
+  auto grammar_rules = series_grammar(series, w_size, paa_size, a_size, nr_strategy,
+                                      n_threshold, grammar, ts);
 
   // making intervals and ranking by the rule use
   // meanwhile build the coverage curve
   //
   std::vector<rule_interval> intervals;
   std::vector<int> coverage_array(ts.size(), 0);
-  // rules in ascending id, as Java GrammarViz iterates them: grammar_rules is a
-  // std::unordered_map, whose iteration order differs between standard libraries and
-  // used to set the order of equally frequent candidates (and of exactly tied discords)
-  std::vector<int> grammar_ids;
-  grammar_ids.reserve(grammar_rules.size());
-  for (const auto& kv : grammar_rules) {
-    grammar_ids.push_back(kv.first);
-  }
-  std::sort(grammar_ids.begin(), grammar_ids.end());
-  for (int grammar_id : grammar_ids) {
-    auto it = grammar_rules.find(grammar_id);
-    if(0 == it->first){
-      continue; // skip R0
-    }
-    for(auto rit = it->second.rule_intervals.begin(); rit != it->second.rule_intervals.end(); ++rit) {
-      int t_start = rit->first;
-      int t_end = rit->second;
-      // start and end here is for the string tokens, not for time series points
-      //
-      int start = indexes[t_start];
-      int end = token_run_end(indexes, t_end, ts.size(), w_size);
+  // As in _rules_to_list, rule ids are consecutive. Visit them in ascending
+  // order to break frequency ties as GrammarViz does, skipping R0.
+  for (int id = 1; id < (int) grammar_rules.size(); ++id) {
+    const auto& spans = grammar_rules.at(id).spans;
+    for (const auto& span : spans) {
+      int start = span.first;
+      int end = span.second;
       for(int i=start; i<end; ++i){ // rule coverage
         coverage_array[i] = coverage_array[i] + 1;
       }
       rule_interval rr;
-      rr.rule_id = it->first;
+      rr.rule_id = id;
       rr.start = start;
       rr.end = end;
       // Sort key set at construction (mirrors GrammarViz Java
@@ -653,7 +681,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
       // GrammarVizAnomaly.java:740): RULE FREQUENCY -- the number of
       // occurrences of this interval's grammar rule, NOT per-point coverage.
       // A rule seen once is, by construction, the most anomalous pattern.
-      rr.cover = (double) it->second.rule_intervals.size();
+      rr.cover = (double) spans.size();
       intervals.push_back(rr);
     }
   }
@@ -751,8 +779,8 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
 
   while((int) discords.size() < discords_num){
 
-    rra_discord_record d = find_best_rra_discord(&ts, w_size, &grammar_rules,
-                              &indexes, &intervals, &global_visited_positions,
+    rra_discord_record d = find_best_rra_discord(w_size, grammar_rules,
+                              &intervals, &global_visited_positions,
                               &znorm_windows, &eligible, seed, &span_cache);
 
     // no candidate left (-1), or the best one has a copy elsewhere up to round-off

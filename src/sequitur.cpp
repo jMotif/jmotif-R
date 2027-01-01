@@ -240,14 +240,10 @@ public:
         // R0 as _str_to_repair_grammar reports it
         rec.expanded_rule_string = str + " ";
         rec.rule_occurrences.push_back(-1);
-        rec.rule_intervals.push_back(std::make_pair(0, (int) tokens.size()));
       } else {
         for (int j = 0; j < length[r]; ++j) {
           rec.expanded_rule_string += j > 0 ? " " : "";
           rec.expanded_rule_string += names[tokens[occurrences[r][0] + j]];
-        }
-        for (int o : occurrences[r]) {
-          rec.rule_intervals.push_back(std::make_pair(o, o + length[r] - 1));
         }
         rec.rule_occurrences = std::move(occurrences[r]);
       }

@@ -97,6 +97,9 @@
   jmotif-gi, a grammar can contain the same digram twice (see the README), and a
   token that contains `R`, `$` or a backslash, or is an integer of 100000 or more,
   is an error.
+* `series_to_grammar()` builds a RePair or Sequitur grammar from a time series.
+  Each rule gives both its SAX token intervals and the spans in series points
+  that `find_discords_rra()` uses. R0 has no spans.
 * `find_discords_rra()` has a new last argument `grammar`: `"repair"`, the default,
   or `"sequitur"`, which is what GrammarViz uses by default. With `"sequitur"` the
   discords are GrammarViz's for the same settings. With `"repair"` the results are

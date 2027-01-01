@@ -293,7 +293,8 @@ public:
   std::string rule_string;
   std::string expanded_rule_string;
   std::vector<int> rule_occurrences;
-  std::vector<std::pair<int, int>> rule_intervals;
+  // [start, end) in series points, in occurrence order. Empty for R0 and string inputs.
+  std::vector<std::pair<int, int>> spans;
   rule_record() {
     rule_id = -1;
   }
@@ -312,10 +313,11 @@ std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s);
 Rcpp::List str_to_repair_grammar(CharacterVector str);
 std::unordered_map<int, rule_record> _str_to_sequitur_grammar(std::string s);
 Rcpp::List str_to_sequitur_grammar(CharacterVector str);
-// the list that str_to_repair_grammar and str_to_sequitur_grammar return
-Rcpp::List _rules_to_list(std::unordered_map<int, rule_record>& rules);
+// the list that str_to_repair_grammar and str_to_sequitur_grammar return; with spans,
+// the list that series_to_grammar returns
+Rcpp::List _rules_to_list(std::unordered_map<int, rule_record>& rules, bool spans = false);
 
-// The `grammar` argument of find_discords_rra as the caller gave it. A CharacterVector
+// The `grammar` argument as the caller gave it. A CharacterVector
 // arrives coerced: a factor or a symbol as a string, NULL or a list as an Rcpp error that
 // does not name the argument.
 struct grammar_arg {
@@ -324,6 +326,8 @@ struct grammar_arg {
   grammar_arg(const char* s) : value(Rcpp::wrap(s)) {}  // the C++ default
 };
 
+Rcpp::List series_to_grammar(NumericVector series, int w_size, int paa_size,
+  int a_size, CharacterVector nr_strategy, double n_threshold, grammar_arg grammar);
 Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size,
   int a_size, CharacterVector nr_strategy, double n_threshold, int discords_num,
   int seed, double span_cache_mb, grammar_arg grammar);

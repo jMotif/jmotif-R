@@ -290,7 +290,6 @@ std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s) {
   rec0.rule_string = ss.str();
   rec0.expanded_rule_string = s;
   rec0.rule_occurrences.push_back(-1);
-  rec0.rule_intervals.push_back(std::make_pair(0, str_length));
   res.emplace(0, rec0);
 
   // the rest of the grammar
@@ -302,11 +301,6 @@ std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s) {
     rr.rule_string = it->second->first->to_string() + " " + it->second->second->to_string();
     rr.expanded_rule_string = it->second->expanded_rule_string;
     rr.rule_occurrences = it->second->occurrences;
-    for(std::vector<int>::iterator oi = rr.rule_occurrences.begin();
-        oi != rr.rule_occurrences.end(); ++oi) {
-      rr.rule_intervals.push_back(std::make_pair(*oi,
-          *oi + _count_spaces(&rr.expanded_rule_string)));
-    }
     res.emplace(it->first, rr);
   }
 
@@ -314,12 +308,17 @@ std::unordered_map<int, rule_record> _str_to_repair_grammar(std::string s) {
 }
 
 // A grammar as the list that str_to_repair_grammar and str_to_sequitur_grammar return: one
-// element per rule, in ascending rule id.
-Rcpp::List _rules_to_list(std::unordered_map<int, rule_record>& rules) {
+// element per rule, in ascending rule id. With spans, each rule also has span_starts and
+// span_ends, as series_to_grammar returns them.
+Rcpp::List _rules_to_list(std::unordered_map<int, rule_record>& rules, bool spans) {
 
   // one names vector serves every rule
   Rcpp::CharacterVector names = Rcpp::CharacterVector::create("rule_name", "rule_string",
     "expanded_rule_string", "rule_interval_starts", "rule_interval_ends");
+  if (spans) {
+    names.push_back("span_starts");
+    names.push_back("span_ends");
+  }
   Rcpp::List res(rules.size());
 
   for(unsigned i = 0; i < rules.size(); ++i) {
@@ -331,12 +330,21 @@ Rcpp::List _rules_to_list(std::unordered_map<int, rule_record>& rules) {
     Rcpp::NumericVector rule_interval_ends =
       rule_interval_starts + _count_spaces(&rr.expanded_rule_string);
 
-    Rcpp::List rule(5);
+    Rcpp::List rule(names.size());
     rule[0] = "R" + std::to_string(rr.rule_id);
     rule[1] = rr.rule_string;
     rule[2] = rr.expanded_rule_string;
     rule[3] = rule_interval_starts;
     rule[4] = rule_interval_ends;
+    if (spans) {
+      Rcpp::IntegerVector starts(rr.spans.size()), ends(rr.spans.size());
+      for (size_t j = 0; j < rr.spans.size(); ++j) {
+        starts[j] = rr.spans[j].first;
+        ends[j] = rr.spans[j].second;
+      }
+      rule[5] = starts;
+      rule[6] = ends;
+    }
     rule.names() = names;
     res[i] = rule;
 
