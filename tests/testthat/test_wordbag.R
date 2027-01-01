@@ -57,3 +57,12 @@ test_that("test wordbag with mindist strategy", {
                wb2[wb2$words == "bbb", ]$counts)
 
 })
+
+test_that("bags and models keep automatic row names", {
+  empty <- manyseries_to_wordbag(matrix(numeric(0), 0, 100), 20, 3, 3, "none", 0.01)
+  expect_identical(.row_names_info(empty, 0L), integer(0))
+  model <- bags_to_tfidf(list(one = data.frame(words = "abc", counts = 1L), two = empty))
+  expect_identical(.row_names_info(model, 0L), c(NA_integer_, -1L))
+  bag <- series_to_wordbag(ecg0606[1:100], 20, 3, 3, "none", 0.01)
+  expect_identical(.row_names_info(bag, 0L), c(NA_integer_, -10L))
+})

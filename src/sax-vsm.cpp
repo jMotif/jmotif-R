@@ -1,6 +1,14 @@
 #include <jmotif.h>
 #include <cstring>
 
+// A data frame of n rows from finished, named columns, without calling as.data.frame(). It
+// gets what data.frame() sets: the class, and row.names c(NA, -n), or integer(0) for no rows.
+static DataFrame finish_frame(List columns, int n) {
+  columns.attr("class") = "data.frame";
+  columns.attr("row.names") = n == 0 ? IntegerVector(0) : IntegerVector::create(NA_INTEGER, -n);
+  return DataFrame(columns);
+}
+
 //' Converts a single time series into a bag of words.
 //'
 //' @param ts the timeseries.
@@ -56,9 +64,7 @@ Rcpp::DataFrame series_to_wordbag(
     v.push_back(it->second);
   }
 
-  return Rcpp::DataFrame::create( Named("words")= k,
-                                  Named("counts") = v,
-                                  Named("stringsAsFactors") = false);
+  return finish_frame(List::create(Named("words") = k, Named("counts") = v), k.size());
 
 }
 
@@ -126,9 +132,7 @@ Rcpp::DataFrame manyseries_to_wordbag(
     v.push_back(it->second);
   }
 
-  return Rcpp::DataFrame::create( Named("words")= k,
-                                  Named("counts") = v,
-                                  Named("stringsAsFactors") = false);
+  return finish_frame(List::create(Named("words") = k, Named("counts") = v), k.size());
 
 }
 
@@ -338,12 +342,8 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
 
   tfidf.clear();
 
-  // and return the results
-  DataFrame df = Rcpp::DataFrame::create(pre_res, Rcpp::Named("stringsAsFactors")=false);
-
-  // Set names after conversion so data.frame does not make class labels syntactic.
-  df.names() = df_names;
-  return df;
+  pre_res.names() = df_names;
+  return finish_frame(pre_res, non_zero_entries);
 }
 
 static const uint64_t EXACT_DOUBLE_INT_MAX = (uint64_t) 1 << 53;
@@ -588,17 +588,8 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
     }
   }
 
-  // DataFrame::create calls R's as.data.frame, half the time of a call on a small model.
-  // Set what it sets: the class, and row.names c(NA, -n), or integer(0) for no rows.
-  Rcpp::List res = Rcpp::List::create(
-    Named("classes") = class_names,
-    Named("cosines") = cosines
-  );
-  res.attr("class") = "data.frame";
-  res.attr("row.names") = class_names.empty()
-    ? IntegerVector(0)
-    : IntegerVector::create(NA_INTEGER, -(int) class_names.size());
-  return Rcpp::DataFrame(res);
+  return finish_frame(List::create(Named("classes") = class_names, Named("cosines") = cosines),
+                      class_names.size());
 
 }
 
