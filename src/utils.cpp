@@ -99,8 +99,8 @@ void _check_nr_strategy(CharacterVector nr_strategy) {
                 "'nr_strategy' must be one of \"none\", \"exact\" or \"mindist\"");
 }
 
-// find_discords_rra calls this once, after its other argument checks, with the argument
-// as the caller gave it (grammar_arg).
+// find_discords_rra and series_to_grammar call this once each, through series_grammar(),
+// after their other argument checks, with the argument as the caller gave it (grammar_arg).
 void _check_grammar(SEXP grammar) {
   const std::string must = "'grammar' must be one of \"repair\" or \"sequitur\"";
   // a logical goes on, so that a plain NA is reported as NA

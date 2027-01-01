@@ -684,6 +684,8 @@ The function is a port of the Sequitur of [jmotif-gi](https://github.com/jMotif/
 
 The grammar always expands to the input. As in `str_to_repair_grammar()`, R0 starts at -1 and its expansion ends with a space. Both functions accept the empty string and require a single space between tokens. A leading, trailing or repeated space is an error at the space's 0-based byte position. jmotif-gi 2.2.0 skips such spaces.
 
+To find patterns directly in a series, use `rules <- series_to_grammar(ecg0606, 100, 4, 4, "exact")` for RePair or add `grammar = "sequitur"`. Each rule keeps its token intervals and adds `span_starts` and `span_ends` in series points, in the same order. As in `find_discords_rra()`, a span includes the last window represented by its last word, even under numerosity reduction. Starts are 0-based and ends are exclusive, so for `r <- rules[[2]]` the first occurrence of R1 is `ecg0606[(r$span_starts[1] + 1):r$span_ends[1]]`. R0 has no spans.
+
 ### Rule density curve
 
 SAX makes string algorithms available for pattern mining in time series. Senin et al. [8] showed that grammatical compression helps to find recurrent and anomalous patterns.

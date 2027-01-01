@@ -166,6 +166,40 @@ str_to_repair_grammar <- function(str) {
     .Call('_jmotif_rra_zero_runs', PACKAGE = 'jmotif', coverage, paa_size, w_size)
 }
 
+#' Find recurring patterns in a time series with RePair or Sequitur
+#'
+#' Builds a grammar from the words of \code{\link{sax_via_window}} in time order.
+#' Each occurrence of a rule spans the series from the start of its first window
+#' through the last window represented by its last word. Under "exact" or
+#' "mindist", that window starts one point before the next word's window, or
+#' is the final window of the series if there is no next word.
+#'
+#' @inheritParams find_discords_rra
+#' @param grammar the grammar to build: "repair" (the default) or "sequitur", one string
+#'   in lower case. Any other value is an error.
+#' @return The list of rules from \code{\link{str_to_repair_grammar}} or
+#'   \code{\link{str_to_sequitur_grammar}}, including R0. The token intervals
+#'   are 0-based with both ends included. Each rule also has integer vectors
+#'   \code{span_starts} and \code{span_ends}. For every rule other than R0 they hold
+#'   one value per element of \code{rule_interval_starts} and in its order: 0-based
+#'   series positions with the end excluded, as in \code{\link{find_discords_rra}},
+#'   so occurrence i is \code{series[(span_starts[i] + 1):span_ends[i]]}. R0, whose
+#'   \code{rule_interval_starts} is -1, has \code{integer(0)} in both.
+#'   The runs that no rule covers, which \code{find_discords_rra} reports with
+#'   \code{rule_id} -1, are not in the list.
+#' @useDynLib jmotif
+#' @export
+#' @examples
+#' rules <- series_to_grammar(ecg0606, 100, 4, 4, "exact")
+#' counts <- vapply(rules, function(r) length(r$span_starts), integer(1))
+#' names(counts) <- vapply(rules, function(r) r$rule_name, character(1))
+#' head(sort(counts, decreasing = TRUE))
+#' top <- rules[[which.max(counts)]]
+#' plot(ecg0606[(top$span_starts[1] + 1):top$span_ends[1]], type = "l")
+series_to_grammar <- function(series, w_size, paa_size, a_size, nr_strategy, n_threshold = 0.01, grammar = "repair") {
+    .Call('_jmotif_series_to_grammar', PACKAGE = 'jmotif', series, w_size, paa_size, a_size, nr_strategy, n_threshold, grammar)
+}
+
 #' Finds a discord with RRA (Rare Rule Anomaly) algorithm.
 #' Usually works the best with higher than that for HOT-SAX sizes of discretization parameters
 #' (i.e., PAA and Alphabet sizes).
