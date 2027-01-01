@@ -140,8 +140,8 @@ static discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_si
 //' @examples
 //' discords = find_discords_hotsax(ecg0606, 100, 3, 3, 0.01, 1)
 //' plot(ecg0606, type = "l", col = "cornflowerblue", main = "ECG 0606")
-//' lines(x=c(discords[1,2]:(discords[1,2]+100)),
-//'    y=ecg0606[discords[1,2]:(discords[1,2]+100)], col="red")
+//' lines(x=c((discords[1,2]+1):(discords[1,2]+100)),
+//'    y=ecg0606[(discords[1,2]+1):(discords[1,2]+100)], col="red")
 // [[Rcpp::export]]
 Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
                                       int a_size, double n_threshold, int discords_num,

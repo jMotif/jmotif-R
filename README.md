@@ -597,13 +597,13 @@ discords
 
 The `nn_distance` and `position` values are deterministic. The HOT-SAX `distance_calls` counts depend on its randomized search order: without `seed` they vary from run to run, and `seed = 42` makes them repeat. The order does not depend on the C++ library, so the seeded counts are the same on Linux and macOS. The run times of the two searches are under [Performance](#performance).
 
-The discords are sorted by the nearest neighbor distance, so the best discord is the first one, at 430:
+The discords are sorted by the nearest neighbor distance, so the best discord is the first one, at 430. `position` counts from 0, so the discord is `ecg0606[431:530]`:
 
 ```r
 discords = find_discords_hotsax(ecg0606, 100, 4, 4, 0.01, 5)
 plot(ecg0606, type = "l", col = "cornflowerblue", main = "ECG 0606")
-lines(x=c(discords[1,2]:(discords[1,2]+100)),
-    y=ecg0606[discords[1,2]:(discords[1,2]+100)], col="red")
+lines(x=c((discords[1,2]+1):(discords[1,2]+100)),
+    y=ecg0606[(discords[1,2]+1):(discords[1,2]+100)], col="red")
 ```
 
 ![ECG0606 with the top discord in red](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/ecg0606_discord.png)
@@ -757,7 +757,7 @@ p2
 grid.arrange(p1, p2, ncol=1)
 ```
 
-The code prints the global minimum of the curve, points 1 to 31, and draws the red marker there. The curve is 0 at these points: no rule interval covers the start of the series, and this stretch is not the anomaly. Away from the first and last 100 points, the curve falls to its lowest value, 1, at 41 points between 440 and 482, inside the top HOT-SAX discord (430 to 530).
+The code prints the global minimum of the curve, points 1 to 31, and draws the red marker there. The curve is 0 at these points: no rule interval covers the start of the series, and this stretch is not the anomaly. Away from the first and last 100 points, the curve falls to its lowest value, 1, at 41 points between 440 and 482, inside the top HOT-SAX discord (431 to 530).
 
 The figure below is not the plot this code draws: its title reads (w=100,p=6,a=6), its upper panel shows the anomalous heartbeat in red, and its red marker lies at about 445 to 475.
 
@@ -789,7 +789,7 @@ discords
 # 4       9  1197 1298    101  0.02336558          30861
 ```
 
-RRA compares z-normalized subsequences, as HOT-SAX and the GrammarViz RRA do. On `ecg0606` its top discord spans 431 to 532, the region that HOT-SAX (whose discord starts at 430), saxpy and GrammarViz also report. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance.
+RRA compares z-normalized subsequences, as HOT-SAX and the GrammarViz RRA do. On `ecg0606` its top discord covers points 432 to 532 (`start` 431, `end` 532), the region that HOT-SAX (points 431 to 530), saxpy and GrammarViz also report. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance.
 
 With `grammar = "sequitur"` the candidates come from the [Sequitur grammar](#grammatical-inference-with-sequitur), which GrammarViz uses by default, and `rule_id` is a Sequitur rule number. The discords are GrammarViz's for the same settings:
 

@@ -123,6 +123,9 @@
 * The help page of `euclidean_dist()` no longer says "stops and the NAN is returned"
   under `seq2`; the text belongs to `early_abandoned_dist()` (#82).
 * The README says which saxpy versions hold a rule's own name in `rule_string` (#82).
+* The examples of `find_discords_hotsax()`, `find_discords_brute_force()` and
+  `find_discords_rra()`, and the README's HOT-SAX plot, slice the series from
+  `position + 1` (or `start + 1`); they began one point early.
 
 # jmotif 1.4.0
 

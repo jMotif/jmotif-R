@@ -50,8 +50,8 @@ Usually works the best with lower sizes of discretization parameters: PAA and Al
 \examples{
 discords = find_discords_hotsax(ecg0606, 100, 3, 3, 0.01, 1)
 plot(ecg0606, type = "l", col = "cornflowerblue", main = "ECG 0606")
-lines(x=c(discords[1,2]:(discords[1,2]+100)),
-   y=ecg0606[discords[1,2]:(discords[1,2]+100)], col="red")
+lines(x=c((discords[1,2]+1):(discords[1,2]+100)),
+   y=ecg0606[(discords[1,2]+1):(discords[1,2]+100)], col="red")
 }
 \references{
 Keogh, E., Lin, J., Fu, A.,
