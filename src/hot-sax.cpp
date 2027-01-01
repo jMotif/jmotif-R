@@ -158,6 +158,7 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
   std::map<int, std::string> idx2word;
   std::unordered_map<std::string, std::vector<int> > word2indexes;
 
+  const auto cuts = _alphabet_to_cuts(a_size);
   for (unsigned i = 0; i <= series.size() - w_size; i++) {
 
     std::vector<double>::const_iterator first = series.begin() + i;
@@ -166,7 +167,7 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
 
     sub_section = _znorm(sub_section, n_threshold);
     sub_section = _paa2(sub_section, paa_size);
-    std::string curr_str = _series_to_string(sub_section, a_size);
+    std::string curr_str = _series_to_string(sub_section, cuts);
 
     idx2word.insert(std::make_pair(i, curr_str));
     if (word2indexes.find(curr_str) == word2indexes.end()){

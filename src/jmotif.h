@@ -365,7 +365,8 @@ void _check_finite(const std::vector<double>& ts, const std::string& where = "")
 std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::string& label,
                                      const std::string& where = "");
 //
-std::string _series_to_string(std::vector<double> ts, int a_size);
+std::string _series_to_string(const std::vector<double>& ts,
+                              const std::vector<double>& cuts);
 bool _is_equal_mindist(std::string a, std::string b);
 //
 std::unordered_map<int, std::string> _sax_via_window(
