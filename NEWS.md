@@ -13,7 +13,7 @@
   `max(2, paa_size)` points long and shorter than `w_size`: the discord at that run
   disappears, or another candidate wins because its nearest neighbor was the run.
   On `ecg0606` with w 100, p 8, a 8 and "none", the top discord moves from the first
-  31 points to 378-479 (#75).
+  31 points to points 379 to 479 (`start` 378, `end` 479) (#75).
 * With either change, the `nn_distance` and `distance_calls` of the remaining
   discords can change, and RRA can return fewer discords or none. RRA reports a rule
   interval only if an interval of its length starts outside its exclusion zone; under
@@ -118,6 +118,25 @@
   package with `LinkingTo: jmotif` could use the constants and inline code of the
   header and can no longer; the functions it declared never linked from outside.
   The header now declares only what `src/` defines (#78).
+
+## Performance
+
+These changes alter no result.
+
+* `find_discords_hotsax()` and `find_discords_brute_force()` build one visit order
+  per search; they built one for each candidate. On `ecg0606` (window 100, PAA
+  size 3, alphabet size 3) HOT-SAX finds three discords in 16 ms, down from 56 ms.
+  On a series of 50,000 points (PAA size 4, alphabet size 4) it finds one in
+  0.11 s, down from 6.1 s. Brute force is about a fifth faster (#94).
+* `series_to_wordbag()`, `manyseries_to_wordbag()` and `bags_to_tfidf()` build
+  their data frames without R's `as.data.frame()`, and `bags_to_tfidf()` makes
+  fewer copies of words and counts. The bags of the 900 CBF test series take
+  29 ms, down from 130 ms (#94).
+* `sax_via_window()`, the functions that call it, and `find_discords_hotsax()`
+  build the SAX cuts once per series, not once per window; `min_dist()` converts
+  each word once; `str_to_repair_grammar()` and `str_to_sequitur_grammar()` skip
+  the per-token check on a string of lowercase words (#94).
+* `cosine_sim()` keeps the bag in a hash table keyed by a word's bytes (#91).
 
 ## Documentation
 
