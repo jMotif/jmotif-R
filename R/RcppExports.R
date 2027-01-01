@@ -29,8 +29,8 @@
 #' @examples
 #' discords = find_discords_brute_force(ecg0606[1:600], 100, 1)
 #' plot(ecg0606[1:600], type = "l", col = "cornflowerblue", main = "ECG 0606")
-#' lines(x=c(discords[1,2]:(discords[1,2]+100)),
-#'    y=ecg0606[discords[1,2]:(discords[1,2]+100)], col="red")
+#' lines(x=c((discords[1,2]+1):(discords[1,2]+100)),
+#'    y=ecg0606[(discords[1,2]+1):(discords[1,2]+100)], col="red")
 find_discords_brute_force <- function(ts, w_size, discords_num, n_threshold = 0.01, seed = -1L) {
     .Call('_jmotif_find_discords_brute_force', PACKAGE = 'jmotif', ts, w_size, discords_num, n_threshold, seed)
 }
@@ -90,8 +90,8 @@ early_abandoned_dist <- function(seq1, seq2, upper_limit) {
 #' @examples
 #' discords = find_discords_hotsax(ecg0606, 100, 3, 3, 0.01, 1)
 #' plot(ecg0606, type = "l", col = "cornflowerblue", main = "ECG 0606")
-#' lines(x=c(discords[1,2]:(discords[1,2]+100)),
-#'    y=ecg0606[discords[1,2]:(discords[1,2]+100)], col="red")
+#' lines(x=c((discords[1,2]+1):(discords[1,2]+100)),
+#'    y=ecg0606[(discords[1,2]+1):(discords[1,2]+100)], col="red")
 find_discords_hotsax <- function(ts, w_size, paa_size, a_size, n_threshold, discords_num, seed = -1L) {
     .Call('_jmotif_find_discords_hotsax', PACKAGE = 'jmotif', ts, w_size, paa_size, a_size, n_threshold, discords_num, seed)
 }
@@ -267,8 +267,8 @@ series_to_grammar <- function(series, w_size, paa_size, a_size, nr_strategy, n_t
 #' @examples
 #' discords = find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 1)
 #' plot(ecg0606, type = "l", col = "cornflowerblue", main = "ECG 0606")
-#' lines(x=c(discords[1,2]:(discords[1,2]+100)),
-#'    y=ecg0606[discords[1,2]:(discords[1,2]+100)], col="red")
+#' lines(x=c((discords$start[1]+1):discords$end[1]),
+#'    y=ecg0606[(discords$start[1]+1):discords$end[1]], col="red")
 find_discords_rra <- function(series, w_size, paa_size, a_size, nr_strategy, n_threshold = 0.01, discords_num = 3L, seed = -1L, span_cache_mb = 256, grammar = "repair") {
     .Call('_jmotif_find_discords_rra', PACKAGE = 'jmotif', series, w_size, paa_size, a_size, nr_strategy, n_threshold, discords_num, seed, span_cache_mb, grammar)
 }

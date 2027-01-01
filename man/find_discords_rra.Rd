@@ -88,8 +88,8 @@ After a discord is reported, no candidate that starts in its zone is reported.
 \examples{
 discords = find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 1)
 plot(ecg0606, type = "l", col = "cornflowerblue", main = "ECG 0606")
-lines(x=c(discords[1,2]:(discords[1,2]+100)),
-   y=ecg0606[discords[1,2]:(discords[1,2]+100)], col="red")
+lines(x=c((discords$start[1]+1):discords$end[1]),
+   y=ecg0606[(discords$start[1]+1):discords$end[1]], col="red")
 }
 \references{
 Senin, P., Lin, J., Wang, X., Oates, T., Gandhi, S., Boedihardjo, A.P., Chen, C.,
