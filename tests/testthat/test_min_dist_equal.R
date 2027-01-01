@@ -43,3 +43,9 @@ test_that("a single string is split into its letters", {
   expect_equal(min_dist("abc", str3, 3), 0)
   expect_error(min_dist("abc", "ab", 3), "equal length")
 })
+
+test_that("min_dist checks the range of both words, the first before converting the second", {
+  msg <- "error: some symbol(s) in the string(s) exceed(s) the alphabet size!"
+  expect_error(min_dist("abd", "abC", 3), msg, fixed = TRUE)
+  expect_error(min_dist("abc", "abd", 3), msg, fixed = TRUE)
+})
