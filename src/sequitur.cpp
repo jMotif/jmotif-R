@@ -293,11 +293,16 @@ std::string _grammar_input(CharacterVector str) {
   }
   std::string s = Rcpp::as<std::string>(str);
   // Check spacing first. The offset in a multibyte string counts bytes.
+  bool lowercase = true;
   for (size_t i = 0; i < s.size(); i++) {
+    if (s[i] >= 'a' && s[i] <= 'z') continue;
+    if (s[i] != ' ') lowercase = false;
     if (s[i] == ' ' && (i == 0 || s[i - 1] == ' ' || i + 1 == s.size())) {
       stop("'str' has an unexpected space at byte position " + std::to_string(i));
     }
   }
+  // A token of the letters a to z breaks none of check_token's rules.
+  if (lowercase) return s;
   size_t position = 0;
   size_t start = 0;
   while (start < s.size()) {

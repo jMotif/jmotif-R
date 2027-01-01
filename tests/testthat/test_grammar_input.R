@@ -1,6 +1,7 @@
 test_that("both grammars reject missing input and tokens reserved for rules", {
   cases <- c("a b a b R1 R1" = 'token "R1" at position 4 contains R',
              "aR$ a" = 'token "aR$" at position 0 contains R',
+             "a R" = 'token "R" at position 1 contains R',
              "a b $" = 'token "$" at position 2 contains $ or \\',
              "a a $b" = 'token "$b" at position 2 contains $ or \\',
              "a\\b c" = 'token "a\\b" at position 0 contains $ or \\',
