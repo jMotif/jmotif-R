@@ -12,11 +12,14 @@ test_that("cosine_sim requires non-missing, non-empty ASCII words in bag and mod
     expect_identical(query(bad, tf), word_error("'bag'"))
     expect_identical(query(bag, tf), word_error("the TF-IDF model"))
   }
-  # The guard reads eight bytes at a time; a high byte must count in each of the eight places.
-  for (word in paste0(strrep("a", 0:7), "\x80", strrep("a", 7:0))) {
-    tf <- model
-    tf$words[2] <- word
-    expect_identical(query(bag, tf), word_error("the TF-IDF model"))
+  # The guard reads eight bytes at a time and the rest byte by byte; a high byte must count in
+  # each place.
+  for (n in 1:10) {
+    for (word in paste0(strrep("a", 0:(n - 1)), "\x80", strrep("a", (n - 1):0))) {
+      tf <- model
+      tf$words[2] <- word
+      expect_identical(query(bag, tf), word_error("the TF-IDF model"))
+    }
   }
 })
 
@@ -27,7 +30,7 @@ test_that("bags_to_tfidf requires non-missing, non-empty ASCII words in each bag
   expect_equal(bags_to_tfidf(list(one = one, two = two)),
                data.frame(words = long, one = 0, two = log(5) * log(2)))
   for (word in bad_words()) {
-    for (row in c(1L, 3L)) {
+    for (row in 1:3) {
       bad <- two
       bad$words[row] <- word
       result <- tryCatch(bags_to_tfidf(list(one = one, two = bad)), error = conditionMessage)
