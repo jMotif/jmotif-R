@@ -236,6 +236,23 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// classify_manyseries
+CharacterVector classify_manyseries(NumericMatrix data, Rcpp::List tfidf, int w_size, int paa_size, int a_size, CharacterVector nr_strategy, double n_threshold);
+RcppExport SEXP _jmotif_classify_manyseries(SEXP dataSEXP, SEXP tfidfSEXP, SEXP w_sizeSEXP, SEXP paa_sizeSEXP, SEXP a_sizeSEXP, SEXP nr_strategySEXP, SEXP n_thresholdSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type data(dataSEXP);
+    Rcpp::traits::input_parameter< Rcpp::List >::type tfidf(tfidfSEXP);
+    Rcpp::traits::input_parameter< int >::type w_size(w_sizeSEXP);
+    Rcpp::traits::input_parameter< int >::type paa_size(paa_sizeSEXP);
+    Rcpp::traits::input_parameter< int >::type a_size(a_sizeSEXP);
+    Rcpp::traits::input_parameter< CharacterVector >::type nr_strategy(nr_strategySEXP);
+    Rcpp::traits::input_parameter< double >::type n_threshold(n_thresholdSEXP);
+    rcpp_result_gen = Rcpp::wrap(classify_manyseries(data, tfidf, w_size, paa_size, a_size, nr_strategy, n_threshold));
+    return rcpp_result_gen;
+END_RCPP
+}
 // check_tfidf
 Rcpp::List check_tfidf(Rcpp::List tfidf);
 RcppExport SEXP _jmotif_check_tfidf(SEXP tfidfSEXP) {
@@ -470,6 +487,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_jmotif_manyseries_to_wordbag", (DL_FUNC) &_jmotif_manyseries_to_wordbag, 6},
     {"_jmotif_bags_to_tfidf", (DL_FUNC) &_jmotif_bags_to_tfidf, 1},
     {"_jmotif_cosine_sim", (DL_FUNC) &_jmotif_cosine_sim, 1},
+    {"_jmotif_classify_manyseries", (DL_FUNC) &_jmotif_classify_manyseries, 7},
     {"_jmotif_check_tfidf", (DL_FUNC) &_jmotif_check_tfidf, 1},
     {"_jmotif_alphabet_to_cuts", (DL_FUNC) &_jmotif_alphabet_to_cuts, 1},
     {"_jmotif_series_to_chars", (DL_FUNC) &_jmotif_series_to_chars, 2},

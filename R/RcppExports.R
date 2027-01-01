@@ -394,6 +394,50 @@ cosine_sim <- function(data) {
     .Call('_jmotif_cosine_sim', PACKAGE = 'jmotif', data)
 }
 
+#' Classifies a set of time series against a TF-IDF model.
+#'
+#' Checks the model once and picks a label from each row's cosines.
+#'
+#' @param data a numeric matrix, one series per row.
+#' An infinite value is an error; \code{NaN} and \code{NA} in each row are imputed first;
+#' see \code{\link{interpolate_nan}}.
+#' @param tfidf the TF-IDF model: the data frame returned by \code{\link{bags_to_tfidf}}.
+#' Each TF-IDF column must have the same length as the model's words, and each word must
+#' be a non-missing, non-empty ASCII string. For a model from outside,
+#' \code{\link{check_tfidf}} checks the words.
+#' @param w_size the sliding window size.
+#' @param paa_size the PAA size.
+#' @param a_size the alphabet size.
+#' @param nr_strategy the numerosity reduction strategy: "none", "exact" or "mindist", in
+#' lower case. Any other value is an error.
+#' @param n_threshold the z-normalization threshold, a finite number > 0 (default 0.01);
+#' see \code{\link{znorm}}.
+#' @return A character vector with one element per row of \code{data}, in row order: the
+#' name of the class with the largest cosine that \code{\link{cosine_sim}} gives for the
+#' row's bag; among classes that tie for the largest, the first in the model's column
+#' order; \code{NA_character_} when every class has the same cosine (for example when no
+#' word of the row is in the model).
+#' @useDynLib jmotif
+#' @export
+#' @references Senin Pavel and Malinchik Sergey,
+#' SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.
+#' Data Mining (ICDM), 2013 IEEE 13th International Conference on, pp.1175,1180, 7-10 Dec. 2013.
+#' @references Salton, G., Wong, A., Yang., C.,
+#' A vector space model for automatic indexing. Commun. ACM 18, 11, 613-620, 1975.
+#' @examples
+#' data(CBF)
+#' w <- 60; p <- 6; a <- 6
+#' train <- CBF[["data_train"]]
+#' bag1 <- manyseries_to_wordbag(train[CBF[["labels_train"]] == 1, ], w, p, a, "exact", 0.01)
+#' bag2 <- manyseries_to_wordbag(train[CBF[["labels_train"]] == 2, ], w, p, a, "exact", 0.01)
+#' bag3 <- manyseries_to_wordbag(train[CBF[["labels_train"]] == 3, ], w, p, a, "exact", 0.01)
+#' tfidf <- bags_to_tfidf(list("1" = bag1, "2" = bag2, "3" = bag3))
+#' predicted <- classify_manyseries(CBF[["data_test"]], tfidf, w, p, a, "exact")
+#' mean(predicted == CBF[["labels_test"]])
+classify_manyseries <- function(data, tfidf, w_size, paa_size, a_size, nr_strategy, n_threshold = 0.01) {
+    .Call('_jmotif_classify_manyseries', PACKAGE = 'jmotif', data, tfidf, w_size, paa_size, a_size, nr_strategy, n_threshold)
+}
+
 #' Checks the words of a TF-IDF model.
 #'
 #' \code{\link{cosine_sim}} checks only that each word of a model is a non-missing,

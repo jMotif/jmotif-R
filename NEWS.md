@@ -85,6 +85,11 @@
 
 ## New features
 
+* `classify_manyseries()` classifies every row of a numeric matrix against a TF-IDF
+  model from `bags_to_tfidf()`, checking the model once rather than once per row. For
+  each row it returns the class with the largest cosine from `cosine_sim()` (breaking
+  ties toward the first class in column order), or `NA_character_` when every class has
+  the same cosine.
 * `check_tfidf()` checks the words of a TF-IDF model that `bags_to_tfidf()` did not
   build. It stops on the words `cosine_sim()` rejects, on a word on two rows of
   the model, naming the word and both rows, and on an ASCII word marked as

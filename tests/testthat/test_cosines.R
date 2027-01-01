@@ -98,6 +98,15 @@ test_that(
   )
 })
 
+test_that("cosine_sim does not fuse the dot product into an FMA", {
+  tf <- list(words = c("a", "b"), x = c(0.1, 0.1))
+  bag <- data.frame(words = c("a", "b"), counts = c(1L, 5L))
+  # A hex float: R without long double (arm64 macOS) reads the decimal form,
+  # 0.83205029433784361, one ulp high.
+  expect_identical(cosine_sim(list(bag = bag, tfidf = tf))$cosines,
+                   as.numeric("0x1.aa027f059dcep-1"))
+})
+
 test_that("cosine_sim finds bag words after a model word out of byte order", {
   tf <- data.frame(words = c("c", "b", "d"), x = c(1, 2, 3))
   bag <- data.frame(words = c("c", "d"), counts = c(1L, 1L))

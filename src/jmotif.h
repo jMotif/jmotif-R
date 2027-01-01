@@ -95,6 +95,9 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data);
 //
 Rcpp::DataFrame cosine_sim(Rcpp::List data);
 //
+CharacterVector classify_manyseries(NumericMatrix data, Rcpp::List tfidf, int w_size,
+    int paa_size, int a_size, CharacterVector nr_strategy, double n_threshold);
+//
 Rcpp::List check_tfidf(Rcpp::List tfidf);
 
 //
