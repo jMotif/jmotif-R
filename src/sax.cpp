@@ -136,7 +136,7 @@ std::vector<double> _alphabet_to_cuts(int a_size) {
 CharacterVector series_to_chars(NumericVector ts, int a_size) {
   _check_alphabet_size(a_size);
   std::string str = _series_to_string(
-    _interpolate_nan(Rcpp::as<std::vector<double>>(ts), "'ts'"), a_size);
+    _interpolate_nan(Rcpp::as<std::vector<double>>(ts), "'ts'"), _alphabet_to_cuts(a_size));
   std::vector<char> res(str.begin(), str.end());
   return Rcpp::wrap(res);
 }
@@ -159,12 +159,12 @@ CharacterVector series_to_chars(NumericVector ts, int a_size) {
 CharacterVector series_to_string(NumericVector ts, int a_size) {
   _check_alphabet_size(a_size);
   std::string res = _series_to_string(
-    _interpolate_nan(Rcpp::as<std::vector<double>>(ts), "'ts'"), a_size);
+    _interpolate_nan(Rcpp::as<std::vector<double>>(ts), "'ts'"), _alphabet_to_cuts(a_size));
   return Rcpp::wrap(res);
 }
 
-std::string _series_to_string(std::vector<double> ts, int a_size) {
-  std::vector<double> cuts = _alphabet_to_cuts(a_size);
+std::string _series_to_string(const std::vector<double>& ts,
+                              const std::vector<double>& cuts) {
   int len = ts.size();
   std::string res(len, ' ');
   for (int i=0; i<len; i++) {
@@ -189,6 +189,7 @@ std::unordered_map<int, std::string> _sax_via_window(
   bool strategy_exact = is_equal_str("exact", nr_strategy);
   bool strategy_mindist = is_equal_str("mindist", nr_strategy);
 
+  const auto cuts = _alphabet_to_cuts(a_size);
   std::string old_str;
   std::vector<double> znorm_buf;
   znorm_buf.reserve(w_size);
@@ -201,7 +202,7 @@ std::unordered_map<int, std::string> _sax_via_window(
     _znorm_slice(ts, (int)i, (int)i + w_size, n_threshold, znorm_buf);
     paa_buf = _paa2(znorm_buf, paa_size);
 
-    std::string curr_str = _series_to_string(paa_buf, a_size);
+    std::string curr_str = _series_to_string(paa_buf, cuts);
 
     if (!(old_str.empty())) {
       if (strategy_exact && old_str==curr_str) {
@@ -289,7 +290,7 @@ std::map<int, CharacterVector> sax_by_chunking(
   ts_std = _paa2(ts_std, paa_size);
 
   // Convert to string for SAX
-  std::string curr_str = _series_to_string(ts_std, a_size);
+  std::string curr_str = _series_to_string(ts_std, _alphabet_to_cuts(a_size));
 
   // Insert characters into map without creating intermediate CharacterVectors
   for (unsigned i = 0; i < curr_str.length(); i++) {

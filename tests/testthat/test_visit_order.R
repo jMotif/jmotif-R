@@ -55,6 +55,11 @@ test_that("a seeded HOT-SAX search makes the pinned distance calls", {
   expect_identical(as.integer(d$distance_calls), c(22412L, 28527L, 34290L, 28379L, 44096L))
 })
 
+test_that("HOT-SAX takes its cuts from the alphabet size, not the PAA size", {
+  d <- find_discords_hotsax(ecg0606[1:300], 20, 5, 4, 0.01, 1, seed = 0)
+  expect_identical(d$distance_calls, 2740)
+})
+
 test_that("RRA makes the pinned distance calls, seeded or not", {
   d <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 4)
   expect_identical(d$start, c(431L, 318L, 18L, 1197L))
