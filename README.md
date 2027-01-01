@@ -595,11 +595,11 @@ find_discords_rra(ecg0606, 100, 4, 4, "exact", 0.01, 2, grammar = "sequitur")
 # 2      47  1715 1874    159  0.05121152           2007
 ```
 
-With RePair the first discord of that call is 383 to 494.
+With RePair the first discord of that call covers points 384 to 494 (`start` 383, `end` 494).
 
 RRA is exact over its candidate set; the candidates come from the grammar, so RRA can miss a discord that brute force finds. The discords and their `nn_distance` equal those of an exhaustive search over the same candidates and do not depend on the visit order (`seed`); only `distance_calls` depends on it.
 
-A zero-coverage run at the start or end of the series arises where RePair leaves the first or last words outside every rule, under any numerosity reduction. Shorter than the window, it is no candidate: compared with longer subsequences resampled to its length, it looks far from everything and can rank as the top discord. On `ecg0606` with w = 100, p = 8, a = 8 and `"none"`, no rule covers the first 31 points, and the top discord is 378 to 479.
+A zero-coverage run at the start or end of the series arises where RePair leaves the first or last words outside every rule, under any numerosity reduction. Shorter than the window, it is no candidate: compared with longer subsequences resampled to its length, it looks far from everything and can rank as the top discord. On `ecg0606` with w = 100, p = 8, a = 8 and `"none"`, no rule covers the first 31 points, and the top discord covers points 379 to 479 (`start` 378, `end` 479).
 
 `span_cache_mb` caps the cache of z-normalized spans that the search keeps (default 256 MiB). It changes time and memory, not results; the measurements are under [Performance](#memory-vs-speed-the-rra-span-cache).
 
@@ -902,15 +902,15 @@ jmotif-R adopted these conventions in 1.3.0 and 1.4.0. Both releases changed som
 
 ### HOT-SAX against brute force
 
-On a desktop machine the brute-force search for five discords in `ecg0606` takes about 0.6 s and HOT-SAX about 0.08 s:
+On a desktop machine the brute-force search for five discords in `ecg0606` takes about 0.5 s and HOT-SAX about 0.01 s:
 
 ```r
 system.time(find_discords_brute_force(ecg0606, 100, 5))
 #    user  system elapsed
-#   0.620   0.000   0.622
+#   0.455   0.000   0.456
 system.time(find_discords_hotsax(ecg0606, 100, 4, 4, 0.01, 5))
 #    user  system elapsed
-#   0.083   0.000   0.084
+#   0.009   0.000   0.009
 ```
 
 ### Memory vs speed: the RRA span cache
