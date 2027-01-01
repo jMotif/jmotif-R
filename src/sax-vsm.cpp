@@ -9,6 +9,19 @@ static DataFrame finish_frame(List columns, int n) {
   return DataFrame(columns);
 }
 
+// A bag of words as a data frame of its words, in the map's order, and their counts.
+static DataFrame bag_frame(const std::map<std::string, int>& word_bag) {
+  std::vector<std::string> k;
+  std::vector<int> v;
+  for(std::map<std::string, int>::const_iterator it = word_bag.begin();
+      it != word_bag.end(); ++it) {
+    k.push_back(it->first);
+    v.push_back(it->second);
+  }
+
+  return finish_frame(List::create(Named("words") = k, Named("counts") = v), k.size());
+}
+
 //' Converts a single time series into a bag of words.
 //'
 //' @param ts the timeseries.
@@ -56,15 +69,7 @@ Rcpp::DataFrame series_to_wordbag(
     }
   }
 
-  std::vector<std::string> k;
-  std::vector<int> v;
-  for(std::map<std::string, int>::iterator it = word_bag.begin();
-      it != word_bag.end(); ++it) {
-    k.push_back(it->first);
-    v.push_back(it->second);
-  }
-
-  return finish_frame(List::create(Named("words") = k, Named("counts") = v), k.size());
+  return bag_frame(word_bag);
 
 }
 
@@ -124,15 +129,7 @@ Rcpp::DataFrame manyseries_to_wordbag(
     }
   }
 
-  std::vector<std::string> k;
-  std::vector<int> v;
-  for(std::map<std::string, int>::iterator it = word_bag.begin();
-      it != word_bag.end(); ++it) {
-    k.push_back(it->first);
-    v.push_back(it->second);
-  }
-
-  return finish_frame(List::create(Named("words") = k, Named("counts") = v), k.size());
+  return bag_frame(word_bag);
 
 }
 
@@ -187,6 +184,17 @@ static std::map<std::string, int> read_bag(DataFrame df, const std::string& wher
     total = total + (int) c;
   }
   return bag;
+}
+
+// The number of bags in which a word's count is above 0.
+static inline unsigned count_docs_with_word(const std::vector<int>& e_counts) {
+  unsigned docs_with_word = 0;
+  for(unsigned k=0; k<e_counts.size(); k++){
+    if(e_counts[k] > 0){
+      docs_with_word++;
+    }
+  }
+  return docs_with_word;
 }
 
 //' Computes a TF-IDF weight vectors for a set of word bags.
@@ -250,16 +258,7 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
   int non_zero_entries = 0;
   for(std::map<std::string, std::vector<int> >::iterator it = counts.begin();
       it != counts.end(); ++it) {
-    const std::vector<int>& e_counts = it->second;
-    unsigned docs_with_word = 0;
-    for(unsigned k=0; k<e_counts.size(); k++){
-      if(e_counts[k] > 0){
-        docs_with_word++;
-      }
-    }
-    if(docs_with_word == e_counts.size()){
-      continue;
-    }else{
+    if(count_docs_with_word(it->second) != it->second.size()){
       non_zero_entries++;
     }
   }
@@ -283,12 +282,7 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
     const std::vector<int>& e_counts = it->second;
 
     // count docs which contain that word
-    unsigned docs_with_word = 0;
-    for(unsigned k=0; k<e_counts.size(); k++){
-      if(e_counts[k] > 0){
-        docs_with_word++;
-      }
-    }
+    unsigned docs_with_word = count_docs_with_word(e_counts);
     if(docs_with_word == e_counts.size()){
       continue;
     }

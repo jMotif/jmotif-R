@@ -11,52 +11,30 @@ dat <- read.table(textConnection(
        -0.222311941138971 -0.74669456611669 -0.0663660879732063 0 0 0 0 0")
   ), as.is = T)
 
-test_that("wordbag #1", {
+for (strategy in c("none", "mindist")) {
+  test_that(paste("wordbag with", strategy, "strategy"), {
 
-  sax1 <- sax_via_window(t(dat), 6, 3, 3, "none", 0.01)
-  words <- table(matrix(unlist(sax1), ncol = 1, byrow = T)[,1])
+    sax1 <- sax_via_window(t(dat), 6, 3, 3, strategy, 0.01)
+    words <- table(matrix(unlist(sax1), ncol = 1, byrow = TRUE)[, 1])
 
-  wb1 <- series_to_wordbag(t(dat), 6, 3, 3, "none", 0.01)
+    wb1 <- series_to_wordbag(t(dat), 6, 3, 3, strategy, 0.01)
 
-  expect_equal(as.numeric(words[names(words) == "bca"]),
-                    wb1[wb1$words == "bca",]$counts)
+    expect_equal(as.numeric(words[names(words) == "bca"]),
+                 wb1[wb1$words == "bca", ]$counts)
 
-  expect_equal(as.numeric(words[names(words) == "abc"]),
-               wb1[wb1$words == "abc", ]$counts)
+    expect_equal(as.numeric(words[names(words) == "abc"]),
+                 wb1[wb1$words == "abc", ]$counts)
 
-  expect_equal(as.numeric(words[names(words) == "bbb"]),
-               wb1[wb1$words == "bbb", ]$counts)
+    expect_equal(as.numeric(words[names(words) == "bbb"]),
+                 wb1[wb1$words == "bbb", ]$counts)
 
-  wb2 <- manyseries_to_wordbag(t(t(rbind(dat,dat))), 6, 3, 3, "none", 0.01)
+    wb2 <- manyseries_to_wordbag(t(t(rbind(dat, dat))), 6, 3, 3, strategy, 0.01)
 
-  expect_equal(wb1[wb1$words == "bbb", ]$counts * 2,
-               wb2[wb2$words == "bbb", ]$counts)
+    expect_equal(wb1[wb1$words == "bbb", ]$counts * 2,
+                 wb2[wb2$words == "bbb", ]$counts)
 
-})
-
-
-test_that("test wordbag with mindist strategy", {
-
-  sax1 <- sax_via_window(t(dat), 6, 3, 3, "mindist", 0.01)
-  words <- table(matrix(unlist(sax1), ncol = 1, byrow = T)[,1])
-
-  wb1 <- series_to_wordbag(t(dat), 6, 3, 3, "mindist", 0.01)
-
-  expect_equal(as.numeric(words[names(words) == "bca"]),
-               wb1[wb1$words == "bca",]$counts)
-
-  expect_equal(as.numeric(words[names(words) == "abc"]),
-               wb1[wb1$words == "abc", ]$counts)
-
-  expect_equal(as.numeric(words[names(words) == "bbb"]),
-               wb1[wb1$words == "bbb", ]$counts)
-
-  wb2 <- manyseries_to_wordbag(t(t(rbind(dat,dat))), 6, 3, 3, "mindist", 0.01)
-
-  expect_equal(wb1[wb1$words == "bbb", ]$counts * 2,
-               wb2[wb2$words == "bbb", ]$counts)
-
-})
+  })
+}
 
 test_that("bags and models keep automatic row names", {
   empty <- manyseries_to_wordbag(matrix(numeric(0), 0, 100), 20, 3, 3, "none", 0.01)
