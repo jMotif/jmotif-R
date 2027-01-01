@@ -83,29 +83,6 @@ VisitRegistry::VisitRegistry( int capacity, int seed ) {
 
 }
 
-// gets next unvisited position... following the HOTSAX heuristics this need to be a random
-// position, so we can abandon the search earlier, if possible
-//
-int VisitRegistry::getNextUnvisited(){
-  int random_index = -1;
-    do {
-      if(indexes.size()<=0){
-        return -1;
-      }
-      random_index = indexes.back();
-      indexes.pop_back();
-    } while ( registry[random_index] );
-    return random_index;
-}
-
-// marks a position visited
-//
-void VisitRegistry::markVisited(int idx){
-  if(idx>=0 && idx<(int) registry.size()){
-    registry[idx] = true;
-  }
-}
-
 // marks an interval as visited
 //
 void VisitRegistry::markVisited(int start, int end){

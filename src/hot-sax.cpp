@@ -13,11 +13,21 @@ static discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_si
   double best_so_far_distance = 0;
   int best_so_far_index = -1;
 
+  // One visit order for the whole search: one slot per window start 0..size-w_size, the last
+  // window included (matches saxpy). A candidate that reaches the random search walks it
+  // from the back.
+  const std::vector<int> order = VisitRegistry(ts->size() - w_size + 1, seed).indexes;
+  std::vector<char> same_word(order.size(), 0);
+
   // outer heuristics with the magic array
   for(std::multimap<int, std::string>::iterator it = ordered_words->begin();
       it != ordered_words->end(); ++it) {
 
     const std::vector<int>& word_occurrences = word2indexes->at(it->second);
+    // the random search of a candidate skips the windows of its own word
+    for(unsigned i=0; i<word_occurrences.size(); i++){
+      same_word[word_occurrences[i]] = 1;
+    }
     for(unsigned i=0; i<word_occurrences.size(); i++){
 
       int candidate_idx = word_occurrences[i];
@@ -28,8 +38,6 @@ static discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_si
       // z-normed windows are precomputed once (same approach as brute-force).
       std::vector<double>* candidate_seq = &(znorms->at(candidate_idx));
 
-      // one slot per window start 0..size-w_size, the last window included (matches saxpy)
-      VisitRegistry innerRegistry(ts->size() - w_size + 1, seed);
       bool doRandomSearch = true;
       double nnDistance = std::numeric_limits<double>::max();
 
@@ -37,7 +45,6 @@ static discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_si
       for(unsigned j=0; j<word_occurrences.size(); j++){
 
         int inner_idx = word_occurrences[j];
-        innerRegistry.markVisited(inner_idx);
 
         // exclude overlapping subsequences: |i - j| >= w_size (non-overlap),
         // i.e. skip when the gap is < w_size. (>= matches saxpy.)
@@ -60,10 +67,9 @@ static discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_si
       }
 
       if(doRandomSearch){
-        int inner_idx = innerRegistry.getNextUnvisited();
-
-        while(!(-1==inner_idx)){
-          if( std::abs(inner_idx-candidate_idx) >= w_size){
+        for(size_t k=order.size(); k>0; k--){
+          int inner_idx = order[k-1];
+          if(!same_word[inner_idx] && std::abs(inner_idx-candidate_idx) >= w_size){
 
             std::vector<double>* curr_seq = &(znorms->at(inner_idx));
 
@@ -77,7 +83,6 @@ static discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_si
               break;
             }
           }
-          inner_idx = innerRegistry.getNextUnvisited();
         }
       }
 
@@ -90,6 +95,9 @@ static discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_si
         best_so_far_distance = nnDistance;
         best_so_far_index = candidate_idx;
       }
+    }
+    for(unsigned i=0; i<word_occurrences.size(); i++){
+      same_word[word_occurrences[i]] = 0;
     }
 
   }

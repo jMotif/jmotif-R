@@ -74,3 +74,10 @@ test_that("RRA compares a same-rule occurrence that starts at the zone end", {
   expect_identical(d$start, c(229L, 271L, 110L, 25L, 66L))
   expect_identical(d$distance_calls, c(1749L, 1517L, 1476L, 1517L, 1172L))
 })
+
+test_that("brute force makes the same number of distance calls for seeds -1 and 1", {
+  for (seed in c(-1, 1)) {
+    d <- find_discords_brute_force(ecg0606[1:600], 100, 2, seed = seed)
+    expect_identical(d$distance_calls, c(161202, 104912))
+  }
+})
