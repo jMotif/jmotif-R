@@ -10,15 +10,15 @@ static discord_record find_best_discord_brute_force(const NumericVector& series,
   int best_so_far_index = -1;
   unsigned int dist_calls = 0;
 
-  // one slot per window start 0..size-w_size, the last window included (matches saxpy)
-  VisitRegistry outerRegistry(series.size() - w_size + 1, seed);
-  int outer_idx = outerRegistry.getNextUnvisited();
+  // One visit order for the whole search: one slot per window start 0..size-w_size, the last
+  // window included (matches saxpy). The candidates are taken in it, from the back, and
+  // every candidate meets its neighbours in it.
+  const std::vector<int> order = VisitRegistry(series.size() - w_size + 1, seed).indexes;
 
-  while(!(-1==outer_idx)){ // while there is a position to try
-
+  for(size_t o=order.size(); o>0; o--){
+    int outer_idx = order[o-1];
     if(globalRegistry->isVisited(outer_idx)){
-      outer_idx = outerRegistry.getNextUnvisited();
-      continue; // break the loop
+      continue;
     }
 
     // distance is measured between z-NORMED windows (shape similarity), matching
@@ -26,10 +26,9 @@ static discord_record find_best_discord_brute_force(const NumericVector& series,
     std::vector<double>* candidate_seq = &(znorms->at(outer_idx));
 
     double nnDistance = std::numeric_limits<double>::max();
-    VisitRegistry innerRegistry(series.size() - w_size + 1, seed);
 
-    int inner_idx = innerRegistry.getNextUnvisited();
-    while(!(-1==inner_idx)){
+    for(size_t k=order.size(); k>0; k--){
+      int inner_idx = order[k-1];
       // non-overlap: |i - j| >= w_size (>= matches saxpy)
       if(std::abs(inner_idx - outer_idx) >= w_size) {
         std::vector<double>* curr_seq = &(znorms->at(inner_idx));
@@ -39,7 +38,6 @@ static discord_record find_best_discord_brute_force(const NumericVector& series,
           nnDistance = dist;
         }
       }
-      inner_idx = innerRegistry.getNextUnvisited();
     }
 
     // strictly larger NN distance, or exact tie with a smaller index
@@ -50,8 +48,6 @@ static discord_record find_best_discord_brute_force(const NumericVector& series,
       best_so_far_distance = nnDistance;
       best_so_far_index = outer_idx;
     }
-
-    outer_idx = outerRegistry.getNextUnvisited();
   }
 
   struct discord_record res;

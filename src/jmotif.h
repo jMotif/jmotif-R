@@ -117,8 +117,6 @@ public:
   std::vector<bool> registry;
   std::vector<int> indexes;
   VisitRegistry( int capacity, int seed );
-  int getNextUnvisited();
-  void markVisited(int idx);
   void markVisited(int start, int end);
   bool isVisited(int idx);
 };
