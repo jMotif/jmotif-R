@@ -151,45 +151,37 @@ static void stop_bad_word(R_xlen_t i, const char* where) {
        " must be a non-missing, non-empty ASCII string");
 }
 
-// The checked word, for callers that do not hash it; ByteBag::locate checks as it hashes.
-static std::string checked_word(SEXP word, R_xlen_t i, const char* where) {
+// The word check, for callers that do not hash the word; ByteBag::locate checks as it hashes.
+static void check_word(SEXP word, R_xlen_t i, const char* where) {
   const char* p = CHAR(word);
   size_t len = std::strlen(p);
   unsigned char bits = 0;
   for (size_t k = 0; k < len; k++) bits |= (unsigned char) p[k];
   if (word == NA_STRING || len == 0 || bits > 0x7f) stop_bad_word(i, where);
-  return std::string(p, len);
 }
 
-struct BagCount {
-  int count = 0;
-  R_xlen_t row = 0;
-};
-
 // Checks a training bag's column lengths, words and counts, then sums the counts of each word.
-static std::map<std::string, BagCount> read_bag(DataFrame df, const std::string& where) {
+static std::map<std::string, int> read_bag(DataFrame df, const std::string& where) {
   CharacterVector column = word_column(df["words"]);
   const SEXP* wptr = RCPP_STRING_PTR(column);
-  std::vector<double> counts = Rcpp::as<std::vector<double> >(df["counts"]);
-  if (column.size() != (R_xlen_t) counts.size()) {
+  NumericVector counts = Rcpp::as<NumericVector>(df["counts"]);
+  if (column.size() != counts.size()) {
     stop("the words and counts in " + where + " must have the same length");
   }
-  // Words are checked and copied in a pass of their own: it is faster than one mixed loop.
-  std::vector<std::string> words;
-  words.reserve(counts.size());
+  // Every word is checked before the value of any count, so a bad word is reported first.
   for (R_xlen_t i = 0; i < column.size(); i++) {
-    words.push_back(checked_word(wptr[i], i, where.c_str()));
+    check_word(wptr[i], i, where.c_str());
   }
-  std::map<std::string, BagCount> bag;
-  for (size_t i = 0; i < words.size(); i++) {
+  std::map<std::string, int> bag;
+  for (R_xlen_t i = 0; i < column.size(); i++) {
     double c = counts[i];
     if (!(std::isfinite(c) && c == std::floor(c) && c >= 0)) {
       stop("the counts in " + where + " must be whole numbers >= 0, got " +
            _format_double(c));
     }
-    int& total = bag[words[i]].count;
+    int& total = bag[CHAR(wptr[i])];
     if (c > INT_MAX - total) {
-      stop("the total for word \"" + words[i] + "\" in " + where +
+      stop("the total for word \"" + std::string(CHAR(wptr[i])) + "\" in " + where +
            " must be at most " + std::to_string(INT_MAX));
     }
     total = total + (int) c;
@@ -250,7 +242,7 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
       if (row.empty()) {
         row.resize(class_names.size());
       }
-      row[i] = entry.second.count;
+      row[i] = entry.second;
     }
   }
 
@@ -258,7 +250,7 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
   int non_zero_entries = 0;
   for(std::map<std::string, std::vector<int> >::iterator it = counts.begin();
       it != counts.end(); ++it) {
-    std::vector<int> e_counts = it->second;
+    const std::vector<int>& e_counts = it->second;
     unsigned docs_with_word = 0;
     for(unsigned k=0; k<e_counts.size(); k++){
       if(e_counts[k] > 0){
@@ -278,19 +270,17 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
 
   // RESULT: the tfidf coefficients data structure
   //
-  std::map<std::string, NumericVector > tfidf;
-  for(unsigned k=0;k<class_names.size();k++){
-    std::string class_name_copy = class_names[k];
-    NumericVector new_values(non_zero_entries);
-    tfidf.insert(std::make_pair(class_name_copy, new_values));
+  // Keep the output columns in class order throughout.
+  std::vector<NumericVector> tfidf;
+  tfidf.reserve(class_names.size());
+  for (size_t k = 0; k < class_names.size(); ++k) {
+    tfidf.emplace_back(non_zero_entries);
   }
 
   int counter = 0;
   for(std::map<std::string, std::vector<int> >::iterator it = counts.begin();
       it != counts.end(); ++it) {
-    // get the word and counts
-    std::string e_key = it->first;
-    std::vector<int> e_counts = it->second;
+    const std::vector<int>& e_counts = it->second;
 
     // count docs which contain that word
     unsigned docs_with_word = 0;
@@ -303,44 +293,29 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
       continue;
     }
 
-    // copy the word for the new key
-    std::string word = e_key;
-    res_words[counter] = word;
+    res_words[counter] = it->first;
 
     // compute the tfidf for each of the elements
     for(unsigned k=0; k<e_counts.size(); k++){
       if(e_counts[k] != 0){
         double tf = log(1.0 + (double) e_counts[k]);
         double idf = log( (double) e_counts.size() / (double) docs_with_word);
-        NumericVector vector = tfidf[class_names[k]];
-        vector[counter] = tf * idf;
+        tfidf[k][counter] = tf * idf;
       }
     }
 
     counter++;
   }
 
-  // build a data structure to return
-  //
+  // the words, then one column of weights per class
   Rcpp::List pre_res(class_names.size() + 1);
-
-  // firs, all the words
-  pre_res[0] = res_words;
-
-  // second, all the counts
-  for(unsigned k=0;k<class_names.size();k++){
-    pre_res[1+k] = tfidf[class_names[k]];
-  }
-
-  // attach names to the resulting data structure
   CharacterVector df_names(class_names.size() + 1);
+  pre_res[0] = res_words;
   df_names[0] = "words";
   for(unsigned k=0;k<class_names.size();k++){
-    std::string class_name_copy = class_names[k];
-    df_names[k+1] = class_name_copy;
+    pre_res[1+k] = tfidf[k];
+    df_names[1+k] = class_names[k];
   }
-
-  tfidf.clear();
 
   pre_res.names() = df_names;
   return finish_frame(pre_res, non_zero_entries);
@@ -623,7 +598,8 @@ Rcpp::List check_tfidf(Rcpp::List tfidf) {
   CharacterVector marks = encoding(words);
   std::map<std::string, R_xlen_t> rows;
   for (R_xlen_t i = 0; i < words.size(); i++) {
-    std::string word = checked_word(wptr[i], i, "the TF-IDF model");
+    check_word(wptr[i], i, "the TF-IDF model");
+    std::string word = CHAR(wptr[i]);
     if (marks[i] == "bytes") {
       stop("the word in row " + std::to_string(i + 1) +
            " of the TF-IDF model is marked as bytes");

@@ -15,6 +15,8 @@ test_that("training and query bags require matching columns and valid totals", {
     expect_error(train(frame("a", n)),
                  'the counts in bag "one" must be whole numbers >= 0, got ', fixed = TRUE)
   }
+  expect_error(train(data.frame(words = c("a", ""), counts = c(-1, 1))), "the word in row 2",
+               fixed = TRUE)
   for (use in list(train, query)) {
     where <- if (identical(use, train)) 'bag "one"' else "'bag'"
     for (b in list(frame(c("a", "b"), 1), frame("a", 1:2))) {
