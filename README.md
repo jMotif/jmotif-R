@@ -345,7 +345,7 @@ The code draws the first figure below; the other two show the class-characterist
 
 #### SAX-VSM classification
 
-SAX-VSM assigns a series to the class whose `TF*IDF` vector has the highest cosine similarity to the bag of words of the series. `cosine_sim` takes a list of two elements: the bag of the series (from `series_to_wordbag`) and the `TF*IDF` table:
+SAX-VSM assigns a series to the class whose `TF*IDF` vector has the highest cosine similarity to the bag of words of the series. `classify_manyseries` classifies every row of a numeric matrix, checking the model once per call and returning the winning class name (or `NA` when every class has the same cosine); `cosine_sim` returns the per-class cosines for a single bag from `series_to_wordbag`:
 
 ```r
 # the tf*idf weights from the previous section
@@ -356,25 +356,19 @@ tfidf = bags_to_tfidf( list("cylinder" = class_bag(1), "bell" = class_bag(2), "f
 
 # classify the test data
 #
-labels_predicted = rep(-1, length(CBF[["labels_test"]]))
-labels_test = CBF[["labels_test"]]
-data_test = CBF[["data_test"]]
-for (i in c(1:length(data_test[,1]))) {
-    series = data_test[i,]
-    bag = series_to_wordbag(series, w, p, a, "exact", 0.01)
-    cosines = cosine_sim(list("bag"=bag, "tfidf" = tfidf))
-    labels_predicted[i] = which(cosines$cosines == max(cosines$cosines))
-}
+labels_test = c("cylinder", "bell", "funnel")[CBF[["labels_test"]]]
+labels_predicted = classify_manyseries(CBF[["data_test"]], tfidf, w, p, a, "exact", 0.01)
 
 # compute the classification error
 #
-error = length(which((labels_test != labels_predicted))) / length(labels_test)
+miss = is.na(labels_predicted) | labels_test != labels_predicted
+error = mean(miss)
 error
 # [1] 0
 
 # find out which time series were misclassified
 #
-which((labels_test != labels_predicted))
+which(miss)
 # integer(0)
 ```
 
@@ -526,27 +520,20 @@ tfidf = bags_to_tfidf(bags)
 
 # classify the test data
 #
-labels_predicted = rep(-1, length(CBF[["labels_test"]]))
 labels_test = CBF[["labels_test"]]
 data_test = CBF[["data_test"]]
-for (i in c(1:length(data_test[,1]))) {
-  series = data_test[i,]
-  bag = series_to_wordbag(series, w, p, a, "exact", 0.01)
-  cosines = cosine_sim(list("bag"=bag, "tfidf" = tfidf))
-  if (!any(is.na(cosines$cosines))) {
-    labels_predicted[i] = which.max(cosines$cosines)
-  }
-}
+labels_predicted = classify_manyseries(data_test, tfidf, w, p, a, "exact", 0.01)
 
 # compute the classification error
 #
-error = length(which((labels_test != labels_predicted))) / length(labels_test)
+miss = is.na(labels_predicted) | labels_test != labels_predicted
+error = mean(miss)
 error
 # [1] 0.003333333
 
-# find out which time series were misclassified
+# find out which rows count as errors
 #
-which((labels_test != labels_predicted))
+which(miss)
 # [1] 316 589 860
 par(mfrow=c(3,1))
 plot(data_test[316,], type="l")
@@ -554,7 +541,7 @@ plot(data_test[589,], type="l")
 plot(data_test[860,], type="l")
 ```
 
-Three of the 900 test series are misclassified, one from each class. `maxeval = 10` keeps this search short; the parameters of the previous section (w = 60, p = 6, a = 6) misclassify none.
+Of the 900 test series, rows 316 and 589 get wrong labels, row 860 matches no word and gets `NA`, and all three count as errors. `maxeval = 10` keeps this search short; the parameters of the previous section (w = 60, p = 6, a = 6) misclassify none.
 
 ### HOT-SAX algorithm for time series discord discovery
 

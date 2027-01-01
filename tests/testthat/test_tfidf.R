@@ -27,3 +27,12 @@ test_that("test tfidf #1", {
 test_that("bags_to_tfidf preserves class names", {
   expect_identical(names(tfidf), c("words", names(ll)))
 })
+
+test_that("bags_to_tfidf computes three-bag IDF denominator", {
+  tf3 <- bags_to_tfidf(list(
+    c1 = data.frame(words = c("aaa", "aab"), counts = c(1L, 1L), stringsAsFactors = FALSE),
+    c2 = data.frame(words = c("aaa", "aac"), counts = c(1L, 1L), stringsAsFactors = FALSE),
+    c3 = data.frame(words = "aad", counts = 1L, stringsAsFactors = FALSE)
+  ))
+  expect_equal(tf3$c1[tf3$words == "aaa"], log(2) * log(3 / 2))
+})

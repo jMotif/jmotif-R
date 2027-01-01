@@ -9,29 +9,33 @@ dat <- read.table(textConnection(
        -0.822247322003058 1.06850578033292 -0.678811824405992 0.804225748913681 0.57363964388698
        0.437113583759113 0.437208643628268 0.989892093383503 1.76545983424176 0.119483882364649
        -0.222311941138971 -0.74669456611669 -0.0663660879732063 0 0 0 0 0")
-  ), as.is = T)
+  ), as.is = TRUE)
 
-for (strategy in c("none", "mindist")) {
+strategy_words <- list(
+  none = c("bca", "abc", "bbb"),
+  mindist = c("bca", "aac", "acb")
+)
+
+for (strategy in names(strategy_words)) {
   test_that(paste("wordbag with", strategy, "strategy"), {
 
     sax1 <- sax_via_window(t(dat), 6, 3, 3, strategy, 0.01)
     words <- table(matrix(unlist(sax1), ncol = 1, byrow = TRUE)[, 1])
 
     wb1 <- series_to_wordbag(t(dat), 6, 3, 3, strategy, 0.01)
+    expect_type(wb1$counts, "integer")
 
-    expect_equal(as.numeric(words[names(words) == "bca"]),
-                 wb1[wb1$words == "bca", ]$counts)
-
-    expect_equal(as.numeric(words[names(words) == "abc"]),
-                 wb1[wb1$words == "abc", ]$counts)
-
-    expect_equal(as.numeric(words[names(words) == "bbb"]),
-                 wb1[wb1$words == "bbb", ]$counts)
+    for (w in strategy_words[[strategy]]) {
+      expect_equal(as.numeric(words[names(words) == w]),
+                   wb1[wb1$words == w, ]$counts)
+    }
 
     wb2 <- manyseries_to_wordbag(t(t(rbind(dat, dat))), 6, 3, 3, strategy, 0.01)
+    expect_type(wb2$counts, "integer")
 
-    expect_equal(wb1[wb1$words == "bbb", ]$counts * 2,
-                 wb2[wb2$words == "bbb", ]$counts)
+    w_double <- strategy_words[[strategy]][3]
+    expect_equal(wb1[wb1$words == w_double, ]$counts * 2,
+                 wb2[wb2$words == w_double, ]$counts)
 
   })
 }
@@ -43,4 +47,18 @@ test_that("bags and models keep automatic row names", {
   expect_identical(.row_names_info(model, 0L), c(NA_integer_, -1L))
   bag <- series_to_wordbag(ecg0606[1:100], 20, 3, 3, "none", 0.01)
   expect_identical(.row_names_info(bag, 0L), c(NA_integer_, -10L))
+  many <- manyseries_to_wordbag(rbind(ecg0606[1:100], ecg0606[101:200]), 20, 3, 3, "none", 0.01)
+  expect_identical(.row_names_info(many, 0L), c(NA_integer_, -14L))
+})
+
+test_that("word-bag exports honor threshold 0.001 and alphabet 4 with PAA 3", {
+  b_thr <- series_to_wordbag((1:100) / 1000, 20L, 3L, 3L, "exact", 0.001)
+  expect_identical(b_thr$words, "abc")
+  expect_identical(b_thr$counts, 1L)
+  b_many_thr <- manyseries_to_wordbag(rbind((1:100) / 1000), 20L, 3L, 3L, "exact", 0.001)
+  expect_identical(b_many_thr$words, "abc")
+  expect_identical(b_many_thr$counts, 1L)
+  b_alpha <- manyseries_to_wordbag(rbind(1:100), 20L, 3L, 4L, "exact", 0.01)
+  expect_identical(b_alpha$words, "acd")
+  expect_identical(b_alpha$counts, 1L)
 })

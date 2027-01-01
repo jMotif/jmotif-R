@@ -22,6 +22,34 @@ static DataFrame bag_frame(const std::map<std::string, int>& word_bag) {
   return finish_frame(List::create(Named("words") = k, Named("counts") = v), k.size());
 }
 
+static void check_sax_args(R_xlen_t series_length, int w_size, int paa_size, int a_size,
+                           CharacterVector nr_strategy, double n_threshold) {
+  _check_window_sax(series_length, w_size, paa_size, a_size);
+  _check_threshold(n_threshold, "n_threshold");
+  _check_nr_strategy(nr_strategy);
+}
+
+// Imputes NaN/NA in one series, runs sliding-window SAX and adds its word counts to word_bag.
+static void add_series_words(
+    const std::vector<double>& ts, int w_size, int paa_size, int a_size,
+    const std::string& nr, double n_threshold,
+    const std::string& label, const std::string& where,
+    std::map<std::string, int>& word_bag) {
+  std::unordered_map<int, std::string> sax_map = _sax_via_window(
+    _interpolate_nan(ts, label, where), w_size, paa_size, a_size, nr, n_threshold);
+  for (std::unordered_map<int, std::string>::const_iterator it = sax_map.begin();
+       it != sax_map.end(); ++it) {
+    word_bag[it->second] += 1;
+  }
+}
+
+static void copy_matrix_row(const double* dptr, int nrow, int ncol, int s,
+                            std::vector<double>& row) {
+  for (int c = 0; c < ncol; c++) {
+    row[c] = dptr[(size_t) c * (size_t) nrow + (size_t) s];
+  }
+}
+
 //' Converts a single time series into a bag of words.
 //'
 //' @param ts the timeseries.
@@ -51,23 +79,11 @@ Rcpp::DataFrame series_to_wordbag(
     NumericVector ts, int w_size, int paa_size, int a_size,
     CharacterVector nr_strategy, double n_threshold) {
 
-  _check_window_sax(ts.length(), w_size, paa_size, a_size);
-  _check_threshold(n_threshold, "n_threshold");
-  _check_nr_strategy(nr_strategy);
-
-  std::unordered_map<int, std::string> sax_map = _sax_via_window(
-    _interpolate_nan(Rcpp::as<std::vector<double>>(ts), "'ts'"), w_size, paa_size, a_size,
-    Rcpp::as<std::string>(nr_strategy), n_threshold);
+  check_sax_args(ts.length(), w_size, paa_size, a_size, nr_strategy, n_threshold);
 
   std::map<std::string, int> word_bag;
-  for(std::unordered_map<int, std::string>::iterator it = sax_map.begin();
-      it != sax_map.end(); ++it) {
-    if (word_bag.find(it->second) == word_bag.end()){
-      word_bag.insert(std::make_pair(it->second, 1));
-    }else{
-      word_bag[it->second] += 1;
-    }
-  }
+  add_series_words(Rcpp::as<std::vector<double>>(ts), w_size, paa_size, a_size,
+                   Rcpp::as<std::string>(nr_strategy), n_threshold, "'ts'", "", word_bag);
 
   return bag_frame(word_bag);
 
@@ -103,30 +119,20 @@ Rcpp::DataFrame manyseries_to_wordbag(
     CharacterVector nr_strategy, double n_threshold) {
 
   // every row has ncol points
-  _check_window_sax(data.ncol(), w_size, paa_size, a_size);
-  _check_threshold(n_threshold, "n_threshold");
-  _check_nr_strategy(nr_strategy);
+  int nrow = data.nrow();
+  int ncol = data.ncol();
+  check_sax_args(ncol, w_size, paa_size, a_size, nr_strategy, n_threshold);
+  std::string nr = Rcpp::as<std::string>(nr_strategy);
 
   std::map<std::string, int> word_bag; // the result
+  const double* dptr = data.begin();
+  std::vector<double> row((size_t) ncol);
 
-  for(int s=0; s<data.nrow(); s++){
-
-    NumericVector ts = data.row(s);
-
+  for (int s = 0; s < nrow; s++) {
+    copy_matrix_row(dptr, nrow, ncol, s, row);
     std::string label = "row " + std::to_string(s + 1) + " of 'data'";
-    std::unordered_map<int, std::string> sax_map = _sax_via_window(
-      _interpolate_nan(Rcpp::as<std::vector<double>>(ts), label, " in " + label), w_size,
-      paa_size, a_size,
-      Rcpp::as<std::string>(nr_strategy), n_threshold);
-
-    for(std::unordered_map<int, std::string>::iterator it = sax_map.begin();
-        it != sax_map.end(); ++it) {
-      if (word_bag.find(it->second) == word_bag.end()){
-        word_bag.insert(std::make_pair(it->second, 1));
-      }else{
-        word_bag[it->second] += 1;
-      }
-    }
+    add_series_words(row, w_size, paa_size, a_size, nr, n_threshold,
+                     label, " in " + label, word_bag);
   }
 
   return bag_frame(word_bag);
@@ -148,7 +154,7 @@ static void stop_bad_word(R_xlen_t i, const char* where) {
        " must be a non-missing, non-empty ASCII string");
 }
 
-// The word check, for callers that do not hash the word; ByteBag::locate checks as it hashes.
+// The word check, for callers that do not hash the word; WordIndex::locate checks as it hashes.
 static void check_word(SEXP word, R_xlen_t i, const char* where) {
   const char* p = CHAR(word);
   size_t len = std::strlen(p);
@@ -345,23 +351,37 @@ static inline uint64_t hash_bytes(const char* p, size_t len, uint64_t& bits) {
   return h;
 }
 
-// The query bag as a hash table: a lookup per model word is most of cosine_sim's time.
-// A key is a word's bytes (CHAR up to the first NUL): R strings with equal bytes are one word.
-// Slot::ptr points into the bag's strings, kept alive by words; null marks an empty slot
-// (CHAR is never null). The table has at least two slots per bag row, so it never fills
-// or grows. Slot::hash is 32 bits of the word's hash; comparing it first spares a string
-// compare at nearly every occupied slot a lookup passes.
-struct ByteBag {
+// Open-addressed hash table keyed by a word's bytes (CHAR up to the first NUL): R strings
+// with equal bytes are one word. Slot::ptr points into the caller's CharacterVector, kept
+// alive by the caller; null marks an empty slot (CHAR is never null). The table has at least
+// two slots per word, so it never fills or grows. Slot::hash is 32 bits of the word's hash;
+// comparing it first spares a string compare at nearly every occupied slot a lookup passes.
+template <typename V>
+struct WordIndex {
   struct Slot {
     const char* ptr = nullptr;
-    int count = 0;
+    V value{};
     uint32_t hash = 0;
   };
-  Rcpp::CharacterVector words;
   std::vector<Slot> slots;
   size_t mask = 0;
-  uint64_t total_sq = 0;
-  bool exact_norm = true;
+
+  void init(R_xlen_t n) {
+    size_t cap = 16;
+    while (cap < (size_t) n * 2) cap <<= 1;
+    slots.assign(cap, Slot());
+    mask = cap - 1;
+  }
+
+  size_t probe(const char* p, uint64_t h64, uint32_t& h32) const {
+    h32 = (uint32_t) (h64 ^ (h64 >> 32));
+    size_t idx = (size_t) h64 & mask;
+    while (slots[idx].ptr != nullptr) {
+      if (slots[idx].hash == h32 && std::strcmp(slots[idx].ptr, p) == 0) break;
+      idx = (idx + 1) & mask;
+    }
+    return idx;
+  }
 
   // The slot that holds the word s of row i, or the empty slot where it belongs; insert
   // claims an empty one. Stops if s is missing, empty or non-ASCII (see stop_bad_word).
@@ -371,28 +391,33 @@ struct ByteBag {
     uint64_t bits = 0;
     uint64_t h64 = hash_bytes(p, len, bits);
     if (s == NA_STRING || len == 0 || (bits & HIGH_BITS)) stop_bad_word(i, where);
-    uint32_t h32 = (uint32_t) (h64 ^ (h64 >> 32));
-    size_t idx = (size_t) h64 & mask;
-    while (slots[idx].ptr != nullptr) {
-      if (slots[idx].hash == h32 && std::strcmp(slots[idx].ptr, p) == 0) break;
-      idx = (idx + 1) & mask;
-    }
+    uint32_t h32;
+    size_t idx = probe(p, h64, h32);
     if (insert && slots[idx].ptr == nullptr) {
       slots[idx].ptr = p;
       slots[idx].hash = h32;
     }
     return slots[idx];
   }
+};
+
+// The query bag as a hash table: a lookup per model word is most of cosine_sim's time.
+struct ByteBag {
+  using Slot = WordIndex<int>::Slot;
+  Rcpp::CharacterVector words;
+  WordIndex<int> index;
+  uint64_t total_sq = 0;
+  bool exact_norm = true;
 
   void add(SEXP s, R_xlen_t i, double c, const std::string& where) {
-    Slot& slot = locate(s, i, where.c_str(), true);
-    if (c > INT_MAX - slot.count) {
+    Slot& slot = index.locate(s, i, where.c_str(), true);
+    if (c > INT_MAX - slot.value) {
       stop("the total for word \"" + std::string(CHAR(s)) + "\" in " + where +
            " must be at most " + std::to_string(INT_MAX));
     }
-    int old_c = slot.count;
+    int old_c = slot.value;
     int new_c = old_c + (int) c;
-    slot.count = new_c;
+    slot.value = new_c;
     if (exact_norm) {
       uint64_t delta = (uint64_t) new_c * (uint64_t) new_c -
                        (uint64_t) old_c * (uint64_t) old_c;
@@ -409,10 +434,7 @@ struct ByteBag {
     if ((R_xlen_t) counts.size() != n) {
       stop("the words and counts in " + where + " must have the same length");
     }
-    size_t cap = 16;
-    while (cap < (size_t) n * 2) cap <<= 1;
-    slots.assign(cap, Slot());
-    mask = cap - 1;
+    index.init(n);
     for (R_xlen_t i = 0; i < n; i++) {
       double c = counts[i];
       if (!(std::isfinite(c) && c == std::floor(c) && c >= 0)) {
@@ -430,14 +452,14 @@ struct ByteBag {
   // row order, then the rest in strcmp order.
   double fill_counts(const SEXP* wptr, R_xlen_t n_words, double* wc) {
     double norm_a_squared = exact_norm ? (double) total_sq : 0.0;
-    std::vector<char> matched(exact_norm ? 0 : slots.size(), 0);
+    std::vector<char> matched(exact_norm ? 0 : index.slots.size(), 0);
     for (R_xlen_t i = 0; i < n_words; i++) {
-      Slot& slot = locate(wptr[i], i, "the TF-IDF model");
+      Slot& slot = index.locate(wptr[i], i, "the TF-IDF model");
       if (slot.ptr != nullptr) {
-        double a = (double) slot.count;
+        double a = (double) slot.value;
         wc[i] = a;
         if (!exact_norm) {
-          matched[&slot - slots.data()] = 1;
+          matched[&slot - index.slots.data()] = 1;
           double aa = a * a;
           norm_a_squared = norm_a_squared + aa;
         }
@@ -445,19 +467,127 @@ struct ByteBag {
     }
     if (!exact_norm) {
       std::vector<const Slot*> rest;
-      for (size_t j = 0; j < slots.size(); j++) {
-        if (slots[j].ptr != nullptr && !matched[j]) rest.push_back(&slots[j]);
+      for (size_t j = 0; j < index.slots.size(); j++) {
+        if (index.slots[j].ptr != nullptr && !matched[j]) rest.push_back(&index.slots[j]);
       }
       std::sort(rest.begin(), rest.end(), [](const Slot* a, const Slot* b) {
         return std::strcmp(a->ptr, b->ptr) < 0;
       });
       for (const Slot* slot : rest) {
-        double a = (double) slot->count;
+        double a = (double) slot->value;
         double aa = a * a;
         norm_a_squared = norm_a_squared + aa;
       }
     }
     return norm_a_squared;
+  }
+};
+
+// Product in its own statement, so clang does not fuse it into an FMA (see jmotif.h).
+static inline void add_product(double& acc, double x, double y) {
+  double prod = x * y;
+  acc = acc + prod;
+}
+
+static inline double finish_cosine(double sum_a_dot_b, double norm_a, double norm_b) {
+  if (norm_a == 0.0 || norm_b == 0.0) return 0.0;
+  return sum_a_dot_b / (norm_a * norm_b);
+}
+
+static inline void check_tfidf_column_length(R_xlen_t col_size, R_xlen_t n_words,
+                                             const std::string& name) {
+  if (col_size != n_words) {
+    stop("the TF-IDF column \"" + name + "\" must have the same length as words");
+  }
+}
+
+// A TF-IDF model indexed by word bytes for repeated scoring in classify_manyseries().
+// Checks words and column lengths once, with the same errors and order as cosine_sim().
+struct TfidfModel {
+  struct Match {
+    R_xlen_t row;
+    int count;
+  };
+  WordIndex<R_xlen_t> index;
+  std::vector<std::string> classes;
+  std::vector<NumericVector> values;
+  std::vector<double> norm_b;
+
+  void build(const Rcpp::List& tfidf) {
+    CharacterVector words = word_column(tfidf["words"]);
+    const SEXP* wptr = RCPP_STRING_PTR(words);
+    R_xlen_t n_words = words.size();
+    index.init(n_words);
+    for (R_xlen_t i = 0; i < n_words; i++) {
+      index.locate(wptr[i], i, "the TF-IDF model", true).value = i;
+    }
+    classes = Rcpp::as<std::vector<std::string>>(tfidf.names());
+    classes.erase(classes.begin());
+    size_t n_classes = classes.size();
+    values.reserve(n_classes);
+    norm_b.reserve(n_classes);
+    for (size_t k = 0; k < n_classes; k++) {
+      NumericVector col = tfidf[k + 1];
+      check_tfidf_column_length(col.size(), n_words, classes[k]);
+      const double* tv = col.begin();
+      double norm_b_squared = 0.0;
+      for (R_xlen_t j = 0; j < n_words; j++) {
+        add_product(norm_b_squared, tv[j], tv[j]);
+      }
+      values.push_back(col);
+      norm_b.push_back(std::sqrt(norm_b_squared));
+    }
+  }
+
+  // Returns the winning class index, or -1 for NA_character_ (no classes, or every class has
+  // the same cosine).
+  int classify_bag(const std::map<std::string, int>& word_bag,
+                   std::vector<Match>& matches) const {
+    size_t n_classes = classes.size();
+
+    matches.clear();
+    double norm_a_squared = 0.0;
+    bool sorted = true;
+    R_xlen_t prev_row = -1;
+    for (std::map<std::string, int>::const_iterator it = word_bag.begin();
+         it != word_bag.end(); ++it) {
+      double a = (double) it->second;
+      add_product(norm_a_squared, a, a);
+      uint64_t bits = 0;
+      uint64_t h64 = hash_bytes(it->first.c_str(), it->first.size(), bits);
+      uint32_t h32;
+      const WordIndex<R_xlen_t>::Slot& slot =
+        index.slots[index.probe(it->first.c_str(), h64, h32)];
+      if (slot.ptr != nullptr) {
+        if (slot.value < prev_row) sorted = false;
+        prev_row = slot.value;
+        matches.push_back(Match{slot.value, it->second});
+      }
+    }
+
+    if (!sorted) {
+      std::sort(matches.begin(), matches.end(),
+                [](const Match& a, const Match& b) { return a.row < b.row; });
+    }
+    double norm_a = std::sqrt(norm_a_squared);
+
+    double best_cos = -HUGE_VAL;
+    size_t best_k = 0;
+    bool all_same = true;
+    for (size_t k = 0; k < n_classes; k++) {
+      const double* tv = values[k].begin();
+      double sum_a_dot_b = 0.0;
+      for (size_t i = 0; i < matches.size(); i++) {
+        add_product(sum_a_dot_b, (double) matches[i].count, tv[matches[i].row]);
+      }
+      double cos_k = finish_cosine(sum_a_dot_b, norm_a, norm_b[k]);
+      if (k && cos_k != best_cos) all_same = false;
+      if (cos_k > best_cos) {
+        best_cos = cos_k;
+        best_k = k;
+      }
+    }
+    return all_same ? -1 : (int) best_k;
   }
 };
 
@@ -507,33 +637,24 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
   double* wc = wordbag_counts.data();
   double norm_a_squared = bag.fill_counts(wptr, n_words, wc);
 
-  std::vector<std::string> tfidf_classes = Rcpp::as< std::vector<std::string> > (tfidf.names());
-
+  std::vector<std::string> class_names = Rcpp::as<std::vector<std::string>>(tfidf.names());
+  class_names.erase(class_names.begin());
   double norm_a = sqrt(norm_a_squared);
 
   // computing cosines
-  NumericVector cosines(tfidf_classes.size()-1);
-  std::vector<std::string> class_names(tfidf_classes.size()-1);
-  for(unsigned i=1; i<tfidf_classes.size(); i++){
-
-    std::string e_key = tfidf_classes[i];
-    class_names[i-1] = e_key;
-
-    NumericVector tfidf_values = tfidf[i];
-    if (tfidf_values.size() != n_words) {
-      stop("the TF-IDF column \"" + e_key + "\" must have the same length as words");
-    }
+  size_t n_classes = class_names.size();
+  NumericVector cosines(n_classes);
+  for (size_t k = 0; k < n_classes; k++) {
+    NumericVector tfidf_values = tfidf[k + 1];
+    check_tfidf_column_length(tfidf_values.size(), n_words, class_names[k]);
     const double* tv = tfidf_values.begin();
     double norm_b_squared = 0;
     double sum_a_dot_b = 0;
     for (R_xlen_t j = 0; j < n_words; j++) {
       double a = wc[j];
       double b = tv[j];
-      // Products in their own statements, so clang does not fuse them into an FMA (see jmotif.h).
-      double ab = a * b;
-      double bb = b * b;
-      sum_a_dot_b = sum_a_dot_b + ab;
-      norm_b_squared = norm_b_squared + bb;
+      add_product(sum_a_dot_b, a, b);
+      add_product(norm_b_squared, b, b);
     }
     if (std::isnan(sum_a_dot_b) || std::isnan(norm_b_squared)) {
       // A NaN or NA weight makes the sums NaN. Which of the two returns is the payload of the
@@ -549,17 +670,83 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
         norm_b_squared = std::isnan(bb) ? bb : (norm_b_squared + bb);
       }
     }
-    double norm_b = sqrt(norm_b_squared);
-    if (norm_a == 0.0 || norm_b == 0.0) {
-      cosines[i-1] = 0.0;
-    } else {
-      cosines[i-1] = sum_a_dot_b / (norm_a * norm_b);
-    }
+    cosines[k] = finish_cosine(sum_a_dot_b, norm_a, sqrt(norm_b_squared));
   }
 
   return finish_frame(List::create(Named("classes") = class_names, Named("cosines") = cosines),
-                      class_names.size());
+                      n_classes);
 
+}
+
+//' Classifies a set of time series against a TF-IDF model.
+//'
+//' Checks the model once and picks a label from each row's cosines.
+//'
+//' @param data a numeric matrix, one series per row.
+//' An infinite value is an error; \code{NaN} and \code{NA} in each row are imputed first;
+//' see \code{\link{interpolate_nan}}.
+//' @param tfidf the TF-IDF model: the data frame returned by \code{\link{bags_to_tfidf}}.
+//' Each TF-IDF column must have the same length as the model's words, and each word must
+//' be a non-missing, non-empty ASCII string. For a model from outside,
+//' \code{\link{check_tfidf}} checks the words.
+//' @param w_size the sliding window size.
+//' @param paa_size the PAA size.
+//' @param a_size the alphabet size.
+//' @param nr_strategy the numerosity reduction strategy: "none", "exact" or "mindist", in
+//' lower case. Any other value is an error.
+//' @param n_threshold the z-normalization threshold, a finite number > 0 (default 0.01);
+//' see \code{\link{znorm}}.
+//' @return A character vector with one element per row of \code{data}, in row order: the
+//' name of the class with the largest cosine that \code{\link{cosine_sim}} gives for the
+//' row's bag; among classes that tie for the largest, the first in the model's column
+//' order; \code{NA_character_} when every class has the same cosine (for example when no
+//' word of the row is in the model).
+//' @useDynLib jmotif
+//' @export
+//' @references Senin Pavel and Malinchik Sergey,
+//' SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.
+//' Data Mining (ICDM), 2013 IEEE 13th International Conference on, pp.1175,1180, 7-10 Dec. 2013.
+//' @references Salton, G., Wong, A., Yang., C.,
+//' A vector space model for automatic indexing. Commun. ACM 18, 11, 613-620, 1975.
+//' @examples
+//' data(CBF)
+//' w <- 60; p <- 6; a <- 6
+//' train <- CBF[["data_train"]]
+//' bag1 <- manyseries_to_wordbag(train[CBF[["labels_train"]] == 1, ], w, p, a, "exact", 0.01)
+//' bag2 <- manyseries_to_wordbag(train[CBF[["labels_train"]] == 2, ], w, p, a, "exact", 0.01)
+//' bag3 <- manyseries_to_wordbag(train[CBF[["labels_train"]] == 3, ], w, p, a, "exact", 0.01)
+//' tfidf <- bags_to_tfidf(list("1" = bag1, "2" = bag2, "3" = bag3))
+//' predicted <- classify_manyseries(CBF[["data_test"]], tfidf, w, p, a, "exact")
+//' mean(predicted == CBF[["labels_test"]])
+// [[Rcpp::export]]
+CharacterVector classify_manyseries(
+    NumericMatrix data, Rcpp::List tfidf, int w_size, int paa_size, int a_size,
+    CharacterVector nr_strategy, double n_threshold = 0.01) {
+
+  int nrow = data.nrow();
+  int ncol = data.ncol();
+  check_sax_args(ncol, w_size, paa_size, a_size, nr_strategy, n_threshold);
+  std::string nr = Rcpp::as<std::string>(nr_strategy);
+
+  TfidfModel model;
+  model.build(tfidf);
+
+  CharacterVector class_chars = Rcpp::wrap(model.classes);
+  CharacterVector labels(nrow, NA_STRING);
+  const double* dptr = data.begin();
+  std::vector<double> row((size_t) ncol);
+  std::map<std::string, int> word_bag;
+  std::vector<TfidfModel::Match> matches;
+
+  for (int s = 0; s < nrow; s++) {
+    copy_matrix_row(dptr, nrow, ncol, s, row);
+    word_bag.clear();
+    add_series_words(row, w_size, paa_size, a_size, nr, n_threshold, "'ts'", "", word_bag);
+    int winner = model.classify_bag(word_bag, matches);
+    if (winner >= 0) SET_STRING_ELT(labels, s, STRING_ELT(class_chars, winner));
+  }
+
+  return labels;
 }
 
 //' Checks the words of a TF-IDF model.
