@@ -19,7 +19,7 @@
 
 **The jMotif SAX stack:** [jmotif-sax](https://github.com/jMotif/SAX) (Java: SAX, HOT-SAX, EMMA) · [jmotif-gi](https://github.com/jMotif/GI) (Java: Sequitur, RePair) · [sax-vsm](https://github.com/jMotif/sax-vsm_classic) (Java: SAX-VSM) · [GrammarViz](https://github.com/GrammarViz2/grammarviz2_src) (Java: GUI, RRA) · **jmotif-R** (R) · [saxpy](https://github.com/seninp/saxpy) (Python) · [jmotif-conformance](https://github.com/jMotif/jmotif-conformance) (shared tests)
 
-**Contents:** [Install](#install) · [Quick start](#quick-start) · [Tutorial](#tutorial) · [Conventions shared across implementations](#conventions-shared-across-implementations) · [Performance](#performance) · [Development](#development) · [References](#references) · [Citing this work](#citing-this-work)
+**Contents:** [Install](#install) · [Quick start](#quick-start) · [Two kinds of use](#two-kinds-of-use) · [Tutorial](#tutorial) · [Conventions shared across implementations](#conventions-shared-across-implementations) · [Performance](#performance) · [Development](#development) · [References](#references) · [Citing this work](#citing-this-work)
 
 ## Install
 
@@ -64,6 +64,51 @@ discords
 # 5    2.064930     1198          44096
 ```
 
+## Two kinds of use
+
+**Series in, answer out.** You give a series, or a matrix with one series per row, and the parameters. `jmotif` builds the words, bags, model or grammar in between and returns the result. These functions impute `NaN` and `NA`, stop on an infinite value, and stop on a bad scalar argument such as `n_threshold = 0` or `nr_strategy = "EXACT"`.
+
+**Building blocks with your own objects.** You bring a bag, a model or a token string that you made or read from a file, and call the lower-level functions. These check words and counts themselves: `bags_to_tfidf()` and `cosine_sim()` stop on a bad word or count in a bag, and `cosine_sim()` and `classify_manyseries()` on a bad word in a model. A word must be a non-empty ASCII string, and a count a whole number of 0 or more. `check_tfidf()` also stops on a model that holds a word on two rows, which `cosine_sim()` and `classify_manyseries()` accept; call it once on a model that `bags_to_tfidf()` did not build (see [Your own bags and models](#your-own-bags-and-models)). The grammar functions check their token string.
+
+The In column of the series-in rows leaves out the scalar parameters: the window, PAA and alphabet sizes, the numerosity reduction strategy, the threshold and the number of discords.
+
+| Function | In | Out |
+|---|---|---|
+| **Series in, answer out** | | |
+| `find_discords_hotsax()`, `find_discords_brute_force()` | series | data frame: `nn_distance`, `position` (from 0), `distance_calls` |
+| `find_discords_rra()` | series | data frame: `rule_id`, `start` (from 0), `end` (excluded), `length`, `nn_distance`, `distance_calls` |
+| `series_to_grammar()` | series | list of rules, R0 first, each with `span_starts` and `span_ends` |
+| `classify_manyseries()` | matrix, one series per row; model | class names, `NA` where every class ties |
+| `sax_via_window()` | series | list of words, named by window start (from 0) |
+| `sax_by_chunking()` | series | list of letters, one per PAA segment |
+| `series_to_wordbag()` | series | bag: data frame `words`, `counts` |
+| `manyseries_to_wordbag()` | matrix, one series per row | one bag for all rows |
+| `interpolate_nan()` | series | series with `NaN` and `NA` filled in |
+| **Building blocks** | | |
+| `check_tfidf()` | model | the model (invisibly), or an error |
+| `bags_to_tfidf()` | list of bags named by class | model: data frame `words` and one weight column per class |
+| `cosine_sim()` | list with `bag` and `tfidf` | data frame `classes`, `cosines` |
+| `str_to_repair_grammar()`, `str_to_sequitur_grammar()` | token string | list of rules, R0 first |
+| `znorm()`, `paa()` | values | z-normalized values; segment means |
+| `series_to_string()`, `series_to_chars()`, `alphabet_to_cuts()` | values, alphabet size (`alphabet_to_cuts()`: alphabet size) | one string; letters; breakpoints |
+| `subseries()`, `euclidean_dist()`, `early_abandoned_dist()`, `cosine_dist()`, `sax_distance_matrix()`, `min_dist()`, `is_equal_str()`, `is_equal_mindist()`, `letter_to_idx()`, `letters_to_idx()`, `idx_to_letter()` | vectors, words or letters; a matrix (`cosine_dist()`); an alphabet size (`sax_distance_matrix()`) | part of a series, distances, letters and their indices |
+
+```text
+series --> find_discords_hotsax ------+--> nn_distance, position (from 0)
+series --> find_discords_brute_force -+
+series --> find_discords_rra ----------> start (from 0), end (excluded), ...
+
+series --> series_to_grammar --> rules, each with span_starts and span_ends
+
+rows of each class --> manyseries_to_wordbag --> bags --> bags_to_tfidf
+    --> model --> classify_manyseries(x, model, ...) --> labels
+
+your bags --> bags_to_tfidf --> model
+your bag, a model --> cosine_sim --> cosines
+your model --> check_tfidf --> classify_manyseries, cosine_sim
+"tok tok" --> str_to_repair_grammar / str_to_sequitur_grammar --> rules
+```
+
 ## Tutorial
 
 Each example below runs on its own in a fresh R session after `library(jmotif)`. Some examples also use these packages from CRAN:
@@ -72,95 +117,9 @@ Each example below runs on its own in a fresh R session after `library(jmotif)`.
 install.packages(c("ggplot2", "scales", "dplyr", "cvTools", "nloptr", "gridExtra"))
 ```
 
-### Time series z-normalization
+### Series in, answer out
 
-z-normalization (`znorm(ts, threshold)`) is a common preprocessing step in time series pattern mining (Goldin and Kanellakis [1]). It removes offset and scale, so that later steps compare the shape of the series.
-
-When the standard deviation of the series is below `threshold`, `znorm()` returns zeros instead, so that noise in a flat stretch is not amplified; jmotif-sax 2.1.0 does the same. `threshold`, like `n_threshold` in the other functions, must be a finite number greater than 0.
-
-```r
-x = seq(0, pi*4, 0.02)
-y = sin(x) * 5 + rnorm(length(x))
-
-plot(x, y, type="l", col="blue", main="A scaled sine wave with a random noise and its z-normalization")
-
-lines(x, znorm(y, 0.01), type="l", col="red")
-abline(h=c(1,-1), lty=2, col="gray50")
-legend(0, -4, c("scaled sine wave","z-normalized wave"), lty=c(1,1), lwd=c(1,1),
-                                                                col=c("blue","red"), cex=0.8)
-```
-
-![z-normalization of a scaled sine wave](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig_znorm.png)
-
-### Piecewise Aggregate Approximation (PAA)
-
-PAA (`paa(ts, paa_num)`) [2] reduces the dimensionality of a time series: it splits the series into equally sized segments and replaces each segment with the mean of its points. PAA is usually applied to a z-normalized series. The following example reduces an 8-point series to 3 points.
-
-```r
-y = c(-1, -2, -1, 0, 2, 1, 1, 0)
-plot(y, type="l", col="blue", main="8-points time series and it PAA transform into 3 points")
-
-points(y, pch=16, lwd=5, col="blue")
-
-abline(v=c(1,1+7/3,1+7/3*2,8), lty=3, lwd=2, col="gray50")
-
-y_paa3 = paa(y, 3)
-
-segments(1,y_paa3[1],1+7/3,y_paa3[1],lwd=1,col="red")
-points(x=1+7/3/2,y=y_paa3[1],col="red",pch=23,lwd=5)
-
-segments(1+7/3,y_paa3[2],1+7/3*2,y_paa3[2],lwd=1,col="red")
-points(x=1+7/3+7/3/2,y=y_paa3[2],col="red",pch=23,lwd=5)
-
-segments(1+7/3*2,y_paa3[3],8,y_paa3[3],lwd=1,col="red")
-points(x=1+7/3*2+7/3/2,y=y_paa3[3],col="red",pch=23,lwd=5)
-```
-
-![PAA transform of an 8-points time series into 3 points](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig_paa83.png)
-
-### SAX transform
-
-The SAX transform (`series_to_string(ts, a_size)`) [3] discretizes a sequence of real values (time series points) into a sequence of symbols from a finite alphabet. Algorithms for discrete data can then be applied to continuous time series.
-
-SAX usually follows PAA. The result is a short symbolic representation that keeps much of the structure of the series. In practice, time series are z-normalized before PAA and SAX; this small example skips that step.
-
-The figure below shows the PAA+SAX procedure: the 8-point series from the previous section becomes a 3-point PAA representation, and a 3-letter alphabet turns the PAA values into letters. The code redraws the PAA plot and adds the breakpoints:
-
-```r
-# the PAA plot from the previous section
-y = c(-1, -2, -1, 0, 2, 1, 1, 0)
-y_paa3 = paa(y, 3)
-plot(y, type="l", col="blue", main="8-points time series, its PAA transform, and SAX breakpoints")
-points(y, pch=16, lwd=5, col="blue")
-abline(v=c(1,1+7/3,1+7/3*2,8), lty=3, lwd=2, col="gray50")
-segments(c(1,1+7/3,1+7/3*2), y_paa3, c(1+7/3,1+7/3*2,8), y_paa3, lwd=1, col="red")
-points(x=c(1,1+7/3,1+7/3*2)+7/3/2, y=y_paa3, col="red", pch=23, lwd=5)
-
-# the breakpoints for a 3-letter alphabet
-y <- seq(-2,2, length=100)
-x <- dnorm(y, mean=0, sd=1)
-lines(x,y, type="l", lwd=5, col="magenta")
-abline(h = alphabet_to_cuts(3)[2:3], lty=2, lwd=2, col="magenta")
-text(0.7,-1,"a",cex=2,col="magenta")
-text(0.7, 0,"b",cex=2,col="magenta")
-text(0.7, 1,"c",cex=2,col="magenta")
-```
-
-![SAX transform of an 8-point series: 3-letter words, 3-letter alphabet](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig_sax83.png)
-
-The SAX transform of the PAA values:
-
-```r
-y_paa3 = paa(c(-1, -2, -1, 0, 2, 1, 1, 0), 3)
-
-series_to_string(y_paa3, 3)
-# [1] "acc"
-
-series_to_chars(y_paa3, 3)
-# [1] "a" "c" "c"
-```
-
-### SAX transform via sliding window
+#### SAX transform via sliding window
 
 SAX can also be applied to the subsequences extracted with a sliding window (`sax_via_window(ts, w_size, paa_size, a_size, nr_strategy, n_threshold)`). SAX-VSM uses this technique to convert a time series into a bag of words. The `nr_strategy` argument selects numerosity reduction: `"exact"` drops a word identical to the last word kept, `"mindist"` drops a word whose MINDIST to the last word kept is zero, and `"none"` keeps every word. Any other value is an error.
 
@@ -181,7 +140,7 @@ sum(bag$counts)
 # [1] 395
 ```
 
-### SAX-VSM classifier
+#### SAX-VSM classifier
 
 SAX-VSM [5] classifies time series with a vector space model [4] of SAX words. The examples use the Cylinder-Bell-Funnel dataset (Saito [9]) from the [UCR time series archive](https://www.cs.ucr.edu/~eamonn/time_series_data/). It has three classes and ships with `jmotif`:
 
@@ -202,7 +161,7 @@ str(CBF)
 #  $ data_test   : num [1:900, 1:128] -1.517 -0.703 -1.412 -0.955 -1.449 ...
 ```
 
-#### Pre-processing and bags of words construction
+##### Pre-processing and bags of words construction
 
 First, `manyseries_to_wordbag` turns each class of the training data into a bag of words: it slides a window over each time series, z-normalizes each window, converts it into a SAX word, and adds the words to the bag. Each bag is a two-column data frame:
 
@@ -231,7 +190,7 @@ head(cylinder)
 # 6 aacfee      1
 ```
 
-#### `TF*IDF` weighting
+##### `TF*IDF` weighting
 
 Next, `bags_to_tfidf` computes the `TF*IDF` weights. Its single argument is a list of bags _named_ by class label. The result is a data frame with one row per word that is absent from at least one bag, and one weight column per class. The first lines of this and the following examples rebuild the bags:
 
@@ -343,7 +302,7 @@ The code draws the first figure below; the other two show the class-characterist
 
 ![The cylinder class-characteristic pattern](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig-weighted_cylinder.png)
 
-#### SAX-VSM classification
+##### SAX-VSM classification
 
 SAX-VSM assigns a series to the class whose `TF*IDF` vector has the highest cosine similarity to the bag of words of the series. `classify_manyseries` classifies every row of a numeric matrix, checking the model once per call and returning the winning class name (or `NA` when every class has the same cosine); `cosine_sim` returns the per-class cosines for a single bag from `series_to_wordbag`:
 
@@ -374,7 +333,7 @@ which(miss)
 
 With these parameters SAX-VSM classifies all 900 test series correctly.
 
-#### SAX-VSM discretization parameters optimization
+##### SAX-VSM discretization parameters optimization
 
 The discretization parameters can be optimized with third-party packages: [nloptr](https://cran.r-project.org/package=nloptr) implements the DIRECT algorithm, and [cvTools](https://cran.r-project.org/package=cvTools) builds the cross-validation folds:
 
@@ -543,7 +502,7 @@ plot(data_test[860,], type="l")
 
 Of the 900 test series, rows 316 and 589 get wrong labels, row 860 matches no word and gets `NA`, and all three count as errors. `maxeval = 10` keeps this search short; the parameters of the previous section (w = 60, p = 6, a = 6) misclassify none.
 
-### HOT-SAX algorithm for time series discord discovery
+#### HOT-SAX algorithm for time series discord discovery
 
 A *discord* is the subsequence of a time series whose nearest neighbor is farthest away: it has the largest Euclidean distance to its nearest non-self match, the closest subsequence that does not overlap it. The methods below report discords as anomalies.
 
@@ -595,7 +554,146 @@ lines(x=c((discords[1,2]+1):(discords[1,2]+100)),
 
 ![ECG0606 with the top discord in red](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/ecg0606_discord.png)
 
-### Grammatical inference with RePair
+#### Grammar rules of a series
+
+To find patterns directly in a series, use `rules <- series_to_grammar(ecg0606, 100, 4, 4, "exact")` for RePair or add `grammar = "sequitur"`. Each rule keeps its token intervals and adds `span_starts` and `span_ends` in series points, in the same order. As in `find_discords_rra()`, a span includes the last window represented by its last word, even under numerosity reduction. Starts are 0-based and ends are exclusive, so for `r <- rules[[2]]` the first occurrence of R1 is `ecg0606[(r$span_starts[1] + 1):r$span_ends[1]]`. R0 has no spans.
+
+#### Rare Rule Anomaly algorithm
+
+RRA [8] extends HOT-SAX with grammatical compression. HOT-SAX takes as input the subsequences that a sliding window extracts from the time series; RRA takes the subsequences that correspond to grammar rules. `jmotif` infers the grammar from the SAX words of the sliding window, with RePair by default or with Sequitur (`grammar = "sequitur"`).
+
+A grammar rule consists of terminal and non-terminal tokens, so the subsequences that correspond to rules vary in length. The grammatical inference algorithm compresses digrams (pairs of sliding-window subsequences), so RRA usually gets far fewer input subsequences than HOT-SAX. This reduces the number of distance calls in the outer and inner loops of the search.
+
+RRA also orders the outer loop differently: it visits the rule subsequences in order of their rule's frequency, the number of times the rule occurs in the grammar, least frequent first. A rule that occurs rarely marks a pattern that compresses poorly, the likely anomaly. The candidates are chosen as follows:
+
+ * The exclusion zone of a subsequence from `start` to `end` runs from `max(0, start - length)` up to `end`, which it does not include.
+ * A rule subsequence is a candidate only if a subsequence of its own length starts outside its zone; without one its nearest neighbor would have another length, and its distance would come from resampling alone.
+ * A rule subsequence starts at the first window of the rule's first word and ends with the last window of its last word. Under `"exact"` and `"mindist"` a word stands for the windows from its own up to the one before the next word's, and the series' last word for the windows up to the end of the series.
+ * A run of points that no rule covers (a zero-coverage run) is a candidate if it is at least `max(2, paa_size)` points long, and, if it starts at the first point or reaches the last one, at least `w_size` points long; the same-length condition does not apply to it.
+ * Any rule subsequence, candidate or not, and any uncovered run that is a candidate, can be a candidate's nearest neighbor if it starts outside the zone.
+
+The four top RRA discords of `ecg0606`:
+
+```r
+discords <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 4)
+discords
+#   rule_id start  end length nn_distance distance_calls
+# 1      96   431  532    101  0.05273715          14204
+# 2      31   318  419    101  0.03580604          21896
+# 3      21    18  119    101  0.02553050          29711
+# 4       9  1197 1298    101  0.02336558          30861
+```
+
+RRA compares z-normalized subsequences, as HOT-SAX and the GrammarViz RRA do. On `ecg0606` its top discord covers points 432 to 532 (`start` 431, `end` 532), the region that HOT-SAX (points 431 to 530), saxpy and GrammarViz also report. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance.
+
+With `grammar = "sequitur"` the candidates come from the [Sequitur grammar](#grammatical-inference-with-sequitur), which GrammarViz uses by default, and `rule_id` is a Sequitur rule number. The discords are GrammarViz's for the same settings:
+
+```r
+find_discords_rra(ecg0606, 100, 4, 4, "exact", 0.01, 2, grammar = "sequitur")
+#   rule_id start  end length nn_distance distance_calls
+# 1       5   419  524    105  0.09949233           3416
+# 2      47  1715 1874    159  0.05121152           2007
+```
+
+With RePair the first discord of that call is 383 to 494.
+
+RRA is exact over its candidate set; the candidates come from the grammar, so RRA can miss a discord that brute force finds. The discords and their `nn_distance` equal those of an exhaustive search over the same candidates and do not depend on the visit order (`seed`); only `distance_calls` depends on it.
+
+A zero-coverage run at the start or end of the series arises where RePair leaves the first or last words outside every rule, under any numerosity reduction. Shorter than the window, it is no candidate: compared with longer subsequences resampled to its length, it looks far from everything and can rank as the top discord. On `ecg0606` with w = 100, p = 8, a = 8 and `"none"`, no rule covers the first 31 points, and the top discord is 378 to 479.
+
+`span_cache_mb` caps the cache of z-normalized spans that the search keeps (default 256 MiB). It changes time and memory, not results; the measurements are under [Performance](#memory-vs-speed-the-rra-span-cache).
+
+### Building blocks
+
+#### Time series z-normalization
+
+z-normalization (`znorm(ts, threshold)`) is a common preprocessing step in time series pattern mining (Goldin and Kanellakis [1]). It removes offset and scale, so that later steps compare the shape of the series.
+
+When the standard deviation of the series is below `threshold`, `znorm()` returns zeros instead, so that noise in a flat stretch is not amplified; jmotif-sax 2.1.0 does the same. `threshold`, like `n_threshold` in the other functions, must be a finite number greater than 0.
+
+```r
+x = seq(0, pi*4, 0.02)
+y = sin(x) * 5 + rnorm(length(x))
+
+plot(x, y, type="l", col="blue", main="A scaled sine wave with a random noise and its z-normalization")
+
+lines(x, znorm(y, 0.01), type="l", col="red")
+abline(h=c(1,-1), lty=2, col="gray50")
+legend(0, -4, c("scaled sine wave","z-normalized wave"), lty=c(1,1), lwd=c(1,1),
+                                                                col=c("blue","red"), cex=0.8)
+```
+
+![z-normalization of a scaled sine wave](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig_znorm.png)
+
+#### Piecewise Aggregate Approximation (PAA)
+
+PAA (`paa(ts, paa_num)`) [2] reduces the dimensionality of a time series: it splits the series into equally sized segments and replaces each segment with the mean of its points. PAA is usually applied to a z-normalized series. The following example reduces an 8-point series to 3 points.
+
+```r
+y = c(-1, -2, -1, 0, 2, 1, 1, 0)
+plot(y, type="l", col="blue", main="8-points time series and it PAA transform into 3 points")
+
+points(y, pch=16, lwd=5, col="blue")
+
+abline(v=c(1,1+7/3,1+7/3*2,8), lty=3, lwd=2, col="gray50")
+
+y_paa3 = paa(y, 3)
+
+segments(1,y_paa3[1],1+7/3,y_paa3[1],lwd=1,col="red")
+points(x=1+7/3/2,y=y_paa3[1],col="red",pch=23,lwd=5)
+
+segments(1+7/3,y_paa3[2],1+7/3*2,y_paa3[2],lwd=1,col="red")
+points(x=1+7/3+7/3/2,y=y_paa3[2],col="red",pch=23,lwd=5)
+
+segments(1+7/3*2,y_paa3[3],8,y_paa3[3],lwd=1,col="red")
+points(x=1+7/3*2+7/3/2,y=y_paa3[3],col="red",pch=23,lwd=5)
+```
+
+![PAA transform of an 8-points time series into 3 points](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig_paa83.png)
+
+#### SAX transform
+
+The SAX transform (`series_to_string(ts, a_size)`) [3] discretizes a sequence of real values (time series points) into a sequence of symbols from a finite alphabet. Algorithms for discrete data can then be applied to continuous time series.
+
+SAX usually follows PAA. The result is a short symbolic representation that keeps much of the structure of the series. In practice, time series are z-normalized before PAA and SAX; this small example skips that step.
+
+The figure below shows the PAA+SAX procedure: the 8-point series from the previous section becomes a 3-point PAA representation, and a 3-letter alphabet turns the PAA values into letters. The code redraws the PAA plot and adds the breakpoints:
+
+```r
+# the PAA plot from the previous section
+y = c(-1, -2, -1, 0, 2, 1, 1, 0)
+y_paa3 = paa(y, 3)
+plot(y, type="l", col="blue", main="8-points time series, its PAA transform, and SAX breakpoints")
+points(y, pch=16, lwd=5, col="blue")
+abline(v=c(1,1+7/3,1+7/3*2,8), lty=3, lwd=2, col="gray50")
+segments(c(1,1+7/3,1+7/3*2), y_paa3, c(1+7/3,1+7/3*2,8), y_paa3, lwd=1, col="red")
+points(x=c(1,1+7/3,1+7/3*2)+7/3/2, y=y_paa3, col="red", pch=23, lwd=5)
+
+# the breakpoints for a 3-letter alphabet
+y <- seq(-2,2, length=100)
+x <- dnorm(y, mean=0, sd=1)
+lines(x,y, type="l", lwd=5, col="magenta")
+abline(h = alphabet_to_cuts(3)[2:3], lty=2, lwd=2, col="magenta")
+text(0.7,-1,"a",cex=2,col="magenta")
+text(0.7, 0,"b",cex=2,col="magenta")
+text(0.7, 1,"c",cex=2,col="magenta")
+```
+
+![SAX transform of an 8-point series: 3-letter words, 3-letter alphabet](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/fig_sax83.png)
+
+The SAX transform of the PAA values:
+
+```r
+y_paa3 = paa(c(-1, -2, -1, 0, 2, 1, 1, 0), 3)
+
+series_to_string(y_paa3, 3)
+# [1] "acc"
+
+series_to_chars(y_paa3, 3)
+# [1] "a" "c" "c"
+```
+
+#### Grammatical inference with RePair
 
 RePair is a dictionary-based compression method proposed by Larsson and Moffat in 1999 [7]. Unlike Sequitur, RePair is an *off-line algorithm*: it needs the whole input sequence before it builds a grammar. Like Sequitur, it is a grammar-based compressor that finds a compact grammar generating the text. The algorithm is simple and decompresses fast.
 
@@ -635,7 +733,7 @@ Like `str_to_sequitur_grammar()`, `str_to_repair_grammar()` rejects tokens that 
 
 RePair is lossless: decompressing R0 reproduces the input, and R0 has no repeated digram. The occurrences of a digram are replaced left to right, so in a run such as `a a a` the first pair becomes the rule. When several digrams tie for the most frequent, the one whose leftmost occurrence comes first is replaced first. [Conventions shared across implementations](#conventions-shared-across-implementations) compares these rules with those of saxpy and jmotif-gi.
 
-### Grammatical inference with Sequitur
+#### Grammatical inference with Sequitur
 
 Sequitur, proposed by Nevill-Manning and Witten in 1997 [10], reads the input one token at a time and keeps a grammar of what it has read. When the last two symbols of R0 form a digram that occurs elsewhere in the grammar, a rule replaces both occurrences; a rule that is then used only once is expanded in place.
 
@@ -671,9 +769,7 @@ The function is a port of the Sequitur of [jmotif-gi](https://github.com/jMotif/
 
 The grammar always expands to the input. As in `str_to_repair_grammar()`, R0 starts at -1 and its expansion ends with a space. Both functions accept the empty string and require a single space between tokens. A leading, trailing or repeated space is an error at the space's 0-based byte position. jmotif-gi 2.2.0 skips such spaces.
 
-To find patterns directly in a series, use `rules <- series_to_grammar(ecg0606, 100, 4, 4, "exact")` for RePair or add `grammar = "sequitur"`. Each rule keeps its token intervals and adds `span_starts` and `span_ends` in series points, in the same order. As in `find_discords_rra()`, a span includes the last window represented by its last word, even under numerosity reduction. Starts are 0-based and ends are exclusive, so for `r <- rules[[2]]` the first occurrence of R1 is `ecg0606[(r$span_starts[1] + 1):r$span_ends[1]]`. R0 has no spans.
-
-### Rule density curve
+#### Rule density curve
 
 SAX makes string algorithms available for pattern mining in time series. Senin et al. [8] showed that grammatical compression helps to find recurrent and anomalous patterns.
 
@@ -750,50 +846,36 @@ The figure below is not the plot this code draws: its title reads (w=100,p=6,a=6
 
 ![RePair rules density](https://raw.githubusercontent.com/jMotif/jmotif-R/master/inst/site/ecg_0606_repair_density.png)
 
-### Rare Rule Anomaly algorithm
+#### Your own bags and models
 
-RRA [8] extends HOT-SAX with grammatical compression. HOT-SAX takes as input the subsequences that a sliding window extracts from the time series; RRA takes the subsequences that correspond to grammar rules. `jmotif` infers the grammar from the SAX words of the sliding window, with RePair by default or with Sequitur (`grammar = "sequitur"`).
-
-A grammar rule consists of terminal and non-terminal tokens, so the subsequences that correspond to rules vary in length. The grammatical inference algorithm compresses digrams (pairs of sliding-window subsequences), so RRA usually gets far fewer input subsequences than HOT-SAX. This reduces the number of distance calls in the outer and inner loops of the search.
-
-RRA also orders the outer loop differently: it visits the rule subsequences in order of their rule's frequency, the number of times the rule occurs in the grammar, least frequent first. A rule that occurs rarely marks a pattern that compresses poorly, the likely anomaly. The candidates are chosen as follows:
-
- * The exclusion zone of a subsequence from `start` to `end` runs from `max(0, start - length)` up to `end`, which it does not include.
- * A rule subsequence is a candidate only if a subsequence of its own length starts outside its zone; without one its nearest neighbor would have another length, and its distance would come from resampling alone.
- * A rule subsequence starts at the first window of the rule's first word and ends with the last window of its last word. Under `"exact"` and `"mindist"` a word stands for the windows from its own up to the one before the next word's, and the series' last word for the windows up to the end of the series.
- * A run of points that no rule covers (a zero-coverage run) is a candidate if it is at least `max(2, paa_size)` points long, and, if it starts at the first point or reaches the last one, at least `w_size` points long; the same-length condition does not apply to it.
- * Any rule subsequence, candidate or not, and any uncovered run that is a candidate, can be a candidate's nearest neighbor if it starts outside the zone.
-
-The four top RRA discords of `ecg0606`:
+A model is a data frame with a `words` column and one weight column per class. To save one, use `saveRDS()` and `readRDS()`, which keep it exactly, or `write.csv(row.names = FALSE)` and `read.csv(check.names = FALSE)`. Without `check.names = FALSE`, `read.csv()` renames the class columns whose names are not syntactic R names, so classes `1`, `2` and `3` come back as `X1`, `X2` and `X3`. `check_tfidf()` accepts that model, and `classify_manyseries()` then returns `"X1"` to `"X3"`, which match no label: on CBF all 900 test series count as errors. A bag (`words`, `counts`) reads back unchanged.
 
 ```r
-discords <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 4)
-discords
-#   rule_id start  end length nn_distance distance_calls
-# 1      96   431  532    101  0.05273715          14204
-# 2      31   318  419    101  0.03580604          21896
-# 3      21    18  119    101  0.02553050          29711
-# 4       9  1197 1298    101  0.02336558          30861
+data("CBF")
+w <- 60; p <- 6; a <- 6
+bags <- list()
+for (label in sort(unique(CBF[["labels_train"]]))) {
+  rows <- CBF[["data_train"]][CBF[["labels_train"]] == label, ]
+  bags[[as.character(label)]] <- manyseries_to_wordbag(rows, w, p, a, "exact", 0.01)
+}
+tfidf <- bags_to_tfidf(bags)
+
+write.csv(tfidf, "cbf-model.csv", row.names = FALSE)
+tfidf <- check_tfidf(read.csv("cbf-model.csv", check.names = FALSE))
+names(tfidf)
+# [1] "words" "1"     "2"     "3"
+
+labels_predicted <- classify_manyseries(CBF[["data_test"]], tfidf, w, p, a, "exact", 0.01)
+mean(is.na(labels_predicted) | CBF[["labels_test"]] != labels_predicted)
+# [1] 0
+
+names(read.csv("cbf-model.csv"))
+# [1] "words" "X1"    "X2"    "X3"
+
+# a word on two rows
+try(check_tfidf(rbind(tfidf, tfidf[1, ])))
+# Error : the TF-IDF model holds word "aabeee" in rows 1 and 664; model words must be unique
 ```
-
-RRA compares z-normalized subsequences, as HOT-SAX and the GrammarViz RRA do. On `ecg0606` its top discord covers points 432 to 532 (`start` 431, `end` 532), the region that HOT-SAX (points 431 to 530), saxpy and GrammarViz also report. Its `nn_distance` is the Euclidean distance divided by the subsequence length, so its scale differs from the HOT-SAX distance.
-
-With `grammar = "sequitur"` the candidates come from the [Sequitur grammar](#grammatical-inference-with-sequitur), which GrammarViz uses by default, and `rule_id` is a Sequitur rule number. The discords are GrammarViz's for the same settings:
-
-```r
-find_discords_rra(ecg0606, 100, 4, 4, "exact", 0.01, 2, grammar = "sequitur")
-#   rule_id start  end length nn_distance distance_calls
-# 1       5   419  524    105  0.09949233           3416
-# 2      47  1715 1874    159  0.05121152           2007
-```
-
-With RePair the first discord of that call is 383 to 494.
-
-RRA is exact over its candidate set; the candidates come from the grammar, so RRA can miss a discord that brute force finds. The discords and their `nn_distance` equal those of an exhaustive search over the same candidates and do not depend on the visit order (`seed`); only `distance_calls` depends on it.
-
-A zero-coverage run at the start or end of the series arises where RePair leaves the first or last words outside every rule, under any numerosity reduction. Shorter than the window, it is no candidate: compared with longer subsequences resampled to its length, it looks far from everything and can rank as the top discord. On `ecg0606` with w = 100, p = 8, a = 8 and `"none"`, no rule covers the first 31 points, and the top discord is 378 to 479.
-
-`span_cache_mb` caps the cache of z-normalized spans that the search keeps (default 256 MiB). It changes time and memory, not results; the measurements are under [Performance](#memory-vs-speed-the-rra-span-cache).
 
 ## Conventions shared across implementations
 
