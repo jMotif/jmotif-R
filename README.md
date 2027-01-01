@@ -848,18 +848,18 @@ system.time(find_discords_hotsax(ecg0606, 100, 4, 4, 0.01, 5))
 
 The RRA search compares the same grammar spans many times, so it caches each z-normalized span for the whole search. `span_cache_mb` caps the cache (default 256 MiB). The cache grows as the search needs and never beyond the cap; when the cap is reached, new spans are computed on every call. `0` disables the cache and `Inf` removes the cap. The results are identical for every setting; only time and memory change.
 
-With 1.4.0 the full cache takes about 2.4 KiB per series point: 82 MiB on `dutch_power_demand` (n = 35,040). The table below was measured on that series with `jmotif` 1.3.3 on 2026-12-04, when the full cache took about 64 MiB there:
+The full cache takes about 2.4 KiB per series point: 82 MiB on `dutch_power_demand` (n = 35,040). The table below was measured on that series:
 
 <!-- span-budget:start -->
 | `span_cache_mb` | search time |
 |---|---:|
 | 0 (off) | 4.9 s |
-| 16 | 4.4 s |
-| 32 | 3.7 s |
-| 64 | 2.0 s |
-| 256 (default) | 1.9 s |
+| 16 | 4.2 s |
+| 32 | 3.5 s |
+| 64 | 2.2 s |
+| 256 (default) | 1.5 s |
 
-_Generated 2026-12-04 14:38 UTC by `Rscript tools/span_budget.R --data <dutch_power_demand.txt> --update-readme` (jmotif 1.3.3 (d946aab), R version 4.6.2 (2026-10-29), AMD Ryzen 9 5950X 16-Core Processor; best of 5)._
+_Generated 2027-01-01 15:17 UTC by `Rscript tools/span_budget.R --data <dutch_power_demand.txt> --update-readme` (jmotif 1.4.0 (876bc13), R version 4.6.2 (2026-10-29), AMD Ryzen 9 5950X 16-Core Processor; best of 5)._
 <!-- span-budget:end -->
 
 On very long series the cache gains less: with 1.3.3, on a 537k-point ECG, an uncapped cache raised peak memory from 588 MiB to 1.9 GiB for a 3.5% speedup. The default cap keeps memory bounded there.
