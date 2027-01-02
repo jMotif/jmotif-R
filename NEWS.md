@@ -86,10 +86,10 @@
   In 1.4.0 the length could wrap, so 4294967306 points passed the
   length check as 10 (#85).
 * A non-ASCII class label in `bags_to_tfidf()`, `cosine_sim()` or the new
-  `classify_manyseries()`. A label marked Latin-1 or UTF-8 came back without
-  its mark: in a UTF-8 session a Latin-1 label came back as an invalid string,
-  and under `LC_ALL=C` a label of either kind was not identical to the one
-  given (#103).
+  `classify_manyseries()`. In 1.4.0, in a UTF-8 session, `cosine_sim()`
+  returned a Latin-1 label as an invalid string and `bags_to_tfidf()` stopped
+  with an `invalid multibyte string` error; under `LC_ALL=C` neither returned
+  a label identical to the one given (#103).
 * A factor, a matrix of other than one column, or an array of three or more
   dimensions, as a series (`ts` or `series`). In 1.4.0 a factor was read as its
   integer codes and the columns of a matrix were joined end to end (#104).
@@ -174,6 +174,17 @@ These changes alter no result.
 * The examples of `find_discords_hotsax()`, `find_discords_brute_force()` and
   `find_discords_rra()`, and the README's HOT-SAX plot, slice the series from
   `position + 1` (or `start + 1`); they began one point early.
+* The help page of `sax_distance_matrix()` and the README say that the table
+  holds squared distances; they said distances (#104).
+* The help page of `find_discords_brute_force()` no longer says that a seed makes
+  the distance-call count reproducible; the count does not depend on the seed
+  (#104).
+* Seven help pages give the authors of the motif paper in the paper's order
+  (#104).
+* The help page of `interpolate_nan()` lists `series_to_grammar()` and
+  `classify_manyseries()` among the functions that impute (#104).
+* The README's HOT-SAX figure shows the discord the text names,
+  `ecg0606[431:530]`; it showed the window that starts 19 points earlier (#104).
 
 # jmotif 1.4.0
 

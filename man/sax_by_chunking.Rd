@@ -25,7 +25,7 @@ error.}
 Discretize a time series with SAX using chunking (no sliding window).
 }
 \references{
-Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 Finding motifs in time series.
 In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 }

@@ -76,11 +76,11 @@ static discord_record find_best_discord_brute_force(const NumericVector& series,
 //' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 //' error.
 //' @param seed the random seed for the candidate visit order; a negative value
-//' (the default) leaves it non-reproducible, a non-negative value makes the
-//' search trajectory (and its distance-call count) reproducible. The order is a Fisher-Yates shuffle over
+//' (the default) leaves it non-reproducible, a non-negative value makes it
+//' reproducible. The order is a Fisher-Yates shuffle over
 //' the raw output of \code{std::mt19937}, whose values the C++ standard fixes; it does not
 //' use \code{std::shuffle} or hash-table iteration, which differ between C++ libraries.
-//' The reported discords are identical either way.
+//' The reported discords and the distance-call count are identical either way.
 //' @export
 //' @references Keogh, E., Lin, J., Fu, A.,
 //' HOT SAX: Efficiently finding the most unusual time series subsequence.

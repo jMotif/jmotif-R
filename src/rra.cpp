@@ -726,12 +726,13 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   std::stable_sort(intervals.begin(), intervals.end(), sort_intervals());
 
   // A rule interval is a candidate only if some interval of the same length starts
-  // outside its exclusion zone [start - length, end). Otherwise its nearest neighbour is
-  // a shorter or longer interval resampled to its length: on a periodic series the
-  // longest rule interval, whose zone leaves no interval of its length, was reported as
-  // a discord at a distance PAA had made up (sin(2 * pi * (0:599) / 50), w 50: 203-452
-  // at 0.1418). Zero-coverage runs (rule_id -1) stay candidates; such a run rarely has
-  // a twin of its length. It remains a neighbour of the other candidates either way.
+  // outside its exclusion zone [start - length, end). Otherwise every neighbour differs
+  // from it in length and each comparison resamples the longer span to the shorter
+  // length: on a periodic series the longest rule interval, whose zone leaves no interval
+  // of its length, was reported as a discord at a distance PAA had made up
+  // (sin(2 * pi * (0:599) / 50), w 50: 203-452 at 0.1418). Zero-coverage runs (rule_id -1)
+  // stay candidates; such a run rarely has a twin of its length. It remains a neighbour
+  // of the other candidates either way.
   std::vector<char> eligible(intervals.size(), 1);
   {
     // per length, the smallest and largest start

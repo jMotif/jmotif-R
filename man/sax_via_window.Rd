@@ -33,7 +33,7 @@ Discretizes a time series with SAX via sliding window.
 head(sax_via_window(ecg0606, 100, 4, 4, "exact", 0.01))
 }
 \references{
-Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 Finding motifs in time series.
 In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 }

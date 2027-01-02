@@ -18,11 +18,11 @@
 #' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 #' error.
 #' @param seed the random seed for the candidate visit order; a negative value
-#' (the default) leaves it non-reproducible, a non-negative value makes the
-#' search trajectory (and its distance-call count) reproducible. The order is a Fisher-Yates shuffle over
+#' (the default) leaves it non-reproducible, a non-negative value makes it
+#' reproducible. The order is a Fisher-Yates shuffle over
 #' the raw output of \code{std::mt19937}, whose values the C++ standard fixes; it does not
 #' use \code{std::shuffle} or hash-table iteration, which differ between C++ libraries.
-#' The reported discords are identical either way.
+#' The reported discords and the distance-call count are identical either way.
 #' @export
 #' @references Keogh, E., Lin, J., Fu, A.,
 #' HOT SAX: Efficiently finding the most unusual time series subsequence.
@@ -472,7 +472,7 @@ check_tfidf <- function(tfidf) {
 #'
 #' @param a_size the alphabet size, a value between 2 and 20 (inclusive).
 #' @export
-#' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+#' @references Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 #' Finding motifs in time series.
 #' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 #' @examples
@@ -490,7 +490,7 @@ alphabet_to_cuts <- function(a_size) {
 #' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param a_size the alphabet size.
 #' @export
-#' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+#' @references Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 #' Finding motifs in time series.
 #' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 #' @examples
@@ -510,7 +510,7 @@ series_to_chars <- function(ts, a_size) {
 #' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param a_size the alphabet size.
 #' @export
-#' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+#' @references Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 #' Finding motifs in time series.
 #' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 #' @examples
@@ -537,7 +537,7 @@ series_to_string <- function(ts, a_size) {
 #' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 #' error.
 #' @export
-#' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+#' @references Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 #' Finding motifs in time series.
 #' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 #' @examples
@@ -559,7 +559,7 @@ sax_via_window <- function(ts, w_size, paa_size, a_size, nr_strategy, n_threshol
 #' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 #' error.
 #' @export
-#' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+#' @references Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 #' Finding motifs in time series.
 #' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 sax_by_chunking <- function(ts, paa_size, a_size, n_threshold) {
@@ -680,10 +680,11 @@ subseries <- function(ts, start, end) {
 
 #' Imputes NaN and NA in a time series by linear interpolation.
 #'
-#' Every function that takes a raw series (\code{sax_via_window}, \code{sax_by_chunking},
-#' \code{series_to_wordbag}, \code{manyseries_to_wordbag}, \code{find_discords_brute_force},
+#' These functions apply it to the series they are given: \code{sax_via_window},
+#' \code{sax_by_chunking}, \code{series_to_wordbag}, \code{manyseries_to_wordbag},
+#' \code{classify_manyseries}, \code{series_to_grammar}, \code{find_discords_brute_force},
 #' \code{find_discords_hotsax}, \code{find_discords_rra}, \code{series_to_string} and
-#' \code{series_to_chars}) applies this to its input before any other work. jmotif-sax
+#' \code{series_to_chars}. jmotif-sax
 #' 2.1.0 (Java) and saxpy 2.2.0 apply the same rule and give the same values, bit for bit.
 #'
 #' A run of \code{NaN} or \code{NA} between valid values at positions \code{i0} and
