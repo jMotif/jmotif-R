@@ -23,7 +23,7 @@
 
 ## Install
 
-`jmotif` requires R 4.0.0 or newer. From CRAN (version 1.4.0):
+`jmotif` requires R 4.0.0 or newer. From CRAN (version 1.5.0):
 
 ```r
 install.packages("jmotif")
@@ -892,11 +892,11 @@ RePair replaces digrams left to right and breaks ties by first occurrence in jmo
 
 Sequitur grammars are those of jmotif-gi 2.2.0. On 24,049 token strings (hand-written, random, and SAX strings of up to 536,577 words) `str_to_sequitur_grammar()` and jmotif-gi gave the same rules, rule names and occurrences (measured 2026-12-21 at jmotif-gi 0ecbc12, whose Sequitur is that of 2.2.0). With `grammar = "sequitur"`, RRA gave the three top discords of GrammarViz (commit 2d00ae8, with jmotif-gi 2.2.0) on 11 settings of five series: the same spans and distances, and the same rule ids where the discord is a rule interval. GrammarViz's command line infers the grammar with Sequitur by default; jmotif-R uses RePair by default.
 
-Under `"exact"` and `"mindist"` numerosity reduction, jmotif-R after 1.4.0, saxpy 2.5.0 and later, and jmotif-gi 2.2.0 end a rule interval at the last window that the rule's last word stands for; jmotif-R up to 1.4.0 and saxpy up to 2.4.0 end it at the first window of that word. Rule intervals differ there, and RRA's candidates, discords and distances can differ with them. With `"none"` the three agree on rule intervals.
+Under `"exact"` and `"mindist"` numerosity reduction, jmotif-R 1.5.0 and later, saxpy 2.5.0 and later, and jmotif-gi 2.2.0 end a rule interval at the last window that the rule's last word stands for; jmotif-R up to 1.4.0 and saxpy up to 2.4.0 end it at the first window of that word. Rule intervals differ there, and RRA's candidates, discords and distances can differ with them. With `"none"` the three agree on rule intervals.
 
 SAX-VSM uses `log(1 + tf)` term frequency and natural-log IDF, `log(N / df)`, in jmotif-R, saxpy, and [sax-vsm](https://github.com/jMotif/sax-vsm_classic); all three classify 900 of 900 Cylinder-Bell-Funnel test series correctly at w=60, p=8, a=6 (`"exact"` numerosity reduction; the tutorial uses p=6).
 
-jmotif-R adopted these conventions in 1.3.0 and 1.4.0. Both releases changed some outputs, so SAX words and discord positions can differ from earlier releases; see [NEWS.md](NEWS.md). The shared test cases live in [jmotif-conformance](https://github.com/jMotif/jmotif-conformance). With the versions that suite tested on 2026-12-18 (jmotif-R 1.4.0, saxpy 2.4.0, GrammarViz 3.1.0), the three implementations report identical spans in all eight of its RRA cases; in one case none finds a discord.
+jmotif-R adopted these conventions in 1.3.0, 1.4.0 and 1.5.0. Each release changed some outputs, so SAX words, discord positions and cosine similarities can differ from earlier releases; see [NEWS.md](NEWS.md). The shared test cases live in [jmotif-conformance](https://github.com/jMotif/jmotif-conformance). With the versions that suite tested on 2026-12-18 (jmotif-R 1.4.0, saxpy 2.4.0, GrammarViz 3.1.0), the three implementations report identical spans in all eight of its RRA cases; in one case none finds a discord.
 
 ## Performance
 
@@ -935,7 +935,7 @@ On very long series the cache gains less: with 1.3.3, on a 537k-point ECG, an un
 
 ## Development
 
-The development version, with any changes after 1.4.0 (see [NEWS.md](NEWS.md)), installs from GitHub:
+The development version, with any changes after 1.5.0 (see [NEWS.md](NEWS.md)), installs from GitHub:
 
 ```r
 install.packages("remotes")
@@ -946,11 +946,13 @@ Installing from GitHub compiles the package's C++ code, so it needs a C++ toolch
 
 The tests are in `tests/testthat`; `R CMD check` runs them.
 
-Latest release: **1.4.0** (2026-12-07)
+Latest release: **1.5.0**
 
-* `NaN` imputation, the SAX breakpoints and the `1e-9` discord tolerance follow jmotif-sax 2.1.0 and saxpy 2.2.0, and flat windows z-normalize to zeros, as in jmotif-sax. RePair grammars and RRA results change; RRA reports a rule interval only if an interval of its length starts outside its exclusion zone.
-* Invalid arguments are errors that name the argument, and the discord searches warn when they find no discord.
-* Rcpp moves from Depends to Imports.
+* New functions: `str_to_sequitur_grammar()` infers the Sequitur grammar of jmotif-gi 2.2.0, `series_to_grammar()` builds a RePair or Sequitur grammar from a series, `classify_manyseries()` classifies every row of a matrix, and `check_tfidf()` checks a TF-IDF model that `bags_to_tfidf()` did not build. `find_discords_rra()` gains `grammar = "sequitur"`, GrammarViz's default.
+* Results change: under `"exact"` and `"mindist"` numerosity reduction an RRA rule interval ends with the last window its last word stands for, as in jmotif-gi 2.2.0, and under every strategy an uncovered run at either end of the series is a candidate only if it is at least `w_size` points long, so RRA can return fewer discords, or none; `cosine_sim()` counts words outside the model in the query's norm, as sax-vsm and saxpy do, and sums the counts of a repeated word; `bags_to_tfidf()` and `cosine_sim()` keep class labels such as `"1"` and `"class-3"`, which came back as `"X1"` and `"class.3"`.
+* Now errors: a factor, a matrix of other than one column or an array of three or more dimensions as a series; in `str_to_repair_grammar()`, a token containing `R`, `$` or a backslash, an integer token of 100000 or more, `NA`, and a leading, trailing or repeated space; in `bags_to_tfidf()` and `cosine_sim()`, a missing, empty or non-ASCII word, a non-ASCII class label, a factor as counts, and `words` and `counts` of unequal length; in `cosine_sim()`, a missing, non-finite, negative or fractional count; a series longer than 2147483647 points. [NEWS.md](NEWS.md) lists every case.
+* The C++ header `jmotif.h` is no longer installed, and `.Call()` takes the package's native routines by symbol only.
+* Faster, with the same results: on `ecg0606` (window 100, PAA size 3, alphabet size 3) HOT-SAX finds three discords in 16 ms, down from 56 ms, and the bags of the 900 CBF test series take 29 ms, down from 130 ms.
 
 The full release history is in [NEWS.md](NEWS.md); the audit evidence behind 1.4.0, with numbers and reproductions, is in [notes/audit-2026-12.md](https://github.com/jMotif/jmotif-R/blob/master/notes/audit-2026-12.md).
 
