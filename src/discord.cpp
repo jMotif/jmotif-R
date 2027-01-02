@@ -8,7 +8,7 @@ static discord_record find_best_discord_brute_force(const NumericVector& series,
 
   double best_so_far_distance = -1.0;
   int best_so_far_index = -1;
-  unsigned int dist_calls = 0;
+  double dist_calls = 0;
 
   // One visit order for the whole search: one slot per window start 0..size-w_size, the last
   // window included (matches saxpy). The candidates are taken in it, from the back, and
@@ -100,7 +100,7 @@ Rcpp::DataFrame find_discords_brute_force(
   _check_threshold(n_threshold, "n_threshold");
 
   std::vector<int> positions;
-  std::vector<unsigned int> distance_calls;
+  std::vector<double> distance_calls;
   std::vector<double > distances;
 
   // Precompute z-normed windows once (distance is on z-normed shape).

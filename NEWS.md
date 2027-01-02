@@ -134,6 +134,13 @@
   asks. A call by name from outside the package, such as
   `.Call("_jmotif_znorm", ts, 0.01, PACKAGE = "jmotif")`, is now an error (#102).
 
+## Fixes
+
+* `find_discords_brute_force()` and `find_discords_hotsax()` count distance
+  calls past 2^32. In 1.4.0 the count wrapped: a brute-force search of 65,700
+  points with a window of 4 made 4,315,635,942 calls and reported 20,668,646
+  (#104).
+
 ## Performance
 
 These changes alter no result.
