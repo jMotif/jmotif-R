@@ -553,7 +553,6 @@ static std::unordered_map<int, rule_record> series_grammar(
 //'   \code{rule_interval_starts} is -1, has \code{integer(0)} in both.
 //'   The runs that no rule covers, which \code{find_discords_rra} reports with
 //'   \code{rule_id} -1, are not in the list.
-//' @useDynLib jmotif
 //' @export
 //' @examples
 //' rules <- series_to_grammar(ecg0606, 100, 4, 4, "exact")
@@ -631,7 +630,6 @@ Rcpp::List series_to_grammar(NumericVector series, int w_size, int paa_size,
 //' "sequitur", one string in lower case. Any other value is an error. "sequitur" is
 //' GrammarViz's default and gives GrammarViz's discords for the same settings;
 //' \code{rule_id} is then a rule of \code{\link{str_to_sequitur_grammar}}.
-//' @useDynLib jmotif
 //' @export
 //' @references Senin, P., Lin, J., Wang, X., Oates, T., Gandhi, S., Boedihardjo, A.P., Chen, C.,
 //' Frankenstein, S., Time series anomaly discovery with grammar-based compression.

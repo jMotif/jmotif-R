@@ -5,7 +5,6 @@
 //'
 //' @param seq1 the array 1.
 //' @param seq2 the array 2.
-//' @useDynLib jmotif
 //' @export
 // [[Rcpp::export]]
 double euclidean_dist(NumericVector seq1, NumericVector seq2) {
@@ -54,7 +53,6 @@ double _early_abandoned_dist(std::vector<double>* seq1, std::vector<double>* seq
 //' @param upper_limit the max value after reaching which the distance computation
 //' stops and the NAN is returned; a number >= 0 (\code{Inf} allowed). A negative value,
 //' \code{NaN} or \code{NA} is an error.
-//' @useDynLib jmotif
 //' @export
 // [[Rcpp::export]]
 double early_abandoned_dist(NumericVector seq1, NumericVector seq2, double upper_limit) {

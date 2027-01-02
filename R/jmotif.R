@@ -1,4 +1,4 @@
-#' @useDynLib jmotif
+#' @useDynLib jmotif, .registration = TRUE
 #' @importFrom Rcpp sourceCpp
 NULL
 

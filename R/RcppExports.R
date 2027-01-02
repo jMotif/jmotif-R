@@ -21,7 +21,6 @@
 #' the raw output of \code{std::mt19937}, whose values the C++ standard fixes; it does not
 #' use \code{std::shuffle} or hash-table iteration, which differ between C++ libraries.
 #' The reported discords are identical either way.
-#' @useDynLib jmotif
 #' @export
 #' @references Keogh, E., Lin, J., Fu, A.,
 #' HOT SAX: Efficiently finding the most unusual time series subsequence.
@@ -32,17 +31,16 @@
 #' lines(x=c((discords[1,2]+1):(discords[1,2]+100)),
 #'    y=ecg0606[(discords[1,2]+1):(discords[1,2]+100)], col="red")
 find_discords_brute_force <- function(ts, w_size, discords_num, n_threshold = 0.01, seed = -1L) {
-    .Call('_jmotif_find_discords_brute_force', PACKAGE = 'jmotif', ts, w_size, discords_num, n_threshold, seed)
+    .Call(`_jmotif_find_discords_brute_force`, ts, w_size, discords_num, n_threshold, seed)
 }
 
 #' Finds the Euclidean distance between points.
 #'
 #' @param seq1 the array 1.
 #' @param seq2 the array 2.
-#' @useDynLib jmotif
 #' @export
 euclidean_dist <- function(seq1, seq2) {
-    .Call('_jmotif_euclidean_dist', PACKAGE = 'jmotif', seq1, seq2)
+    .Call(`_jmotif_euclidean_dist`, seq1, seq2)
 }
 
 #' Finds the Euclidean distance between points, if distance is above the threshold, abandons the computation
@@ -53,10 +51,9 @@ euclidean_dist <- function(seq1, seq2) {
 #' @param upper_limit the max value after reaching which the distance computation
 #' stops and the NAN is returned; a number >= 0 (\code{Inf} allowed). A negative value,
 #' \code{NaN} or \code{NA} is an error.
-#' @useDynLib jmotif
 #' @export
 early_abandoned_dist <- function(seq1, seq2, upper_limit) {
-    .Call('_jmotif_early_abandoned_dist', PACKAGE = 'jmotif', seq1, seq2, upper_limit)
+    .Call(`_jmotif_early_abandoned_dist`, seq1, seq2, upper_limit)
 }
 
 #' Finds a discord (i.e. time series anomaly) with HOT-SAX.
@@ -82,7 +79,6 @@ early_abandoned_dist <- function(seq1, seq2, upper_limit) {
 #' the raw output of \code{std::mt19937}, whose values the C++ standard fixes; it does not
 #' use \code{std::shuffle} or hash-table iteration, which differ between C++ libraries.
 #' The reported discords are identical either way.
-#' @useDynLib jmotif
 #' @export
 #' @references Keogh, E., Lin, J., Fu, A.,
 #' HOT SAX: Efficiently finding the most unusual time series subsequence.
@@ -93,14 +89,13 @@ early_abandoned_dist <- function(seq1, seq2, upper_limit) {
 #' lines(x=c((discords[1,2]+1):(discords[1,2]+100)),
 #'    y=ecg0606[(discords[1,2]+1):(discords[1,2]+100)], col="red")
 find_discords_hotsax <- function(ts, w_size, paa_size, a_size, n_threshold, discords_num, seed = -1L) {
-    .Call('_jmotif_find_discords_hotsax', PACKAGE = 'jmotif', ts, w_size, paa_size, a_size, n_threshold, discords_num, seed)
+    .Call(`_jmotif_find_discords_hotsax`, ts, w_size, paa_size, a_size, n_threshold, discords_num, seed)
 }
 
 #' Computes a Piecewise Aggregate Approximation (PAA) for a time series.
 #'
 #' @param ts a timeseries to compute the PAA for.
 #' @param paa_num the desired PAA size.
-#' @useDynLib jmotif
 #' @export
 #' @references Keogh, E., Chakrabarti, K., Pazzani, M., Mehrotra, S.,
 #' Dimensionality reduction for fast similarity search in large time series databases.
@@ -118,7 +113,7 @@ find_discords_hotsax <- function(ts, w_size, paa_size, a_size, n_threshold, disc
 #' segments(paa_bounds[1:3], x_paa3, paa_bounds[2:4], x_paa3, col = "cornflowerblue", lwd = 2)
 #' points(x = c(1, 1+7/3, 1+7/3*2) + (7/3)/2, y = x_paa3, pch = 15, lwd = 5, col = "cornflowerblue")
 paa <- function(ts, paa_num) {
-    .Call('_jmotif_paa', PACKAGE = 'jmotif', ts, paa_num)
+    .Call(`_jmotif_paa`, ts, paa_num)
 }
 
 #' Runs the repair on a string.
@@ -140,30 +135,29 @@ paa <- function(ts, paa_num) {
 #'     occurs; -1 for R0}
 #'   \item{rule_interval_ends}{the positions of the last token of each occurrence}
 #' }
-#' @useDynLib jmotif
 #' @export
 #' @references  N.J. Larsson and A. Moffat. Offline dictionary-based compression.
 #' In Data Compression Conference, 1999.
 #' @examples
 #' str_to_repair_grammar("abc abc cba cba bac xxx abc abc cba cba bac")
 str_to_repair_grammar <- function(str) {
-    .Call('_jmotif_str_to_repair_grammar', PACKAGE = 'jmotif', str)
+    .Call(`_jmotif_str_to_repair_grammar`, str)
 }
 
 .rra_span_values <- function(ts, len, n_threshold) {
-    .Call('_jmotif_rra_span_values', PACKAGE = 'jmotif', ts, len, n_threshold)
+    .Call(`_jmotif_rra_span_values`, ts, len, n_threshold)
 }
 
 .rra_cached <- function(ts, starts, len, n_threshold, span_cache_mb) {
-    .Call('_jmotif_rra_cached', PACKAGE = 'jmotif', ts, starts, len, n_threshold, span_cache_mb)
+    .Call(`_jmotif_rra_cached`, ts, starts, len, n_threshold, span_cache_mb)
 }
 
 .rra_run_ends <- function(indexes, ts_size, w_size) {
-    .Call('_jmotif_rra_run_ends', PACKAGE = 'jmotif', indexes, ts_size, w_size)
+    .Call(`_jmotif_rra_run_ends`, indexes, ts_size, w_size)
 }
 
 .rra_zero_runs <- function(coverage, paa_size, w_size) {
-    .Call('_jmotif_rra_zero_runs', PACKAGE = 'jmotif', coverage, paa_size, w_size)
+    .Call(`_jmotif_rra_zero_runs`, coverage, paa_size, w_size)
 }
 
 #' Find recurring patterns in a time series with RePair or Sequitur
@@ -187,7 +181,6 @@ str_to_repair_grammar <- function(str) {
 #'   \code{rule_interval_starts} is -1, has \code{integer(0)} in both.
 #'   The runs that no rule covers, which \code{find_discords_rra} reports with
 #'   \code{rule_id} -1, are not in the list.
-#' @useDynLib jmotif
 #' @export
 #' @examples
 #' rules <- series_to_grammar(ecg0606, 100, 4, 4, "exact")
@@ -197,7 +190,7 @@ str_to_repair_grammar <- function(str) {
 #' top <- rules[[which.max(counts)]]
 #' plot(ecg0606[(top$span_starts[1] + 1):top$span_ends[1]], type = "l")
 series_to_grammar <- function(series, w_size, paa_size, a_size, nr_strategy, n_threshold = 0.01, grammar = "repair") {
-    .Call('_jmotif_series_to_grammar', PACKAGE = 'jmotif', series, w_size, paa_size, a_size, nr_strategy, n_threshold, grammar)
+    .Call(`_jmotif_series_to_grammar`, series, w_size, paa_size, a_size, nr_strategy, n_threshold, grammar)
 }
 
 #' Finds a discord with RRA (Rare Rule Anomaly) algorithm.
@@ -258,7 +251,6 @@ series_to_grammar <- function(series, w_size, paa_size, a_size, nr_strategy, n_t
 #' "sequitur", one string in lower case. Any other value is an error. "sequitur" is
 #' GrammarViz's default and gives GrammarViz's discords for the same settings;
 #' \code{rule_id} is then a rule of \code{\link{str_to_sequitur_grammar}}.
-#' @useDynLib jmotif
 #' @export
 #' @references Senin, P., Lin, J., Wang, X., Oates, T., Gandhi, S., Boedihardjo, A.P., Chen, C.,
 #' Frankenstein, S., Time series anomaly discovery with grammar-based compression.
@@ -270,7 +262,7 @@ series_to_grammar <- function(series, w_size, paa_size, a_size, nr_strategy, n_t
 #' lines(x=c((discords$start[1]+1):discords$end[1]),
 #'    y=ecg0606[(discords$start[1]+1):discords$end[1]], col="red")
 find_discords_rra <- function(series, w_size, paa_size, a_size, nr_strategy, n_threshold = 0.01, discords_num = 3L, seed = -1L, span_cache_mb = 256, grammar = "repair") {
-    .Call('_jmotif_find_discords_rra', PACKAGE = 'jmotif', series, w_size, paa_size, a_size, nr_strategy, n_threshold, discords_num, seed, span_cache_mb, grammar)
+    .Call(`_jmotif_find_discords_rra`, series, w_size, paa_size, a_size, nr_strategy, n_threshold, discords_num, seed, span_cache_mb, grammar)
 }
 
 #' Converts a single time series into a bag of words.
@@ -286,7 +278,6 @@ find_discords_rra <- function(series, w_size, paa_size, a_size, nr_strategy, n_t
 #' @param n_threshold the z-normalization threshold, a finite number > 0; see
 #' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 #' error.
-#' @useDynLib jmotif
 #' @export
 #' @references Senin Pavel and Malinchik Sergey,
 #' SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.
@@ -298,7 +289,7 @@ find_discords_rra <- function(series, w_size, paa_size, a_size, nr_strategy, n_t
 #' sample <- CBF[["data_test"]][CBF[["labels_test"]] == 1, ][1, ]
 #' series_to_wordbag(sample, 60, 6, 6, "exact", 0.01)
 series_to_wordbag <- function(ts, w_size, paa_size, a_size, nr_strategy, n_threshold) {
-    .Call('_jmotif_series_to_wordbag', PACKAGE = 'jmotif', ts, w_size, paa_size, a_size, nr_strategy, n_threshold)
+    .Call(`_jmotif_series_to_wordbag`, ts, w_size, paa_size, a_size, nr_strategy, n_threshold)
 }
 
 #' Converts a set of time-series into a single bag of words.
@@ -313,7 +304,6 @@ series_to_wordbag <- function(ts, w_size, paa_size, a_size, nr_strategy, n_thres
 #' @param n_threshold the z-normalization threshold, a finite number > 0; see
 #' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 #' error.
-#' @useDynLib jmotif
 #' @export
 #' @references Senin Pavel and Malinchik Sergey,
 #' SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.
@@ -325,7 +315,7 @@ series_to_wordbag <- function(ts, w_size, paa_size, a_size, nr_strategy, n_thres
 #' train <- CBF[["data_train"]]
 #' manyseries_to_wordbag(train[CBF[["labels_train"]] == 1, ], 60, 6, 6, "exact", 0.01)
 manyseries_to_wordbag <- function(data, w_size, paa_size, a_size, nr_strategy, n_threshold) {
-    .Call('_jmotif_manyseries_to_wordbag', PACKAGE = 'jmotif', data, w_size, paa_size, a_size, nr_strategy, n_threshold)
+    .Call(`_jmotif_manyseries_to_wordbag`, data, w_size, paa_size, a_size, nr_strategy, n_threshold)
 }
 
 #' Computes a TF-IDF weight vectors for a set of word bags.
@@ -337,7 +327,6 @@ manyseries_to_wordbag <- function(data, w_size, paa_size, a_size, nr_strategy, n
 #' Each word must be a non-missing, non-empty ASCII string.
 #' Counts for duplicate words are summed. A total above
 #' \code{.Machine$integer.max} for any word in a bag is an error.
-#' @useDynLib jmotif
 #' @export
 #' @references Senin Pavel and Malinchik Sergey,
 #' SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.
@@ -358,7 +347,7 @@ manyseries_to_wordbag <- function(data, w_size, paa_size, a_size, nr_strategy, n
 #' ll = list("bag1" = bag1, "bag2" = bag2)
 #' tfidf = bags_to_tfidf(ll)
 bags_to_tfidf <- function(data) {
-    .Call('_jmotif_bags_to_tfidf', PACKAGE = 'jmotif', data)
+    .Call(`_jmotif_bags_to_tfidf`, data)
 }
 
 #' Computes the cosine similarity between a bag of words and a set of TF-IDF weight vectors.
@@ -374,7 +363,6 @@ bags_to_tfidf <- function(data) {
 #' result is then not a cosine. \code{\link{check_tfidf}} checks a model that
 #' \code{\link{bags_to_tfidf}} did not build.
 #' Words outside the model contribute to the query norm.
-#' @useDynLib jmotif
 #' @export
 #' @references Senin Pavel and Malinchik Sergey,
 #' SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.
@@ -393,7 +381,7 @@ bags_to_tfidf <- function(data) {
 #' bag <- series_to_wordbag(sample, w, p, a, "exact", 0.01)
 #' cosine_sim(list(bag = bag, tfidf = tfidf))
 cosine_sim <- function(data) {
-    .Call('_jmotif_cosine_sim', PACKAGE = 'jmotif', data)
+    .Call(`_jmotif_cosine_sim`, data)
 }
 
 #' Classifies a set of time series against a TF-IDF model.
@@ -419,7 +407,6 @@ cosine_sim <- function(data) {
 #' row's bag; among classes that tie for the largest, the first in the model's column
 #' order; \code{NA_character_} when every class has the same cosine (for example when no
 #' word of the row is in the model).
-#' @useDynLib jmotif
 #' @export
 #' @references Senin Pavel and Malinchik Sergey,
 #' SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.
@@ -437,7 +424,7 @@ cosine_sim <- function(data) {
 #' predicted <- classify_manyseries(CBF[["data_test"]], tfidf, w, p, a, "exact")
 #' mean(predicted == CBF[["labels_test"]])
 classify_manyseries <- function(data, tfidf, w_size, paa_size, a_size, nr_strategy, n_threshold = 0.01) {
-    .Call('_jmotif_classify_manyseries', PACKAGE = 'jmotif', data, tfidf, w_size, paa_size, a_size, nr_strategy, n_threshold)
+    .Call(`_jmotif_classify_manyseries`, data, tfidf, w_size, paa_size, a_size, nr_strategy, n_threshold)
 }
 
 #' Checks the words of a TF-IDF model.
@@ -453,7 +440,6 @@ classify_manyseries <- function(data, tfidf, w_size, paa_size, a_size, nr_strate
 #' \code{words}.
 #' @return \code{tfidf}, invisibly. A model that fails is an error that names the row
 #' or rows.
-#' @useDynLib jmotif
 #' @export
 #' @examples
 #' bag1 <- data.frame(words = c("a", "b"), counts = c(1, 2), stringsAsFactors = FALSE)
@@ -462,7 +448,7 @@ classify_manyseries <- function(data, tfidf, w_size, paa_size, a_size, nr_strate
 #' twice <- list(words = c("b", "b"), one = c(1, 2))
 #' try(check_tfidf(twice))
 check_tfidf <- function(tfidf) {
-    invisible(.Call('_jmotif_check_tfidf', PACKAGE = 'jmotif', tfidf))
+    invisible(.Call(`_jmotif_check_tfidf`, tfidf))
 }
 
 #' Translates an alphabet size into the array of corresponding SAX cut-lines built using the Normal distribution.
@@ -472,7 +458,6 @@ check_tfidf <- function(tfidf) {
 #' nearest double. They can differ from \code{qnorm((1:(a - 1)) / a)} in the last bits.
 #'
 #' @param a_size the alphabet size, a value between 2 and 20 (inclusive).
-#' @useDynLib jmotif
 #' @export
 #' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
 #' Finding motifs in time series.
@@ -480,7 +465,7 @@ check_tfidf <- function(tfidf) {
 #' @examples
 #' alphabet_to_cuts(5)
 alphabet_to_cuts <- function(a_size) {
-    .Call('_jmotif_alphabet_to_cuts', PACKAGE = 'jmotif', a_size)
+    .Call(`_jmotif_alphabet_to_cuts`, a_size)
 }
 
 #' Transforms a time series into the char array using SAX and the normal alphabet.
@@ -488,7 +473,6 @@ alphabet_to_cuts <- function(a_size) {
 #' @param ts the timeseries, usually a PAA vector. An infinite value is an error;
 #' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param a_size the alphabet size.
-#' @useDynLib jmotif
 #' @export
 #' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
 #' Finding motifs in time series.
@@ -498,7 +482,7 @@ alphabet_to_cuts <- function(a_size) {
 #' y_paa3 = paa(y, 3)
 #' series_to_chars(y_paa3, 3)
 series_to_chars <- function(ts, a_size) {
-    .Call('_jmotif_series_to_chars', PACKAGE = 'jmotif', ts, a_size)
+    .Call(`_jmotif_series_to_chars`, ts, a_size)
 }
 
 #' Transforms a time series into the string.
@@ -506,7 +490,6 @@ series_to_chars <- function(ts, a_size) {
 #' @param ts the timeseries, usually a PAA vector. An infinite value is an error;
 #' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param a_size the alphabet size.
-#' @useDynLib jmotif
 #' @export
 #' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
 #' Finding motifs in time series.
@@ -516,7 +499,7 @@ series_to_chars <- function(ts, a_size) {
 #' y_paa3 = paa(y, 3)
 #' series_to_string(y_paa3, 3)
 series_to_string <- function(ts, a_size) {
-    .Call('_jmotif_series_to_string', PACKAGE = 'jmotif', ts, a_size)
+    .Call(`_jmotif_series_to_string`, ts, a_size)
 }
 
 #' Discretizes a time series with SAX via sliding window.
@@ -532,7 +515,6 @@ series_to_string <- function(ts, a_size) {
 #' @param n_threshold the z-normalization threshold, a finite number > 0; see
 #' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 #' error.
-#' @useDynLib jmotif
 #' @export
 #' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
 #' Finding motifs in time series.
@@ -540,7 +522,7 @@ series_to_string <- function(ts, a_size) {
 #' @examples
 #' head(sax_via_window(ecg0606, 100, 4, 4, "exact", 0.01))
 sax_via_window <- function(ts, w_size, paa_size, a_size, nr_strategy, n_threshold) {
-    .Call('_jmotif_sax_via_window', PACKAGE = 'jmotif', ts, w_size, paa_size, a_size, nr_strategy, n_threshold)
+    .Call(`_jmotif_sax_via_window`, ts, w_size, paa_size, a_size, nr_strategy, n_threshold)
 }
 
 #' Discretize a time series with SAX using chunking (no sliding window).
@@ -553,13 +535,12 @@ sax_via_window <- function(ts, w_size, paa_size, a_size, nr_strategy, n_threshol
 #' @param n_threshold the z-normalization threshold, a finite number > 0; see
 #' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 #' error.
-#' @useDynLib jmotif
 #' @export
 #' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
 #' Finding motifs in time series.
 #' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 sax_by_chunking <- function(ts, paa_size, a_size, n_threshold) {
-    .Call('_jmotif_sax_by_chunking', PACKAGE = 'jmotif', ts, paa_size, a_size, n_threshold)
+    .Call(`_jmotif_sax_by_chunking`, ts, paa_size, a_size, n_threshold)
 }
 
 #' Runs Sequitur on a string.
@@ -590,75 +571,69 @@ sax_by_chunking <- function(ts, paa_size, a_size, n_threshold) {
 #'     occurs, inside other rules included, in ascending order; -1 for R0}
 #'   \item{rule_interval_ends}{the positions of the last token of each occurrence}
 #' }
-#' @useDynLib jmotif
 #' @export
 #' @references C.G. Nevill-Manning and I.H. Witten. Identifying hierarchical structure in
 #' sequences: a linear-time algorithm. Journal of Artificial Intelligence Research 7, 1997.
 #' @examples
 #' str_to_sequitur_grammar("abc abc cba cba bac xxx abc abc cba cba bac")
 str_to_sequitur_grammar <- function(str) {
-    .Call('_jmotif_str_to_sequitur_grammar', PACKAGE = 'jmotif', str)
+    .Call(`_jmotif_str_to_sequitur_grammar`, str)
 }
 
 #' Get the ASCII letter by an index.
 #'
 #' @param idx the index.
-#' @useDynLib jmotif
 #' @export
 #' @examples
 #' # letter 'b'
 #' idx_to_letter(2)
 idx_to_letter <- function(idx) {
-    .Call('_jmotif_idx_to_letter', PACKAGE = 'jmotif', idx)
+    .Call(`_jmotif_idx_to_letter`, idx)
 }
 
 #' Get the index for an ASCII letter.
 #'
 #' @param letter the letter.
-#' @useDynLib jmotif
 #' @export
 #' @examples
 #' # letter 'b' translates to 2
 #' letter_to_idx('b')
 letter_to_idx <- function(letter) {
-    .Call('_jmotif_letter_to_idx', PACKAGE = 'jmotif', letter)
+    .Call(`_jmotif_letter_to_idx`, letter)
 }
 
 #' Get an ASCII indexes sequence for a given character array.
 #'
 #' @param str the character array.
-#' @useDynLib jmotif
 #' @export
 #' @examples
 #' letters_to_idx(c('a','b','c','a'))
 letters_to_idx <- function(str) {
-    .Call('_jmotif_letters_to_idx', PACKAGE = 'jmotif', str)
+    .Call(`_jmotif_letters_to_idx`, str)
 }
 
 #' Compares two strings using natural letter ordering.
 #'
 #' @param a the string a.
 #' @param b the string b.
-#' @useDynLib jmotif
 #' @export
 #' @examples
 #' is_equal_str("aaa", "bbb")
 #' is_equal_str("ccc", "ccc")
 is_equal_str <- function(a, b) {
-    .Call('_jmotif_is_equal_str', PACKAGE = 'jmotif', a, b)
+    .Call(`_jmotif_is_equal_str`, a, b)
 }
 
 #' Compares two strings using mindist.
 #'
 #' @param a the string a.
 #' @param b the string b.
-#' @useDynLib jmotif
 #' @export
 #' @examples
 #' is_equal_mindist("aaa", "bbb") # true
 #' is_equal_mindist("aaa", "ccc") # false
 is_equal_mindist <- function(a, b) {
-    .Call('_jmotif_is_equal_mindist', PACKAGE = 'jmotif', a, b)
+    .Call(`_jmotif_is_equal_mindist`, a, b)
 }
 
 #' Extracts a subseries.
@@ -666,17 +641,16 @@ is_equal_mindist <- function(a, b) {
 #' @param ts the input timeseries (0-based, left inclusive).
 #' @param start the interval start.
 #' @param end the interval end.
-#' @useDynLib jmotif
 #' @export
 #' @examples
 #' y = c(-1, -2, -1, 0, 2, 1, 1, 0)
 #' subseries(y, 0, 3)
 subseries <- function(ts, start, end) {
-    .Call('_jmotif_subseries', PACKAGE = 'jmotif', ts, start, end)
+    .Call(`_jmotif_subseries`, ts, start, end)
 }
 
 .series_length_probe <- function(x, method) {
-    invisible(.Call('_jmotif_series_length_probe', PACKAGE = 'jmotif', x, method))
+    invisible(.Call(`_jmotif_series_length_probe`, x, method))
 }
 
 #' Imputes NaN and NA in a time series by linear interpolation.
@@ -707,20 +681,19 @@ subseries <- function(ts, start, end) {
 #' @return the series with \code{NaN} and \code{NA} replaced. A series that holds only
 #' \code{NaN} or \code{NA} is an error, and so is a series with an infinite value or a
 #' gap whose filled values overflow.
-#' @useDynLib jmotif
 #' @export
 #' @examples
 #' interpolate_nan(c(NA, 1, NA, NA, 4, NaN))
 interpolate_nan <- function(ts) {
-    .Call('_jmotif_interpolate_nan', PACKAGE = 'jmotif', ts)
+    .Call(`_jmotif_interpolate_nan`, ts)
 }
 
 .fisher_yates_order <- function(seed, n) {
-    .Call('_jmotif_fisher_yates_order', PACKAGE = 'jmotif', seed, n)
+    .Call(`_jmotif_fisher_yates_order`, seed, n)
 }
 
 .uniform_below_draws <- function(seed, range, k) {
-    .Call('_jmotif_uniform_below_draws', PACKAGE = 'jmotif', seed, range, k)
+    .Call(`_jmotif_uniform_below_draws`, seed, range, k)
 }
 
 #' Z-normalizes a time series by subtracting its mean and dividing by the standard deviation.
@@ -734,7 +707,6 @@ interpolate_nan <- function(ts) {
 #' does the same. The threshold must be a finite number > 0: 0, a negative value,
 #' \code{Inf}, \code{NaN} or \code{NA} is an error. Unlike the SAX and discord functions,
 #' \code{znorm} does not impute \code{NaN} and \code{NA}; see \code{\link{interpolate_nan}}.
-#' @useDynLib jmotif
 #' @export
 #' @references Dina Goldin and Paris Kanellakis,
 #' On similarity queries for time-series data: Constraint specification and implementation.
@@ -745,6 +717,6 @@ interpolate_nan <- function(ts) {
 #' plot(x, y, type="l", col="blue")
 #' lines(x, znorm(y, 0.01), type="l", col="red")
 znorm <- function(ts, threshold = 0.01) {
-    .Call('_jmotif_znorm', PACKAGE = 'jmotif', ts, threshold)
+    .Call(`_jmotif_znorm`, ts, threshold)
 }
 

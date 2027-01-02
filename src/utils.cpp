@@ -8,7 +8,6 @@ static void _check_not_na(int value, const char* name);
 //' @param ts the input timeseries (0-based, left inclusive).
 //' @param start the interval start.
 //' @param end the interval end.
-//' @useDynLib jmotif
 //' @export
 //' @examples
 //' y = c(-1, -2, -1, 0, 2, 1, 1, 0)
@@ -278,7 +277,6 @@ std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::s
 //' @return the series with \code{NaN} and \code{NA} replaced. A series that holds only
 //' \code{NaN} or \code{NA} is an error, and so is a series with an infinite value or a
 //' gap whose filled values overflow.
-//' @useDynLib jmotif
 //' @export
 //' @examples
 //' interpolate_nan(c(NA, 1, NA, NA, 4, NaN))

@@ -63,7 +63,6 @@ static void copy_matrix_row(const double* dptr, int nrow, int ncol, int s,
 //' @param n_threshold the z-normalization threshold, a finite number > 0; see
 //' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 //' error.
-//' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
 //' SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.
@@ -102,7 +101,6 @@ Rcpp::DataFrame series_to_wordbag(
 //' @param n_threshold the z-normalization threshold, a finite number > 0; see
 //' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 //' error.
-//' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
 //' SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.
@@ -219,7 +217,6 @@ static inline unsigned count_docs_with_word(const std::vector<int>& e_counts) {
 //' Each word must be a non-missing, non-empty ASCII string.
 //' Counts for duplicate words are summed. A total above
 //' \code{.Machine$integer.max} for any word in a bag is an error.
-//' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
 //' SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.
@@ -614,7 +611,6 @@ struct TfidfModel {
 //' result is then not a cosine. \code{\link{check_tfidf}} checks a model that
 //' \code{\link{bags_to_tfidf}} did not build.
 //' Words outside the model contribute to the query norm.
-//' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
 //' SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.
@@ -712,7 +708,6 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
 //' row's bag; among classes that tie for the largest, the first in the model's column
 //' order; \code{NA_character_} when every class has the same cosine (for example when no
 //' word of the row is in the model).
-//' @useDynLib jmotif
 //' @export
 //' @references Senin Pavel and Malinchik Sergey,
 //' SAX-VSM: Interpretable Time Series Classification Using SAX and Vector Space Model.
@@ -773,7 +768,6 @@ CharacterVector classify_manyseries(
 //' \code{words}.
 //' @return \code{tfidf}, invisibly. A model that fails is an error that names the row
 //' or rows.
-//' @useDynLib jmotif
 //' @export
 //' @examples
 //' bag1 <- data.frame(words = c("a", "b"), counts = c(1, 2), stringsAsFactors = FALSE)

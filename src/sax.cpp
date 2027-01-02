@@ -89,7 +89,6 @@ static const double NORMAL_CUTS[19][19] = {
 //' nearest double. They can differ from \code{qnorm((1:(a - 1)) / a)} in the last bits.
 //'
 //' @param a_size the alphabet size, a value between 2 and 20 (inclusive).
-//' @useDynLib jmotif
 //' @export
 //' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
 //' Finding motifs in time series.
@@ -123,7 +122,6 @@ std::vector<double> _alphabet_to_cuts(int a_size) {
 //' @param ts the timeseries, usually a PAA vector. An infinite value is an error;
 //' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 //' @param a_size the alphabet size.
-//' @useDynLib jmotif
 //' @export
 //' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
 //' Finding motifs in time series.
@@ -146,7 +144,6 @@ CharacterVector series_to_chars(NumericVector ts, int a_size) {
 //' @param ts the timeseries, usually a PAA vector. An infinite value is an error;
 //' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 //' @param a_size the alphabet size.
-//' @useDynLib jmotif
 //' @export
 //' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
 //' Finding motifs in time series.
@@ -235,7 +232,6 @@ std::unordered_map<int, std::string> _sax_via_window(
 //' @param n_threshold the z-normalization threshold, a finite number > 0; see
 //' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 //' error.
-//' @useDynLib jmotif
 //' @export
 //' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
 //' Finding motifs in time series.
@@ -268,7 +264,6 @@ std::map<int, std::string> sax_via_window(
 //' @param n_threshold the z-normalization threshold, a finite number > 0; see
 //' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 //' error.
-//' @useDynLib jmotif
 //' @export
 //' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
 //' Finding motifs in time series.

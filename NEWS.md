@@ -121,6 +121,10 @@
   package with `LinkingTo: jmotif` could use the constants and inline code of the
   header and can no longer; the functions it declared never linked from outside.
   The header now declares only what `src/` defines (#78).
+* `.Call()` takes the package's native routines by symbol only
+  (`R_forceSymbols()`), as the check of native routine registration in R-devel
+  asks. A call by name from outside the package, such as
+  `.Call("_jmotif_znorm", ts, 0.01, PACKAGE = "jmotif")`, is now an error (#102).
 
 ## Performance
 

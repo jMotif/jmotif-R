@@ -11,7 +11,6 @@
 //' does the same. The threshold must be a finite number > 0: 0, a negative value,
 //' \code{Inf}, \code{NaN} or \code{NA} is an error. Unlike the SAX and discord functions,
 //' \code{znorm} does not impute \code{NaN} and \code{NA}; see \code{\link{interpolate_nan}}.
-//' @useDynLib jmotif
 //' @export
 //' @references Dina Goldin and Paris Kanellakis,
 //' On similarity queries for time-series data: Constraint specification and implementation.
