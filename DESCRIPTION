@@ -1,5 +1,5 @@
 Package: jmotif
-Version: 1.4.0
+Version: 1.5.0
 Encoding: UTF-8
 Title: Time Series Analysis with Symbolic Aggregate Approximation (SAX)
 Description: Implements z-normalization and piecewise aggregate approximation

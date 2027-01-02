@@ -1,4 +1,4 @@
-# jmotif (development version)
+# jmotif 1.5.0
 
 ## Results change
 
