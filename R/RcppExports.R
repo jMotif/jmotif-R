@@ -321,7 +321,8 @@ manyseries_to_wordbag <- function(data, w_size, paa_size, a_size, nr_strategy, n
 #' Computes a TF-IDF weight vectors for a set of word bags.
 #'
 #' @param data the list containing the input word bags, one per class, each named by its
-#' class. Two bags with the same name are an error, and so is a count that is negative or
+#' class label, which must be an ASCII string.
+#' Two bags with the same name are an error, and so is a count that is negative or
 #' not a whole number. Each bag must have equally long \code{words} and \code{counts}
 #' columns. The \code{counts} column holds numbers (integer or double); a factor is an error.
 #' Each word must be a non-missing, non-empty ASCII string.
@@ -358,7 +359,8 @@ bags_to_tfidf <- function(data) {
 #' whole numbers. Counts for duplicate words are summed. A total
 #' above \code{.Machine$integer.max} for any word is an error. Each TF-IDF column
 #' must have the same length as the model's words. Each word in the bag or model
-#' must be a non-missing, non-empty ASCII string. Nothing else about the model's
+#' must be a non-missing, non-empty ASCII string. Each class label of the model must
+#' be an ASCII string. Nothing else about the model's
 #' words is checked: a word on two rows of the model is used on both, and the
 #' result is then not a cosine. \code{\link{check_tfidf}} checks a model that
 #' \code{\link{bags_to_tfidf}} did not build.
@@ -392,8 +394,9 @@ cosine_sim <- function(data) {
 #' An infinite value is an error; \code{NaN} and \code{NA} in each row are imputed first;
 #' see \code{\link{interpolate_nan}}.
 #' @param tfidf the TF-IDF model: the data frame returned by \code{\link{bags_to_tfidf}}.
-#' Each TF-IDF column must have the same length as the model's words, and each word must
-#' be a non-missing, non-empty ASCII string. For a model from outside,
+#' Each TF-IDF column must have the same length as the model's words, each word must
+#' be a non-missing, non-empty ASCII string, and each class label must be an ASCII
+#' string. For a model from outside,
 #' \code{\link{check_tfidf}} checks the words.
 #' @param w_size the sliding window size.
 #' @param paa_size the PAA size.

@@ -85,6 +85,11 @@
   `find_discords_rra()` reject a series longer than 2147483647 points.
   In 1.4.0 the length could wrap, so 4294967306 points passed the
   length check as 10 (#85).
+* A non-ASCII class label in `bags_to_tfidf()`, `cosine_sim()` or the new
+  `classify_manyseries()`. A label marked Latin-1 or UTF-8 came back without
+  its mark: in a UTF-8 session a Latin-1 label came back as an invalid string,
+  and under `LC_ALL=C` a label of either kind was not identical to the one
+  given (#103).
 
 ## New features
 

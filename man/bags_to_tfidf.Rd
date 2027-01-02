@@ -8,7 +8,8 @@ bags_to_tfidf(data)
 }
 \arguments{
 \item{data}{the list containing the input word bags, one per class, each named by its
-class. Two bags with the same name are an error, and so is a count that is negative or
+class label, which must be an ASCII string.
+Two bags with the same name are an error, and so is a count that is negative or
 not a whole number. Each bag must have equally long \code{words} and \code{counts}
 columns. The \code{counts} column holds numbers (integer or double); a factor is an error.
 Each word must be a non-missing, non-empty ASCII string.
