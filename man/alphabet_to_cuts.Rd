@@ -18,7 +18,7 @@ nearest double. They can differ from \code{qnorm((1:(a - 1)) / a)} in the last b
 alphabet_to_cuts(5)
 }
 \references{
-Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 Finding motifs in time series.
 In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 }

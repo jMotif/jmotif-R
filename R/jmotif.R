@@ -2,12 +2,12 @@
 #' @importFrom Rcpp sourceCpp
 NULL
 
-#' Generates a SAX MinDist distance matrix (i.e. the "lookup table") for a given alphabet size.
+#' Builds the lookup table of squared distances between SAX symbols.
 #'
 #' @param a_size the desired alphabet size (a value between 2 and 20, inclusive)
-#' @return Returns a distance matrix (for SAX minDist) for a specified alphabet size
+#' @return A matrix of squared distances between symbols, the table \code{\link{min_dist}} uses.
 #' @export
-#' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+#' @references Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 #' Finding motifs in time series.
 #' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68).
 #' @examples
@@ -45,7 +45,7 @@ sax_distance_matrix <- function(a_size) {
 #'   by the PAA size)
 #' @return Returns the distance between strings
 #' @export
-#' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+#' @references Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 #' Finding motifs in time series.
 #' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68).
 #' @examples

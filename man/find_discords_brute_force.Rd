@@ -32,11 +32,11 @@ discord is left, the result is an empty data frame and a warning says so.}
 error.}
 
 \item{seed}{the random seed for the candidate visit order; a negative value
-(the default) leaves it non-reproducible, a non-negative value makes the
-search trajectory (and its distance-call count) reproducible. The order is a Fisher-Yates shuffle over
+(the default) leaves it non-reproducible, a non-negative value makes it
+reproducible. The order is a Fisher-Yates shuffle over
 the raw output of \code{std::mt19937}, whose values the C++ standard fixes; it does not
 use \code{std::shuffle} or hash-table iteration, which differ between C++ libraries.
-The reported discords are identical either way.}
+The reported discords and the distance-call count are identical either way.}
 }
 \description{
 Finds a discord using brute force algorithm.

@@ -91,7 +91,7 @@ The In column of the series-in rows leaves out the scalar parameters: the window
 | `str_to_repair_grammar()`, `str_to_sequitur_grammar()` | token string | list of rules, R0 first |
 | `znorm()`, `paa()` | values | z-normalized values; segment means |
 | `series_to_string()`, `series_to_chars()`, `alphabet_to_cuts()` | values, alphabet size (`alphabet_to_cuts()`: alphabet size) | one string; letters; breakpoints |
-| `subseries()`, `euclidean_dist()`, `early_abandoned_dist()`, `cosine_dist()`, `sax_distance_matrix()`, `min_dist()`, `is_equal_str()`, `is_equal_mindist()`, `letter_to_idx()`, `letters_to_idx()`, `idx_to_letter()` | vectors, words or letters; a matrix (`cosine_dist()`); an alphabet size (`sax_distance_matrix()`) | part of a series, distances, letters and their indices |
+| `subseries()`, `euclidean_dist()`, `early_abandoned_dist()`, `cosine_dist()`, `sax_distance_matrix()`, `min_dist()`, `is_equal_str()`, `is_equal_mindist()`, `letter_to_idx()`, `letters_to_idx()`, `idx_to_letter()` | vectors, words or letters; a matrix (`cosine_dist()`); an alphabet size (`sax_distance_matrix()`) | part of a series, distances, squared distances between symbols (`sax_distance_matrix()`), letters and their indices |
 
 ```text
 series --> find_discords_hotsax ------+--> nn_distance, position (from 0)

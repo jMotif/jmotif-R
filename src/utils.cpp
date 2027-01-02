@@ -270,10 +270,11 @@ std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::s
 
 //' Imputes NaN and NA in a time series by linear interpolation.
 //'
-//' Every function that takes a raw series (\code{sax_via_window}, \code{sax_by_chunking},
-//' \code{series_to_wordbag}, \code{manyseries_to_wordbag}, \code{find_discords_brute_force},
+//' These functions apply it to the series they are given: \code{sax_via_window},
+//' \code{sax_by_chunking}, \code{series_to_wordbag}, \code{manyseries_to_wordbag},
+//' \code{classify_manyseries}, \code{series_to_grammar}, \code{find_discords_brute_force},
 //' \code{find_discords_hotsax}, \code{find_discords_rra}, \code{series_to_string} and
-//' \code{series_to_chars}) applies this to its input before any other work. jmotif-sax
+//' \code{series_to_chars}. jmotif-sax
 //' 2.1.0 (Java) and saxpy 2.2.0 apply the same rule and give the same values, bit for bit.
 //'
 //' A run of \code{NaN} or \code{NA} between valid values at positions \code{i0} and

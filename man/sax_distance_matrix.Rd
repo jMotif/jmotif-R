@@ -2,7 +2,7 @@
 % Please edit documentation in R/jmotif.R
 \name{sax_distance_matrix}
 \alias{sax_distance_matrix}
-\title{Generates a SAX MinDist distance matrix (i.e. the "lookup table") for a given alphabet size.}
+\title{Builds the lookup table of squared distances between SAX symbols.}
 \usage{
 sax_distance_matrix(a_size)
 }
@@ -10,16 +10,16 @@ sax_distance_matrix(a_size)
 \item{a_size}{the desired alphabet size (a value between 2 and 20, inclusive)}
 }
 \value{
-Returns a distance matrix (for SAX minDist) for a specified alphabet size
+A matrix of squared distances between symbols, the table \code{\link{min_dist}} uses.
 }
 \description{
-Generates a SAX MinDist distance matrix (i.e. the "lookup table") for a given alphabet size.
+Builds the lookup table of squared distances between SAX symbols.
 }
 \examples{
 sax_distance_matrix(5)
 }
 \references{
-Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 Finding motifs in time series.
 In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68).
 }

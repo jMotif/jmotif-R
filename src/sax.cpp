@@ -90,7 +90,7 @@ static const double NORMAL_CUTS[19][19] = {
 //'
 //' @param a_size the alphabet size, a value between 2 and 20 (inclusive).
 //' @export
-//' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+//' @references Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 //' Finding motifs in time series.
 //' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 //' @examples
@@ -126,7 +126,7 @@ std::vector<double> _alphabet_to_cuts(int a_size) {
 //' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 //' @param a_size the alphabet size.
 //' @export
-//' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+//' @references Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 //' Finding motifs in time series.
 //' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 //' @examples
@@ -152,7 +152,7 @@ CharacterVector series_to_chars(NumericVector ts, int a_size) {
 //' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 //' @param a_size the alphabet size.
 //' @export
-//' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+//' @references Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 //' Finding motifs in time series.
 //' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 //' @examples
@@ -243,7 +243,7 @@ std::unordered_map<int, std::string> _sax_via_window(
 //' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 //' error.
 //' @export
-//' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+//' @references Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 //' Finding motifs in time series.
 //' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 //' @examples
@@ -278,7 +278,7 @@ std::map<int, std::string> sax_via_window(
 //' \code{\link{znorm}}. 0, a negative value, \code{Inf}, \code{NaN} or \code{NA} is an
 //' error.
 //' @export
-//' @references Lonardi, S., Lin, J., Keogh, E., Patel, P.,
+//' @references Lin, J., Keogh, E., Lonardi, S., Patel, P.,
 //' Finding motifs in time series.
 //' In Proc. of the 2nd Workshop on Temporal Data Mining (pp. 53-68). (2002)
 // [[Rcpp::export]]
