@@ -8,8 +8,9 @@ cosine_sim(data)
 }
 \arguments{
 \item{data}{the list containing a word-bag and the TF-IDF object. The bag must
-have equally long \code{words} and \code{counts} columns. Counts must be finite,
-non-negative whole numbers. Counts for duplicate words are summed. A total
+have equally long \code{words} and \code{counts} columns. The \code{counts} column holds
+numbers (integer or double); a factor is an error. Counts must be finite, non-negative
+whole numbers. Counts for duplicate words are summed. A total
 above \code{.Machine$integer.max} for any word is an error. Each TF-IDF column
 must have the same length as the model's words. Each word in the bag or model
 must be a non-missing, non-empty ASCII string. Nothing else about the model's

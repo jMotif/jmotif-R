@@ -19,9 +19,17 @@ test_that("training and query bags require matching columns and valid totals", {
                fixed = TRUE)
   for (use in list(train, query)) {
     where <- if (identical(use, train)) 'bag "one"' else "'bag'"
-    for (b in list(frame(c("a", "b"), 1), frame("a", 1:2))) {
+    for (b in list(frame(c("a", "b"), 1), frame("a", 1:2),
+                   list(words = c("a", "b"), counts = 1),
+                   list(counts = 1, words = c("a", "b")))) {
       msg <- sprintf('the words and counts in %s must have the same length', where)
       expect_error(use(b), msg, fixed = TRUE)
+    }
+    bag <- data.frame(words = c("a", "c"), counts = c(8, 1))
+    expect_identical(use(list(counts = c(8, 1), words = c("a", "c"))), use(bag))
+    bag$counts <- factor(c("8", "1"))
+    for (b in list(bag, as.list(bag))) {
+      expect_error(use(b), sprintf("the counts in %s must not be a factor", where), fixed = TRUE)
     }
     dup <- function(n) data.frame(words = c("a", "a", "c"), counts = c(n, 1, 1))
     msg <- sprintf('the total for word "a" in %s must be at most 2147483647', where)

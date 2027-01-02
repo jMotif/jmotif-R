@@ -147,6 +147,12 @@ static CharacterVector word_column(SEXP x) {
   return CharacterVector(x);
 }
 
+// A factor would be read as its integer codes.
+static SEXP count_column(SEXP x, const std::string& where) {
+  if (Rf_isFactor(x)) stop("the counts in " + where + " must not be a factor");
+  return x;
+}
+
 // A word is a non-missing, non-empty string of ASCII bytes. It ends at the first NUL even
 // if an old save file declares more bytes.
 static void stop_bad_word(R_xlen_t i, const char* where) {
@@ -164,10 +170,11 @@ static void check_word(SEXP word, R_xlen_t i, const char* where) {
 }
 
 // Checks a training bag's column lengths, words and counts, then sums the counts of each word.
-static std::map<std::string, int> read_bag(DataFrame df, const std::string& where) {
-  CharacterVector column = word_column(df["words"]);
+// The bag is read as a list: a cast to a data frame would recycle a short column first.
+static std::map<std::string, int> read_bag(List columns, const std::string& where) {
+  CharacterVector column = word_column(columns["words"]);
   const SEXP* wptr = RCPP_STRING_PTR(column);
-  NumericVector counts = Rcpp::as<NumericVector>(df["counts"]);
+  NumericVector counts = Rcpp::as<NumericVector>(count_column(columns["counts"], where));
   if (column.size() != counts.size()) {
     stop("the words and counts in " + where + " must have the same length");
   }
@@ -208,7 +215,8 @@ static inline unsigned count_docs_with_word(const std::vector<int>& e_counts) {
 //' @param data the list containing the input word bags, one per class, each named by its
 //' class. Two bags with the same name are an error, and so is a count that is negative or
 //' not a whole number. Each bag must have equally long \code{words} and \code{counts}
-//' columns. Each word must be a non-missing, non-empty ASCII string.
+//' columns. The \code{counts} column holds numbers (integer or double); a factor is an error.
+//' Each word must be a non-missing, non-empty ASCII string.
 //' Counts for duplicate words are summed. A total above
 //' \code{.Machine$integer.max} for any word in a bag is an error.
 //' @useDynLib jmotif
@@ -250,8 +258,8 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
   std::map<std::string, std::vector<int> > counts;
   for(unsigned i = 0; i < class_names.size(); i++) {
 
-    Rcpp::DataFrame df = (Rcpp::DataFrame) data[class_names[i]];
-    for (const auto& entry : read_bag(df, "bag \"" + class_names[i] + "\"")) {
+    Rcpp::List bag = data[class_names[i]];
+    for (const auto& entry : read_bag(bag, "bag \"" + class_names[i] + "\"")) {
       std::vector<int>& row = counts[entry.first];
       if (row.empty()) {
         row.resize(class_names.size());
@@ -426,11 +434,13 @@ struct ByteBag {
     }
   }
 
-  void build(DataFrame df, const std::string& where) {
-    words = word_column(df["words"]);
+  // The bag is read as a list, as in read_bag().
+  void build(List columns, const std::string& where) {
+    words = word_column(columns["words"]);
     const SEXP* wptr = RCPP_STRING_PTR(words);
     R_xlen_t n = words.size();
-    std::vector<double> counts = Rcpp::as<std::vector<double> >(df["counts"]);
+    std::vector<double> counts =
+      Rcpp::as<std::vector<double> >(count_column(columns["counts"], where));
     if ((R_xlen_t) counts.size() != n) {
       stop("the words and counts in " + where + " must have the same length");
     }
@@ -594,8 +604,9 @@ struct TfidfModel {
 //' Computes the cosine similarity between a bag of words and a set of TF-IDF weight vectors.
 //'
 //' @param data the list containing a word-bag and the TF-IDF object. The bag must
-//' have equally long \code{words} and \code{counts} columns. Counts must be finite,
-//' non-negative whole numbers. Counts for duplicate words are summed. A total
+//' have equally long \code{words} and \code{counts} columns. The \code{counts} column holds
+//' numbers (integer or double); a factor is an error. Counts must be finite, non-negative
+//' whole numbers. Counts for duplicate words are summed. A total
 //' above \code{.Machine$integer.max} for any word is an error. Each TF-IDF column
 //' must have the same length as the model's words. Each word in the bag or model
 //' must be a non-missing, non-empty ASCII string. Nothing else about the model's
@@ -624,9 +635,9 @@ struct TfidfModel {
 // [[Rcpp::export]]
 Rcpp::DataFrame cosine_sim(Rcpp::List data) {
 
-  DataFrame bag_df = (Rcpp::DataFrame) data["bag"];
+  Rcpp::List bag_list = data["bag"];
   ByteBag bag;
-  bag.build(bag_df, "'bag'");
+  bag.build(bag_list, "'bag'");
 
   // A plain list must keep its class names too.
   Rcpp::List tfidf = data["tfidf"];
