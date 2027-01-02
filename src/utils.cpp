@@ -6,6 +6,8 @@ static void _check_not_na(int value, const char* name);
 //' Extracts a subseries.
 //'
 //' @param ts the input timeseries (0-based, left inclusive).
+//' A factor, a matrix of other than one column or an array of three or more dimensions is
+//' an error.
 //' @param start the interval start.
 //' @param end the interval end.
 //' @export
@@ -14,6 +16,7 @@ static void _check_not_na(int value, const char* name);
 //' subseries(y, 0, 3)
 // [[Rcpp::export]]
 NumericVector subseries(NumericVector ts, int start, int end) {
+  _check_series(ts, "ts");
   _check_not_na(start, "start");
   _check_not_na(end, "end");
   if (start < 0 || start > end || end > ts.length()) {
@@ -27,6 +30,22 @@ NumericVector subseries(NumericVector ts, int start, int end) {
     res[i-start] = ts[i];
   }
   return res;
+}
+
+// A series is a vector. A factor would be read as its codes and a matrix as its columns
+// joined end to end; NumericVector keeps the class and the dimensions, so both show here.
+void _check_series(SEXP x, const char* name) {
+  if (Rf_inherits(x, "factor")) {
+    stop("'%s' must be a numeric vector, not a factor", name);
+  }
+  SEXP dim = Rf_getAttrib(x, R_DimSymbol);
+  int rank = Rf_length(dim);
+  if (rank == 2 && INTEGER(dim)[1] != 1) {
+    stop("'%s' must be one series, not a matrix with %d columns", name, INTEGER(dim)[1]);
+  }
+  if (rank > 2) {
+    stop("'%s' must be one series, not an array with %d dimensions", name, rank);
+  }
 }
 
 // Argument checks for the exported functions that slide a window over a
@@ -274,6 +293,8 @@ std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::s
 //' \code{got Inf at index 3}, though the exact value there is 7.5e307.
 //'
 //' @param ts the input time series.
+//' A factor, a matrix of other than one column or an array of three or more dimensions is
+//' an error.
 //' @return the series with \code{NaN} and \code{NA} replaced. A series that holds only
 //' \code{NaN} or \code{NA} is an error, and so is a series with an infinite value or a
 //' gap whose filled values overflow.
@@ -282,5 +303,6 @@ std::vector<double> _interpolate_nan(const std::vector<double>& ts, const std::s
 //' interpolate_nan(c(NA, 1, NA, NA, 4, NaN))
 // [[Rcpp::export]]
 NumericVector interpolate_nan(NumericVector ts) {
+  _check_series(ts, "ts");
   return wrap(_interpolate_nan(as<std::vector<double>>(ts), "'ts'"));
 }

@@ -380,7 +380,8 @@ std::unordered_map<int, std::string> _sax_via_window(
     const std::vector<double>& ts, int w_size, int paa_size, int a_size,
     std::string nr_strategy, double n_threshold);
 //
-// argument checks for the sliding-window entry points (stop() on failure)
+// argument checks for the exported functions (stop() on failure)
+void _check_series(SEXP x, const char* name);
 void _check_window(R_xlen_t series_length, int w_size);
 void _check_window_sax(R_xlen_t series_length, int w_size, int paa_size, int a_size);
 void _check_discords_num(int discords_num);

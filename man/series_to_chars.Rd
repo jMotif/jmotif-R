@@ -7,7 +7,10 @@
 series_to_chars(ts, a_size)
 }
 \arguments{
-\item{ts}{the timeseries, usually a PAA vector. An infinite value is an error;
+\item{ts}{the timeseries, usually a PAA vector.
+A factor, a matrix of other than one column or an array of three or more dimensions is
+an error.
+An infinite value is an error;
 \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.}
 
 \item{a_size}{the alphabet size.}

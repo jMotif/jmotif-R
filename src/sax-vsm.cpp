@@ -53,6 +53,8 @@ static void copy_matrix_row(const double* dptr, int nrow, int ncol, int s,
 //' Converts a single time series into a bag of words.
 //'
 //' @param ts the timeseries.
+//' A factor, a matrix of other than one column or an array of three or more dimensions is
+//' an error.
 //' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 //' \code{\link{interpolate_nan}}.
 //' @param w_size the sliding window size.
@@ -78,6 +80,7 @@ Rcpp::DataFrame series_to_wordbag(
     NumericVector ts, int w_size, int paa_size, int a_size,
     CharacterVector nr_strategy, double n_threshold) {
 
+  _check_series(ts, "ts");
   check_sax_args(ts.length(), w_size, paa_size, a_size, nr_strategy, n_threshold);
 
   std::map<std::string, int> word_bag;

@@ -7,7 +7,9 @@
 subseries(ts, start, end)
 }
 \arguments{
-\item{ts}{the input timeseries (0-based, left inclusive).}
+\item{ts}{the input timeseries (0-based, left inclusive).
+A factor, a matrix of other than one column or an array of three or more dimensions is
+an error.}
 
 \item{start}{the interval start.}
 

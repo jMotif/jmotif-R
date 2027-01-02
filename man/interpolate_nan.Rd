@@ -7,7 +7,9 @@
 interpolate_nan(ts)
 }
 \arguments{
-\item{ts}{the input time series.}
+\item{ts}{the input time series.
+A factor, a matrix of other than one column or an array of three or more dimensions is
+an error.}
 }
 \value{
 the series with \code{NaN} and \code{NA} replaced. A series that holds only

@@ -61,6 +61,8 @@ static discord_record find_best_discord_brute_force(const NumericVector& series,
 //' Finds a discord using brute force algorithm.
 //'
 //' @param ts the input timeseries.
+//' A factor, a matrix of other than one column or an array of three or more dimensions is
+//' an error.
 //' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 //' \code{\link{interpolate_nan}}.
 //' @param w_size the sliding window size.
@@ -92,6 +94,7 @@ Rcpp::DataFrame find_discords_brute_force(
     NumericVector ts, int w_size, int discords_num, double n_threshold = 0.01,
     int seed = -1) {
 
+  _check_series(ts, "ts");
   _check_window(ts.length(), w_size);
   _check_discords_num(discords_num);
   _check_threshold(n_threshold, "n_threshold");

@@ -4,6 +4,8 @@
 //' Computes a Piecewise Aggregate Approximation (PAA) for a time series.
 //'
 //' @param ts a timeseries to compute the PAA for.
+//' A factor, a matrix of other than one column or an array of three or more dimensions is
+//' an error.
 //' @param paa_num the desired PAA size.
 //' @export
 //' @references Keogh, E., Chakrabarti, K., Pazzani, M., Mehrotra, S.,
@@ -23,6 +25,7 @@
 //' points(x = c(1, 1+7/3, 1+7/3*2) + (7/3)/2, y = x_paa3, pch = 15, lwd = 5, col = "cornflowerblue")
 // [[Rcpp::export]]
 NumericVector paa(NumericVector ts, int paa_num) {
+  _check_series(ts, "ts");
   return wrap(_paa2(Rcpp::as< std::vector<double> >(ts), paa_num));
 }
 

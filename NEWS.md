@@ -90,6 +90,9 @@
   its mark: in a UTF-8 session a Latin-1 label came back as an invalid string,
   and under `LC_ALL=C` a label of either kind was not identical to the one
   given (#103).
+* A factor, a matrix of other than one column, or an array of three or more
+  dimensions, as a series (`ts` or `series`). In 1.4.0 a factor was read as its
+  integer codes and the columns of a matrix were joined end to end (#104).
 
 ## New features
 

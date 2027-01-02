@@ -119,7 +119,10 @@ std::vector<double> _alphabet_to_cuts(int a_size) {
 
 //' Transforms a time series into the char array using SAX and the normal alphabet.
 //'
-//' @param ts the timeseries, usually a PAA vector. An infinite value is an error;
+//' @param ts the timeseries, usually a PAA vector.
+//' A factor, a matrix of other than one column or an array of three or more dimensions is
+//' an error.
+//' An infinite value is an error;
 //' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 //' @param a_size the alphabet size.
 //' @export
@@ -132,6 +135,7 @@ std::vector<double> _alphabet_to_cuts(int a_size) {
 //' series_to_chars(y_paa3, 3)
 // [[Rcpp::export]]
 CharacterVector series_to_chars(NumericVector ts, int a_size) {
+  _check_series(ts, "ts");
   _check_alphabet_size(a_size);
   std::string str = _series_to_string(
     _interpolate_nan(Rcpp::as<std::vector<double>>(ts), "'ts'"), _alphabet_to_cuts(a_size));
@@ -141,7 +145,10 @@ CharacterVector series_to_chars(NumericVector ts, int a_size) {
 
 //' Transforms a time series into the string.
 //'
-//' @param ts the timeseries, usually a PAA vector. An infinite value is an error;
+//' @param ts the timeseries, usually a PAA vector.
+//' A factor, a matrix of other than one column or an array of three or more dimensions is
+//' an error.
+//' An infinite value is an error;
 //' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 //' @param a_size the alphabet size.
 //' @export
@@ -154,6 +161,7 @@ CharacterVector series_to_chars(NumericVector ts, int a_size) {
 //' series_to_string(y_paa3, 3)
 // [[Rcpp::export]]
 CharacterVector series_to_string(NumericVector ts, int a_size) {
+  _check_series(ts, "ts");
   _check_alphabet_size(a_size);
   std::string res = _series_to_string(
     _interpolate_nan(Rcpp::as<std::vector<double>>(ts), "'ts'"), _alphabet_to_cuts(a_size));
@@ -222,6 +230,8 @@ std::unordered_map<int, std::string> _sax_via_window(
 //' Discretizes a time series with SAX via sliding window.
 //'
 //' @param ts the input timeseries.
+//' A factor, a matrix of other than one column or an array of three or more dimensions is
+//' an error.
 //' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 //' \code{\link{interpolate_nan}}.
 //' @param w_size the sliding window size.
@@ -243,6 +253,7 @@ std::map<int, std::string> sax_via_window(
     NumericVector ts, int w_size, int paa_size, int a_size,
     CharacterVector nr_strategy, double n_threshold) {
 
+  _check_series(ts, "ts");
   _check_window_sax(ts.length(), w_size, paa_size, a_size);
   _check_threshold(n_threshold, "n_threshold");
   _check_nr_strategy(nr_strategy);
@@ -257,6 +268,8 @@ std::map<int, std::string> sax_via_window(
 //' Discretize a time series with SAX using chunking (no sliding window).
 //'
 //' @param ts the input time series.
+//' A factor, a matrix of other than one column or an array of three or more dimensions is
+//' an error.
 //' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 //' \code{\link{interpolate_nan}}.
 //' @param paa_size the PAA size.
@@ -271,6 +284,7 @@ std::map<int, std::string> sax_via_window(
 // [[Rcpp::export]]
 std::map<int, CharacterVector> sax_by_chunking(
     NumericVector ts, int paa_size, int a_size, double n_threshold) {
+  _check_series(ts, "ts");
   _check_chunking(ts.length(), paa_size, a_size);
   _check_threshold(n_threshold, "n_threshold");
   std::map<int, CharacterVector> idx2word;

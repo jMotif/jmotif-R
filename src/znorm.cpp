@@ -3,6 +3,8 @@
 //' Z-normalizes a time series by subtracting its mean and dividing by the standard deviation.
 //'
 //' @param ts the input time series.
+//' A factor, a matrix of other than one column or an array of three or more dimensions is
+//' an error.
 //' @param threshold the z-normalization threshold. When the population standard deviation of
 //' the series is below this value, or is not a number (the series holds \code{NaN},
 //' \code{NA} or an infinite value), the result is a vector of zeros, so noise below the
@@ -23,6 +25,7 @@
 // [[Rcpp::export]]
 NumericVector znorm(NumericVector ts, double threshold = 0.01) {
 
+  _check_series(ts, "ts");
   if (ts.size() == 0) stop("Input vector cannot be empty");
   _check_threshold(threshold, "threshold");
 

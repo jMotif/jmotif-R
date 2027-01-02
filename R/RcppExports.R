@@ -4,6 +4,8 @@
 #' Finds a discord using brute force algorithm.
 #'
 #' @param ts the input timeseries.
+#' A factor, a matrix of other than one column or an array of three or more dimensions is
+#' an error.
 #' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 #' \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
@@ -60,6 +62,8 @@ early_abandoned_dist <- function(seq1, seq2, upper_limit) {
 #' Usually works the best with lower sizes of discretization parameters: PAA and Alphabet.
 #'
 #' @param ts the input timeseries.
+#' A factor, a matrix of other than one column or an array of three or more dimensions is
+#' an error.
 #' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 #' \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
@@ -95,6 +99,8 @@ find_discords_hotsax <- function(ts, w_size, paa_size, a_size, n_threshold, disc
 #' Computes a Piecewise Aggregate Approximation (PAA) for a time series.
 #'
 #' @param ts a timeseries to compute the PAA for.
+#' A factor, a matrix of other than one column or an array of three or more dimensions is
+#' an error.
 #' @param paa_num the desired PAA size.
 #' @export
 #' @references Keogh, E., Chakrabarti, K., Pazzani, M., Mehrotra, S.,
@@ -214,6 +220,8 @@ series_to_grammar <- function(series, w_size, paa_size, a_size, nr_strategy, n_t
 #' After a discord is reported, no candidate that starts in its zone is reported.
 #'
 #' @param series the input timeseries.
+#' A factor, a matrix of other than one column or an array of three or more dimensions is
+#' an error.
 #' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 #' \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
@@ -268,6 +276,8 @@ find_discords_rra <- function(series, w_size, paa_size, a_size, nr_strategy, n_t
 #' Converts a single time series into a bag of words.
 #'
 #' @param ts the timeseries.
+#' A factor, a matrix of other than one column or an array of three or more dimensions is
+#' an error.
 #' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 #' \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
@@ -473,7 +483,10 @@ alphabet_to_cuts <- function(a_size) {
 
 #' Transforms a time series into the char array using SAX and the normal alphabet.
 #'
-#' @param ts the timeseries, usually a PAA vector. An infinite value is an error;
+#' @param ts the timeseries, usually a PAA vector.
+#' A factor, a matrix of other than one column or an array of three or more dimensions is
+#' an error.
+#' An infinite value is an error;
 #' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param a_size the alphabet size.
 #' @export
@@ -490,7 +503,10 @@ series_to_chars <- function(ts, a_size) {
 
 #' Transforms a time series into the string.
 #'
-#' @param ts the timeseries, usually a PAA vector. An infinite value is an error;
+#' @param ts the timeseries, usually a PAA vector.
+#' A factor, a matrix of other than one column or an array of three or more dimensions is
+#' an error.
+#' An infinite value is an error;
 #' \code{NaN} and \code{NA} are imputed first; see \code{\link{interpolate_nan}}.
 #' @param a_size the alphabet size.
 #' @export
@@ -508,6 +524,8 @@ series_to_string <- function(ts, a_size) {
 #' Discretizes a time series with SAX via sliding window.
 #'
 #' @param ts the input timeseries.
+#' A factor, a matrix of other than one column or an array of three or more dimensions is
+#' an error.
 #' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 #' \code{\link{interpolate_nan}}.
 #' @param w_size the sliding window size.
@@ -531,6 +549,8 @@ sax_via_window <- function(ts, w_size, paa_size, a_size, nr_strategy, n_threshol
 #' Discretize a time series with SAX using chunking (no sliding window).
 #'
 #' @param ts the input time series.
+#' A factor, a matrix of other than one column or an array of three or more dimensions is
+#' an error.
 #' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 #' \code{\link{interpolate_nan}}.
 #' @param paa_size the PAA size.
@@ -642,6 +662,8 @@ is_equal_mindist <- function(a, b) {
 #' Extracts a subseries.
 #'
 #' @param ts the input timeseries (0-based, left inclusive).
+#' A factor, a matrix of other than one column or an array of three or more dimensions is
+#' an error.
 #' @param start the interval start.
 #' @param end the interval end.
 #' @export
@@ -681,6 +703,8 @@ subseries <- function(ts, start, end) {
 #' \code{got Inf at index 3}, though the exact value there is 7.5e307.
 #'
 #' @param ts the input time series.
+#' A factor, a matrix of other than one column or an array of three or more dimensions is
+#' an error.
 #' @return the series with \code{NaN} and \code{NA} replaced. A series that holds only
 #' \code{NaN} or \code{NA} is an error, and so is a series with an infinite value or a
 #' gap whose filled values overflow.
@@ -702,6 +726,8 @@ interpolate_nan <- function(ts) {
 #' Z-normalizes a time series by subtracting its mean and dividing by the standard deviation.
 #'
 #' @param ts the input time series.
+#' A factor, a matrix of other than one column or an array of three or more dimensions is
+#' an error.
 #' @param threshold the z-normalization threshold. When the population standard deviation of
 #' the series is below this value, or is not a number (the series holds \code{NaN},
 #' \code{NA} or an infinite value), the result is a vector of zeros, so noise below the

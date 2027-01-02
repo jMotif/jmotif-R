@@ -565,6 +565,7 @@ static std::unordered_map<int, rule_record> series_grammar(
 Rcpp::List series_to_grammar(NumericVector series, int w_size, int paa_size,
   int a_size, CharacterVector nr_strategy, double n_threshold = 0.01,
   grammar_arg grammar = "repair") {
+  _check_series(series, "series");
   _check_window_sax(series.length(), w_size, paa_size, a_size);
   std::vector<double> ts;
   auto rules = series_grammar(series, w_size, paa_size, a_size, nr_strategy,
@@ -593,6 +594,8 @@ Rcpp::List series_to_grammar(NumericVector series, int w_size, int paa_size,
 //' After a discord is reported, no candidate that starts in its zone is reported.
 //'
 //' @param series the input timeseries.
+//' A factor, a matrix of other than one column or an array of three or more dimensions is
+//' an error.
 //' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 //' \code{\link{interpolate_nan}}.
 //' @param w_size the sliding window size.
@@ -646,6 +649,7 @@ Rcpp::DataFrame find_discords_rra(NumericVector series, int w_size, int paa_size
   int discords_num = 3, int seed = -1, double span_cache_mb = 256,
   grammar_arg grammar = "repair"){
 
+  _check_series(series, "series");
   if (!(span_cache_mb >= 0)) {
     stop("'span_cache_mb' must be >= 0 (use Inf for no cap)");
   }

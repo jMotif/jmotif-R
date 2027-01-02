@@ -7,7 +7,9 @@
 znorm(ts, threshold = 0.01)
 }
 \arguments{
-\item{ts}{the input time series.}
+\item{ts}{the input time series.
+A factor, a matrix of other than one column or an array of three or more dimensions is
+an error.}
 
 \item{threshold}{the z-normalization threshold. When the population standard deviation of
 the series is below this value, or is not a number (the series holds \code{NaN},

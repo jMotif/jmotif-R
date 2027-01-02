@@ -113,6 +113,8 @@ static discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_si
 //' Usually works the best with lower sizes of discretization parameters: PAA and Alphabet.
 //'
 //' @param ts the input timeseries.
+//' A factor, a matrix of other than one column or an array of three or more dimensions is
+//' an error.
 //' An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 //' \code{\link{interpolate_nan}}.
 //' @param w_size the sliding window size.
@@ -146,6 +148,7 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
                                       int a_size, double n_threshold, int discords_num,
                                       int seed = -1) {
 
+  _check_series(ts, "ts");
   _check_window_sax(ts.length(), w_size, paa_size, a_size);
   _check_discords_num(discords_num);
   _check_threshold(n_threshold, "n_threshold");
