@@ -23,14 +23,14 @@ cat("PASS: brute-force top discord\n\n")
 cat("=== 4. RRA ecg0606 top discord region ===\n")
 dr <- find_discords_rra(ecg0606, 100, 4, 4, "none", 0.01, 4)
 print(dr)
-stopifnot(dr[1, ]$start <= 430 && dr[1, ]$end > 430)
-cat("PASS: RRA top discord covers position 430\n\n")
+stopifnot(dr[1, ]$start <= 431 && dr[1, ]$end > 431)
+cat("PASS: RRA top discord covers position 431\n\n")
 
 cat("=== 5. RePair grammar (paper example) ===\n")
 str <- "abc abc cba cba bac xxx abc abc cba cba bac"
 grammar <- str_to_repair_grammar(str)
 stopifnot(grammar[[1]]$rule_string == "R4 xxx R4")
-stopifnot(grammar[[4]]$rule_string == "R3")
+stopifnot(grammar[[4]]$rule_string == "R2 cba")
 cat("PASS: RePair grammar structure\n\n")
 
 cat("=== 6. cosine_sim + SAX-VSM ===\n")

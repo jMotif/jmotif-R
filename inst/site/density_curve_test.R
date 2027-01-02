@@ -42,7 +42,7 @@ names(shade) <- c("x", "y")
 p2 <- ggplot(density_df, aes(x = time, y = value)) +
   geom_line(col = "cyan2") + theme_classic() +
   geom_polygon(data = shade, aes(x, y), fill = "cyan", alpha = 0.5) +
-  ggtitle("RePair rules density for (w=100,p=6,a=6)") +
+  ggtitle("RePair rules density for (w=100,p=8,a=8)") +
   theme(plot.title = element_text(size = rel(1.5)), axis.title.x = element_blank(),
         axis.title.y = element_blank(),
         axis.ticks.y = element_blank(), axis.text.y = element_blank()) +

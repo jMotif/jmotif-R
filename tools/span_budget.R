@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# Regenerates the README's "Memory vs speed" table (section 9.0): find_discords_rra() search
+# Regenerates the README's "Memory vs speed" table of find_discords_rra() search
 # time by span_cache_mb on dutch_power_demand (n = 35,040).
 #
 # Install the package from this checkout first, then run from the repository root:
