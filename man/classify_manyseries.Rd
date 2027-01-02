@@ -20,8 +20,9 @@ An infinite value is an error; \code{NaN} and \code{NA} in each row are imputed 
 see \code{\link{interpolate_nan}}.}
 
 \item{tfidf}{the TF-IDF model: the data frame returned by \code{\link{bags_to_tfidf}}.
-Each TF-IDF column must have the same length as the model's words, and each word must
-be a non-missing, non-empty ASCII string. For a model from outside,
+Each TF-IDF column must have the same length as the model's words, each word must
+be a non-missing, non-empty ASCII string, and each class label must be an ASCII
+string. For a model from outside,
 \code{\link{check_tfidf}} checks the words.}
 
 \item{w_size}{the sliding window size.}

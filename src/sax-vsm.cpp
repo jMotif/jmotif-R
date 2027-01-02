@@ -158,6 +158,18 @@ static void stop_bad_word(R_xlen_t i, const char* where) {
        " must be a non-missing, non-empty ASCII string");
 }
 
+// A class label is a string of ASCII bytes. Labels pass through as bytes, so a non-ASCII one
+// would come back without its encoding mark.
+static void check_class_labels(const std::vector<std::string>& labels, const char* where) {
+  for (size_t k = 0; k < labels.size(); k++) {
+    unsigned char bits = 0;
+    for (unsigned char c : labels[k]) bits |= c;
+    if (bits > 0x7f) {
+      stop("class label " + std::to_string(k + 1) + " of " + where + " must be an ASCII string");
+    }
+  }
+}
+
 // The word check, for callers that do not hash the word; WordIndex::locate checks as it hashes.
 static void check_word(SEXP word, R_xlen_t i, const char* where) {
   const char* p = CHAR(word);
@@ -211,7 +223,8 @@ static inline unsigned count_docs_with_word(const std::vector<int>& e_counts) {
 //' Computes a TF-IDF weight vectors for a set of word bags.
 //'
 //' @param data the list containing the input word bags, one per class, each named by its
-//' class. Two bags with the same name are an error, and so is a count that is negative or
+//' class label, which must be an ASCII string.
+//' Two bags with the same name are an error, and so is a count that is negative or
 //' not a whole number. Each bag must have equally long \code{words} and \code{counts}
 //' columns. The \code{counts} column holds numbers (integer or double); a factor is an error.
 //' Each word must be a non-missing, non-empty ASCII string.
@@ -242,6 +255,7 @@ Rcpp::DataFrame bags_to_tfidf(Rcpp::List data) {
   // the classes labels
   std::vector<std::string> class_names =
     Rcpp::as< std::vector<std::string> > (data.names());
+  check_class_labels(class_names, "'data'");
   // a second bag with the same name was read as the first one
   std::set<std::string> seen;
   for (unsigned i = 0; i < class_names.size(); i++) {
@@ -509,7 +523,8 @@ static inline void check_tfidf_column_length(R_xlen_t col_size, R_xlen_t n_words
 }
 
 // A TF-IDF model indexed by word bytes for repeated scoring in classify_manyseries().
-// Checks words and column lengths once, with the same errors and order as cosine_sim().
+// Checks words, class labels and column lengths once, with the same errors and order as
+// cosine_sim().
 struct TfidfModel {
   struct Match {
     R_xlen_t row;
@@ -530,6 +545,7 @@ struct TfidfModel {
     }
     classes = Rcpp::as<std::vector<std::string>>(tfidf.names());
     classes.erase(classes.begin());
+    check_class_labels(classes, "the TF-IDF model");
     size_t n_classes = classes.size();
     values.reserve(n_classes);
     norm_b.reserve(n_classes);
@@ -606,7 +622,8 @@ struct TfidfModel {
 //' whole numbers. Counts for duplicate words are summed. A total
 //' above \code{.Machine$integer.max} for any word is an error. Each TF-IDF column
 //' must have the same length as the model's words. Each word in the bag or model
-//' must be a non-missing, non-empty ASCII string. Nothing else about the model's
+//' must be a non-missing, non-empty ASCII string. Each class label of the model must
+//' be an ASCII string. Nothing else about the model's
 //' words is checked: a word on two rows of the model is used on both, and the
 //' result is then not a cosine. \code{\link{check_tfidf}} checks a model that
 //' \code{\link{bags_to_tfidf}} did not build.
@@ -646,6 +663,7 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
 
   std::vector<std::string> class_names = Rcpp::as<std::vector<std::string>>(tfidf.names());
   class_names.erase(class_names.begin());
+  check_class_labels(class_names, "the TF-IDF model");
   double norm_a = sqrt(norm_a_squared);
 
   // computing cosines
@@ -693,8 +711,9 @@ Rcpp::DataFrame cosine_sim(Rcpp::List data) {
 //' An infinite value is an error; \code{NaN} and \code{NA} in each row are imputed first;
 //' see \code{\link{interpolate_nan}}.
 //' @param tfidf the TF-IDF model: the data frame returned by \code{\link{bags_to_tfidf}}.
-//' Each TF-IDF column must have the same length as the model's words, and each word must
-//' be a non-missing, non-empty ASCII string. For a model from outside,
+//' Each TF-IDF column must have the same length as the model's words, each word must
+//' be a non-missing, non-empty ASCII string, and each class label must be an ASCII
+//' string. For a model from outside,
 //' \code{\link{check_tfidf}} checks the words.
 //' @param w_size the sliding window size.
 //' @param paa_size the PAA size.

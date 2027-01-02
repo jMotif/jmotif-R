@@ -13,7 +13,8 @@ numbers (integer or double); a factor is an error. Counts must be finite, non-ne
 whole numbers. Counts for duplicate words are summed. A total
 above \code{.Machine$integer.max} for any word is an error. Each TF-IDF column
 must have the same length as the model's words. Each word in the bag or model
-must be a non-missing, non-empty ASCII string. Nothing else about the model's
+must be a non-missing, non-empty ASCII string. Each class label of the model must
+be an ASCII string. Nothing else about the model's
 words is checked: a word on two rows of the model is used on both, and the
 result is then not a cosine. \code{\link{check_tfidf}} checks a model that
 \code{\link{bags_to_tfidf}} did not build.

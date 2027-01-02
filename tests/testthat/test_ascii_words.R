@@ -39,11 +39,25 @@ test_that("bags_to_tfidf requires non-missing, non-empty ASCII words in each bag
   }
 })
 
-test_that("bag and class names may contain non-ASCII bytes", {
-  label <- "\xc3\xa9"
+test_that("a class label must be an ASCII string", {
+  # The first label ends in an ASCII byte: the guard must keep an earlier high byte.
+  latin1 <- "caf\xe9s"
+  Encoding(latin1) <- "latin1"
+  utf8 <- "caf\xc3\xa9"
+  Encoding(utf8) <- "UTF-8"
+  labels <- list(latin1, utf8, "\x80")
   bag <- data.frame(words = "a", counts = 1L)
-  bags <- setNames(list(bag, bag), c(label, "other"))
-  expect_identical(names(bags_to_tfidf(bags))[2], label)
-  model <- setNames(list("a", 1), c("words", label))
-  expect_identical(cosine_sim(list(bag = bag, tfidf = model))$classes, label)
+  series <- matrix(sin(1:40), nrow = 1)
+  msg <- function(call) tryCatch(call, error = conditionMessage)
+  # Each label takes its own position among three classes.
+  for (k in 1:3) {
+    classes <- c("one", "two", "three")
+    classes[k] <- labels[[k]]
+    in_data <- paste("class label", k, "of 'data' must be an ASCII string")
+    in_model <- paste("class label", k, "of the TF-IDF model must be an ASCII string")
+    expect_identical(msg(bags_to_tfidf(setNames(list(bag, bag, bag), classes))), in_data)
+    model <- setNames(data.frame("a", 1, 1, 1), c("words", classes))
+    expect_identical(msg(cosine_sim(list(bag = bag, tfidf = model))), in_model)
+    expect_identical(msg(classify_manyseries(series, model, 8, 4, 3, "none")), in_model)
+  }
 })
