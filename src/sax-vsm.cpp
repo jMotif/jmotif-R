@@ -769,7 +769,9 @@ CharacterVector classify_manyseries(
   for (int s = 0; s < nrow; s++) {
     copy_matrix_row(dptr, nrow, ncol, s, row);
     word_bag.clear();
-    add_series_words(row, w_size, paa_size, a_size, nr, n_threshold, "'ts'", "", word_bag);
+    std::string label = "row " + std::to_string(s + 1) + " of 'data'";
+    add_series_words(row, w_size, paa_size, a_size, nr, n_threshold,
+                     label, " in " + label, word_bag);
     int winner = model.classify_bag(word_bag, matches);
     if (winner >= 0) SET_STRING_ELT(labels, s, STRING_ELT(class_chars, winner));
   }

@@ -162,9 +162,12 @@ test_that("single bad inputs give the expected messages, including with zero row
              '\'nr_strategy\' must be one of "none", "exact" or "mindist", got "bogus"',
              nr = "bogus"),
     err_case("bad_n_threshold", "'n_threshold' must be finite and > 0, got Inf", thr = Inf),
-    err_case("non_finite_row2_exact_loop_message",
-             "series must be finite, got -Inf at index 3",
-             data = rbind(s_up, c(6, 5, -Inf, 3, 2, 1)))
+    err_case("non_finite_row2",
+             "series must be finite, got -Inf at index 3 in row 2 of 'data'",
+             data = rbind(s_up, c(6, 5, -Inf, 3, 2, 1)), check_loop = FALSE),
+    err_case("all_na_row2",
+             "row 2 of 'data' holds only NaN or NA, so there is no value to impute from",
+             data = rbind(s_up, rep(NA_real_, 6)), check_loop = FALSE)
   )
 
   for (case in error_cases) {
