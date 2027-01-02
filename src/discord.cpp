@@ -16,6 +16,7 @@ static discord_record find_best_discord_brute_force(const NumericVector& series,
   const std::vector<int> order = VisitRegistry(series.size() - w_size + 1, seed).indexes;
 
   for(size_t o=order.size(); o>0; o--){
+    Rcpp::checkUserInterrupt();
     int outer_idx = order[o-1];
     if(globalRegistry->isVisited(outer_idx)){
       continue;
