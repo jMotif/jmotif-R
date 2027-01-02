@@ -5,7 +5,6 @@
 //'
 //' @param ts a timeseries to compute the PAA for.
 //' @param paa_num the desired PAA size.
-//' @useDynLib jmotif
 //' @export
 //' @references Keogh, E., Chakrabarti, K., Pazzani, M., Mehrotra, S.,
 //' Dimensionality reduction for fast similarity search in large time series databases.

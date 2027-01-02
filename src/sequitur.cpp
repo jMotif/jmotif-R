@@ -371,7 +371,6 @@ std::unordered_map<int, rule_record> _str_to_sequitur_grammar(std::string s) {
 //'     occurs, inside other rules included, in ascending order; -1 for R0}
 //'   \item{rule_interval_ends}{the positions of the last token of each occurrence}
 //' }
-//' @useDynLib jmotif
 //' @export
 //' @references C.G. Nevill-Manning and I.H. Witten. Identifying hierarchical structure in
 //' sequences: a linear-time algorithm. Journal of Artificial Intelligence Research 7, 1997.

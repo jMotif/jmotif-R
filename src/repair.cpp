@@ -373,7 +373,6 @@ Rcpp::List _rules_to_list(std::unordered_map<int, rule_record>& rules, bool span
 //'     occurs; -1 for R0}
 //'   \item{rule_interval_ends}{the positions of the last token of each occurrence}
 //' }
-//' @useDynLib jmotif
 //' @export
 //' @references  N.J. Larsson and A. Moffat. Offline dictionary-based compression.
 //' In Data Compression Conference, 1999.

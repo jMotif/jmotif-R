@@ -4,7 +4,6 @@
 //' Get the ASCII letter by an index.
 //'
 //' @param idx the index.
-//' @useDynLib jmotif
 //' @export
 //' @examples
 //' # letter 'b'
@@ -21,7 +20,6 @@ char idx_to_letter(int idx) {
 //' Get the index for an ASCII letter.
 //'
 //' @param letter the letter.
-//' @useDynLib jmotif
 //' @export
 //' @examples
 //' # letter 'b' translates to 2
@@ -37,7 +35,6 @@ int letter_to_idx(char letter) {
 //' Get an ASCII indexes sequence for a given character array.
 //'
 //' @param str the character array.
-//' @useDynLib jmotif
 //' @export
 //' @examples
 //' letters_to_idx(c('a','b','c','a'))
@@ -54,7 +51,6 @@ IntegerVector letters_to_idx(CharacterVector str) {
 //'
 //' @param a the string a.
 //' @param b the string b.
-//' @useDynLib jmotif
 //' @export
 //' @examples
 //' is_equal_str("aaa", "bbb")
@@ -70,7 +66,6 @@ bool is_equal_str(CharacterVector a, CharacterVector b) {
 //'
 //' @param a the string a.
 //' @param b the string b.
-//' @useDynLib jmotif
 //' @export
 //' @examples
 //' is_equal_mindist("aaa", "bbb") # true

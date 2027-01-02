@@ -132,7 +132,6 @@ static discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_si
 //' the raw output of \code{std::mt19937}, whose values the C++ standard fixes; it does not
 //' use \code{std::shuffle} or hash-table iteration, which differ between C++ libraries.
 //' The reported discords are identical either way.
-//' @useDynLib jmotif
 //' @export
 //' @references Keogh, E., Lin, J., Fu, A.,
 //' HOT SAX: Efficiently finding the most unusual time series subsequence.
