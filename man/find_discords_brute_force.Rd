@@ -14,6 +14,8 @@ find_discords_brute_force(
 }
 \arguments{
 \item{ts}{the input timeseries.
+A factor, a matrix of other than one column or an array of three or more dimensions is
+an error.
 An infinite value is an error; \code{NaN} and \code{NA} are imputed first; see
 \code{\link{interpolate_nan}}.}
 

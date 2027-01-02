@@ -7,7 +7,9 @@
 paa(ts, paa_num)
 }
 \arguments{
-\item{ts}{a timeseries to compute the PAA for.}
+\item{ts}{a timeseries to compute the PAA for.
+A factor, a matrix of other than one column or an array of three or more dimensions is
+an error.}
 
 \item{paa_num}{the desired PAA size.}
 }
