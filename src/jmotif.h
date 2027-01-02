@@ -107,7 +107,7 @@ Rcpp::List check_tfidf(Rcpp::List tfidf);
 struct discord_record {
   int index;
   double nn_distance;
-  int dist_calls;
+  double dist_calls;
 };
 //
 // Shuffles [first, first + n) with Fisher-Yates over raw std::mt19937 output, whose values

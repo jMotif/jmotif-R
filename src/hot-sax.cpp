@@ -8,7 +8,7 @@ static discord_record find_best_discord_hotsax(std::vector<double>* ts, int w_si
           std::multimap<int, std::string>* ordered_words, VisitRegistry* globalRegistry,
           int seed) {
 
-  unsigned int distance_calls = 0;
+  double distance_calls = 0;
 
   double best_so_far_distance = 0;
   int best_so_far_index = -1;
@@ -197,7 +197,7 @@ Rcpp::DataFrame find_discords_hotsax(NumericVector ts, int w_size, int paa_size,
 
   // ------------- discords finding -------------------------------------------------------
   std::vector<int> positions;
-  std::vector<unsigned int> distance_calls;
+  std::vector<double> distance_calls;
   std::vector<double > distances;
 
   // Precompute z-normed windows once (distance is on z-normed shape), matching
