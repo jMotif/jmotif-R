@@ -68,6 +68,9 @@
   for a word (#83) in `bags_to_tfidf()` or `cosine_sim()`. Unequal lengths
   could give a wrong result or crash R, and an overflowing total could
   give a NaN weight.
+* A factor as the `counts` of a bag in `bags_to_tfidf()` or `cosine_sim()`.
+  Its integer codes were used as counts: `factor(c("8", "1"))` counted as
+  2 and 1.
 * Missing, non-finite, negative or fractional counts in `cosine_sim()`.
   A missing count could give a cosine of -1 and 1.7 counted as 1 (#81, #83).
 * A TF-IDF column of a different length from `words` in `cosine_sim()` (#85).
